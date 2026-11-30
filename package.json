@@ -1,0 +1,28 @@
+{
+  "name": "intex-srca",
+  "version": "1.0.0",
+  "description": "website for Solomon Rise and Care",
+  "homepage": "https://github.com/aarongarry/intex-srca#readme",
+  "bugs": {
+    "url": "https://github.com/aarongarry/intex-srca/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aarongarry/intex-srca.git"
+  },
+  "license": "ISC",
+  "author": "group 1-10",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "knex": "^3.3.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
+  }
+}
