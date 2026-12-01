@@ -1,0 +1,299 @@
+/*
+  Field Review API: /api/admin/field-entries
+
+  GET  /                                  every entry with its numbers, photos, consent and
+                                          any competing version (newest first)
+  GET  /export.csv                        the same entries as a spreadsheet (Admins only)
+  POST /:id/approve                       approve a pending entry
+  POST /:id/reject      { reason }        reject it; the reason goes back to the field officer
+  POST /:id/revisions/:revisionId/resolve { keep: "current" | "proposed" }
+                                          choose between two versions after a sync conflict
+
+  Why approval matters: only APPROVED entries feed the public results (vw_approved_metrics),
+  so every number SR&C publishes has been checked by a person.
+
+  Who: Admin, Editor and Viewer can read; Admin and Editor can approve, reject and resolve;
+  only Admins can export (brief: exports are an Admin action, and each one is audit-logged).
+
+  Concurrency: two reviewers can open the same entry. Every write locks the row and checks
+  it is still Pending first, so the second click gets a clear "already reviewed" message
+  instead of silently overwriting the first decision.
+*/
+const express = require("express");
+const { db } = require("../lib/db");
+const { requireLogin, requireRole } = require("../middleware/auth");
+const { logAudit, clientIp } = require("../lib/audit");
+const { consentStateSql } = require("../lib/entry-consent");
+const { toCsv, sendCsv } = require("../lib/csv");
+
+const router = express.Router();
+const edit = requireRole("admin", "editor");
+router.use(requireLogin, requireRole("admin", "editor", "viewer"));
+
+// Formats the front end's ui.js reads: "YYYY-MM-DD" and "YYYY-MM-DDTHH:MM:SS" (UTC).
+const ts = (col) => db.raw(`to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS')`);
+const day = (col) => db.raw(`to_char(${col}, 'YYYY-MM-DD')`);
+const name = (alias) => db.raw(`${alias}.first_name || ' ' || ${alias}.last_name`);
+
+// Entry and revision IDs are UUIDs made by the phone. Reject anything else before it reaches SQL.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+for (const param of ["id", "revisionId"]) {
+  router.param(param, (req, res, next, value) => {
+    if (!UUID.test(value)) return res.status(400).json({ error: "That entry address isn't valid." });
+    next();
+  });
+}
+
+function problem(status, message) {
+  return Object.assign(new Error(message), { status, expose: true });
+}
+
+/* ---------- Reading ---------- */
+
+// Entries plus everything the review drawer shows. One query per related table (not one per
+// entry), so the screen costs six small queries however many entries there are.
+async function loadEntries() {
+  const entries = await db("field_entries as fe")
+    .join("projects as p", "p.project_id", "fe.project_id")
+    .join("pillars as pl", "pl.pillar_id", "p.pillar_id")
+    .join("communities as c", "c.community_id", "p.community_id")
+    .join("provinces as pv", "pv.province_id", "c.province_id")
+    .join("users as u", "u.user_id", "fe.recorded_by")
+    .leftJoin("users as r", "r.user_id", "fe.reviewed_by")
+    .orderBy("fe.entry_date", "desc")
+    .orderBy("fe.created_at", "desc")
+    .limit(500)
+    .select(
+      "fe.entry_id as id", "fe.project_id as projectId", "p.project_name as project",
+      "pl.pillar_name as pillar", "c.community_name as community", "pv.province_name as province",
+      "fe.entry_type as type", "fe.notes", "fe.review_status as status", "fe.review_notes as reviewNotes",
+      "fe.version_number as version",
+      db.raw("fe.latitude::float as lat"), db.raw("fe.longitude::float as lng"),
+      day("fe.entry_date").wrap("(", ") as date"),
+      ts("fe.reviewed_at").wrap("(", ') as "reviewedAt"'),
+      ts("fe.synced_at").wrap("(", ') as "syncedAt"'),
+      name("u").wrap("(", ') as "recordedBy"'),
+      name("r").wrap("(", ') as "reviewedBy"'),
+      db.raw(`${consentStateSql("fe")} as consent`)
+    );
+  if (!entries.length) return [];
+  const ids = entries.map((e) => e.id);
+
+  const [metrics, photos, consents, revisions] = await Promise.all([
+    db("field_entry_metrics as fm")
+      .join("metric_types as mt", "mt.metric_type_id", "fm.metric_type_id")
+      .whereIn("fm.entry_id", ids)
+      .orderBy("mt.metric_type_id")
+      .select("fm.entry_id", "mt.metric_name as name", "mt.unit", db.raw("fm.metric_value::float as value")),
+
+    db("media as m")
+      .whereIn("m.entry_id", ids)
+      .orderBy("m.uploaded_at")
+      .select("m.media_id as id", "m.entry_id", "m.caption", "m.alt_text as alt", "m.shows_people as showsPeople",
+        "m.file_bytes as bytes", "m.is_withdrawn as withdrawn",
+        db.raw("exists (select 1 from media_consent mc where mc.media_id = m.media_id) as \"hasConsent\"")),
+
+    // Everyone named in the entry: consent attached to the story itself or to any of its photos.
+    // Staff-only: these are beneficiaries' names, so this route never feeds an AI service.
+    db.raw(`
+      select distinct x.entry_id, k.consent_id as id, k.subject_reference as name, k.is_minor as "isMinor",
+             k.guardian_name as guardian, k.consent_method as method, k.consent_scope as scope,
+             k.withdrawn_at is not null as withdrawn
+      from (select ec.entry_id, ec.consent_id from entry_consent ec where ec.entry_id = any(?::uuid[])
+            union
+            select m.entry_id, mc.consent_id from media m join media_consent mc on mc.media_id = m.media_id
+            where m.entry_id = any(?::uuid[])) x
+      join consents k on k.consent_id = x.consent_id
+      order by k.subject_reference`, [ids, ids]).then((r) => r.rows),
+
+    db("field_entry_revisions as fr")
+      .join("users as s", "s.user_id", "fr.submitted_by")
+      .whereIn("fr.entry_id", ids)
+      .where("fr.resolution_status", "Pending")
+      .orderBy("fr.submitted_at")
+      .select("fr.revision_id as id", "fr.entry_id", "fr.base_version as baseVersion",
+        "fr.proposed_payload as proposed",
+        ts("fr.submitted_at").wrap("(", ') as "submittedAt"'),
+        name("s").wrap("(", ') as "submittedBy"')),
+  ]);
+
+  const byEntry = (rows) => {
+    const map = new Map();
+    for (const { entry_id, ...row } of rows) {
+      if (!map.has(entry_id)) map.set(entry_id, []);
+      map.get(entry_id).push(row);
+    }
+    return map;
+  };
+  const m = byEntry(metrics), p = byEntry(photos), k = byEntry(consents), v = byEntry(revisions);
+  return entries.map((e) => ({
+    ...e,
+    status: e.status.toLowerCase(), // Pending/Approved/Rejected → pending/approved/rejected
+    metrics: m.get(e.id) || [],
+    photos: p.get(e.id) || [],
+    people: k.get(e.id) || [],
+    revisions: v.get(e.id) || [],
+  }));
+}
+
+router.get("/", async (req, res) => {
+  res.set("Cache-Control", "no-store").json({ entries: await loadEntries() });
+});
+
+router.get("/export.csv", requireRole("admin"), async (req, res) => {
+  const entries = await loadEntries();
+  const csv = toCsv([
+    { header: "Entry ID", value: (e) => e.id },
+    { header: "Date", value: (e) => e.date },
+    { header: "Project", value: (e) => e.project },
+    { header: "Pillar", value: (e) => e.pillar },
+    { header: "Community", value: (e) => e.community + ", " + e.province },
+    { header: "Type", value: (e) => e.type },
+    { header: "Recorded by", value: (e) => e.recordedBy },
+    { header: "Status", value: (e) => e.status + (e.revisions.length ? " (two versions)" : "") },
+    { header: "Reviewed by", value: (e) => e.reviewedBy },
+    { header: "Reviewed at (UTC)", value: (e) => e.reviewedAt },
+    { header: "Results", value: (e) => e.metrics.map((x) => `${x.name}: ${x.value}`).join("; ") },
+    { header: "Photos", value: (e) => e.photos.length },
+    // Consent state only, never beneficiaries' names: exports leave the system.
+    { header: "Consent", value: (e) => e.consent },
+    { header: "Notes", value: (e) => e.notes },
+    { header: "Review notes", value: (e) => e.reviewNotes },
+  ], entries);
+  await logAudit(db, { userId: req.user.id, action: "export", table: "field_entries", record: "Field entries CSV",
+    details: { rows: entries.length }, ip: clientIp(req) });
+  sendCsv(res, `srca-field-entries-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+});
+
+/* ---------- Approve / reject ---------- */
+
+// Lock the entry and check it can still be reviewed. Returns the locked row.
+async function lockPending(trx, id) {
+  const entry = await trx("field_entries").where("entry_id", id).forUpdate().first("entry_id", "review_status");
+  if (!entry) throw problem(404, "That entry no longer exists.");
+  if (entry.review_status !== "Pending") {
+    throw problem(409, `Someone already ${entry.review_status.toLowerCase()} this entry. Refresh to see the latest.`);
+  }
+  return entry;
+}
+
+router.post("/:id/approve", edit, async (req, res) => {
+  await db.transaction(async (trx) => {
+    await lockPending(trx, req.params.id);
+    // Two versions waiting: approving now would publish numbers nobody has chosen yet.
+    if (await trx("field_entry_revisions").where({ entry_id: req.params.id, resolution_status: "Pending" }).first()) {
+      throw problem(409, "This entry has two versions. Choose which one to keep before approving it.");
+    }
+    await trx("field_entries").where("entry_id", req.params.id).update({
+      review_status: "Approved", reviewed_by: req.user.id, reviewed_at: trx.fn.now(),
+      review_notes: null, updated_at: trx.fn.now(),
+    });
+    await logAudit(trx, { userId: req.user.id, action: "approve", table: "field_entries", record: req.params.id,
+      details: { review_status: "Approved" }, ip: clientIp(req) });
+  });
+  res.json({ ok: true });
+});
+
+router.post("/:id/reject", edit, async (req, res) => {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!reason || reason.length > 2000 || reason.includes("\0")) {
+    return res.status(400).json({ error: "Add a reason (up to 2,000 characters) so the entry can be fixed in the field." });
+  }
+  await db.transaction(async (trx) => {
+    await lockPending(trx, req.params.id);
+    await trx("field_entries").where("entry_id", req.params.id).update({
+      review_status: "Rejected", reviewed_by: req.user.id, reviewed_at: trx.fn.now(),
+      review_notes: reason, updated_at: trx.fn.now(),
+    });
+    await logAudit(trx, { userId: req.user.id, action: "reject", table: "field_entries", record: req.params.id,
+      details: { review_status: "Rejected", reason }, ip: clientIp(req) });
+  });
+  res.json({ ok: true });
+});
+
+/* ---------- Sync conflicts ---------- */
+
+// The phone's version is stored whole in proposed_payload:
+//   { entry_date: "YYYY-MM-DD" | null, notes: string | null, metrics: { "<metric name>": number } }
+// null means "the phone didn't change this field".
+function readPayload(payload) {
+  const out = { entryDate: null, notes: null, metrics: [] };
+  if (!payload || typeof payload !== "object") throw problem(422, "The phone's version can't be read. Keep the current version instead.");
+  if (payload.entry_date != null) {
+    if (typeof payload.entry_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(payload.entry_date)) {
+      throw problem(422, "The phone's version has an unreadable date. Keep the current version instead.");
+    }
+    out.entryDate = payload.entry_date;
+  }
+  if (payload.notes != null) out.notes = String(payload.notes).slice(0, 10000);
+  for (const [metric, value] of Object.entries(payload.metrics || {})) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      throw problem(422, `The phone's value for "${metric}" isn't a valid number. Keep the current version instead.`);
+    }
+    out.metrics.push({ name: metric, value });
+  }
+  return out;
+}
+
+router.post("/:id/revisions/:revisionId/resolve", edit, async (req, res) => {
+  const keep = req.body?.keep;
+  if (keep !== "current" && keep !== "proposed") {
+    return res.status(400).json({ error: "Choose which version to keep." });
+  }
+  await db.transaction(async (trx) => {
+    await lockPending(trx, req.params.id);
+    const revision = await trx("field_entry_revisions")
+      .where({ revision_id: req.params.revisionId, entry_id: req.params.id })
+      .forUpdate().first("revision_id", "resolution_status", "proposed_payload");
+    if (!revision) throw problem(404, "That version no longer exists.");
+    if (revision.resolution_status !== "Pending") throw problem(409, "Someone already chose a version. Refresh to see the latest.");
+
+    let details = { kept: keep };
+    if (keep === "proposed") {
+      const proposed = readPayload(revision.proposed_payload);
+      const entry = await trx("field_entries").where("entry_id", req.params.id)
+        .first("notes", trx.raw("to_char(entry_date, 'YYYY-MM-DD') as entry_date"));
+      const before = { notes: entry.notes, entry_date: entry.entry_date, metrics: {} };
+      const changes = { version_number: trx.raw("version_number + 1"), updated_at: trx.fn.now() };
+      if (proposed.notes !== null) changes.notes = proposed.notes;
+      if (proposed.entryDate !== null) changes.entry_date = proposed.entryDate;
+      await trx("field_entries").where("entry_id", req.params.id).update(changes);
+
+      const periodDay = proposed.entryDate || entry.entry_date;
+      for (const metric of proposed.metrics) {
+        const type = await trx("metric_types").where("metric_name", metric.name).first("metric_type_id");
+        if (!type) throw problem(422, `The phone's version uses an unknown result type ("${metric.name}"). Keep the current version instead.`);
+        const old = await trx("field_entry_metrics")
+          .where({ entry_id: req.params.id, metric_type_id: type.metric_type_id }).first("metric_value");
+        before.metrics[metric.name] = old ? Number(old.metric_value) : null;
+        if (old) {
+          await trx("field_entry_metrics").where({ entry_id: req.params.id, metric_type_id: type.metric_type_id })
+            .update({ metric_value: metric.value });
+        } else {
+          await trx("field_entry_metrics").insert({ entry_id: req.params.id, metric_type_id: type.metric_type_id,
+            metric_value: metric.value, period_start: periodDay, period_end: periodDay });
+        }
+      }
+      // Keep what was replaced, so the version not kept can still be traced in the audit log.
+      details = { kept: keep, before, after: revision.proposed_payload };
+    } else {
+      details = { kept: keep, discarded: revision.proposed_payload };
+    }
+
+    await trx("field_entry_revisions").where("revision_id", req.params.revisionId).update({
+      resolution_status: keep === "proposed" ? "Accepted" : "Rejected",
+      resolved_by: req.user.id, resolved_at: trx.fn.now(),
+    });
+    await logAudit(trx, { userId: req.user.id, action: "resolve", table: "field_entries", record: req.params.id,
+      details, ip: clientIp(req) });
+  });
+  res.json({ ok: true });
+});
+
+// Errors thrown with problem(): send the plain message. Anything else goes to the app's handler.
+router.use((err, req, res, next) => {
+  if (err.expose) return res.status(err.status).json({ error: err.message });
+  next(err);
+});
+
+module.exports = router;

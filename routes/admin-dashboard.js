@@ -18,6 +18,7 @@
 const express = require("express");
 const { db } = require("../lib/db");
 const { requireLogin, requireRole } = require("../middleware/auth");
+const { consentStateSql } = require("../lib/entry-consent");
 
 const router = express.Router();
 router.use(requireLogin, requireRole("admin", "editor", "viewer"));
@@ -125,28 +126,9 @@ router.get("/dashboard", async (req, res, next) => {
           db.raw("u.first_name || ' ' || u.last_name as \"recordedBy\""),
           day("fe.entry_date").wrap("(", ") as \"entryDate\""),
           db.raw("(select count(*)::int from media m where m.entry_id = fe.entry_id) as \"photoCount\""),
-          // Consent summary:
-          //   missing  = a photo shows people but has no consent, or the story has none
-          //   guardian = consent recorded and at least one person is a child
-          //   recorded = consent recorded for adults
-          //   none     = nobody shown or quoted
-          db.raw(`case
-              when exists (select 1 from media m where m.entry_id = fe.entry_id and m.shows_people
-                           and not exists (select 1 from media_consent mc where mc.media_id = m.media_id))
-                or (fe.entry_type = 'Success story'
-                    and not exists (select 1 from entry_consent ec where ec.entry_id = fe.entry_id))
-                then 'missing'
-              when exists (select 1 from entry_consent ec join consents k on k.consent_id = ec.consent_id
-                           where ec.entry_id = fe.entry_id and k.is_minor)
-                or exists (select 1 from media m join media_consent mc on mc.media_id = m.media_id
-                           join consents k on k.consent_id = mc.consent_id
-                           where m.entry_id = fe.entry_id and k.is_minor)
-                then 'guardian'
-              when exists (select 1 from entry_consent ec where ec.entry_id = fe.entry_id)
-                or exists (select 1 from media m join media_consent mc on mc.media_id = m.media_id
-                           where m.entry_id = fe.entry_id)
-                then 'recorded'
-              else 'none' end as consent`)
+          // Consent summary (missing / guardian / recorded / none): the rule lives in
+          // lib/entry-consent.js so Field Review shows the same answer.
+          db.raw(`${consentStateSql("fe")} as consent`)
         ),
 
       // Public headline results: approved data only, each with its "as of" date.

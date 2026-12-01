@@ -46,7 +46,37 @@ SRCA.api = (function () {
     });
   }
 
+  // Download a file (CSV exports). Fetched rather than opened as a plain link so a refusal
+  // ("Only Admins can export") shows as a message on the page instead of a blank JSON tab.
+  function download(url) {
+    return fetch(url, { credentials: "same-origin" }).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          var err = new Error(data.error || "The download didn't work. Please try again.");
+          err.status = res.status;
+          if (res.status === 401) document.dispatchEvent(new CustomEvent("srca:signed-out"));
+          throw err;
+        });
+      }
+      var match = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "");
+      return res.blob().then(function (blob) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = match ? match[1] : "export.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+    }, function () {
+      var err = new Error("Can't reach the server. Check your connection and try again.");
+      err.status = 0;
+      throw err;
+    });
+  }
+
   return {
+    download: download,
     get: function (url) { return request("GET", url); },
     post: function (url, body) { return request("POST", url, body || {}); },
     put: function (url, body) { return request("PUT", url, body || {}); },
