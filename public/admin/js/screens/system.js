@@ -133,50 +133,122 @@
     });
   }
 
-  /* ================= Audit log ================= */
-  var ACTION_ICON = { "Edited": "edit", "Published": "upload", "Approved entry": "checkCircle", "Rejected entry": "xCircle", "Exported CSV": "download", "Withdrew photo": "image", "Changed role": "shield" };
+  /* ================= Audit log =================
+     Live: GET /api/admin/audit (routes/admin-audit.js), 50 rows at a time, newest first.
+     The server keeps the log read-only, so this screen only reads and exports it. */
+  var AUDIT_API = "/api/admin/audit";
+  // How each stored action reads on screen, and its icon (icon + words, never colour alone).
+  var ACTIONS = {
+    login: ["Signed in", "lock"], logout: ["Signed out", "logout"], create: ["Created", "plus"],
+    update: ["Edited", "edit"], delete: ["Deleted", "xCircle"], export: ["Exported CSV", "download"],
+    publish: ["Published", "upload"], approve: ["Approved", "checkCircle"], reject: ["Rejected", "xCircle"],
+    resolve: ["Chose a version", "conflict"],
+  };
+  var TABLES = {
+    field_entries: "Field entry", projects: "Project", accounts: "Organization", contacts: "Contact",
+    account_notes: "CRM note", users: "Staff account", content_revisions: "Page", inquiries: "Inquiry",
+    audit_logs: "Audit log", media: "Photo", consents: "Consent",
+  };
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+  var audit = { key: null, rows: null, next: null, people: [], actions: [], error: null, loading: false };
+
+  function actionLabel(a) { return (ACTIONS[a] || [a.charAt(0).toUpperCase() + a.slice(1)])[0]; }
+
+  // "Field entry BBBBBBBB" with a link where there's a screen for it.
+  function auditItem(r) {
+    var label = TABLES[r.table] || r.table.replace(/_/g, " ");
+    var rec = r.recordName || (UUID_RE.test(r.record) ? r.record.slice(0, 8).toUpperCase() : r.record);
+    // Exports and sign-ins describe themselves; don't repeat the table name.
+    var text = r.action === "export" ? rec : r.table === "users" && /^(login|logout)$/.test(r.action) ? "Staff sign-in" : label + " " + rec;
+    if (r.table === "field_entries" && UUID_RE.test(r.record)) return html`<a href="#/field-review/${r.record}">${text}</a>`;
+    if (r.table === "projects") return html`<a href="#/projects">${text}</a>`;
+    if (r.table === "accounts" || r.table === "contacts" || r.table === "account_notes") return html`<a href="#/crm">${text}</a>`;
+    return text;
+  }
+
+  function auditQuery(who, action) {
+    var q = new URLSearchParams();
+    if (who) q.set("user", who);
+    if (action) q.set("action", action);
+    return q.toString();
+  }
+
+  function loadAudit(who, action, more) {
+    var key = auditQuery(who, action);
+    if (audit.loading || (!more && audit.key === key && audit.rows)) return;
+    audit.loading = true;
+    var q = new URLSearchParams(key);
+    if (more) q.set("before", audit.next);
+    SRCA.api.get(AUDIT_API + (q.toString() ? "?" + q : "")).then(function (data) {
+      audit.rows = more ? audit.rows.concat(data.entries) : data.entries;
+      audit.key = key; audit.next = data.next; audit.people = data.people; audit.actions = data.actions; audit.error = null;
+    }, function (err) { if (err.status !== 401) audit.error = err.message; })
+      .then(function () { audit.loading = false; if (ui.parseHash().path === "audit") A.refresh(); });
+  }
 
   A.register("audit", {
     title: "Audit Log",
     render: function (ctx) {
       var who = ctx.query.get("who") || "", action = ctx.query.get("action") || "";
-      var rows = M.auditLog.filter(function (a) { return (!who || a.by === who) && (!action || a.action === action); });
-      var actions = Object.keys(ACTION_ICON);
+      var ready = audit.rows && audit.key === auditQuery(who, action);
+      var rows = ready ? audit.rows : [];
       return html`
         <div class="page-head"><div>
           <h1 class="page-title">Audit Log</h1>
-          <p class="page-sub">Every edit, publish, approval, export and role change. Entries can't be edited or deleted.</p>
+          <p class="page-sub">Every sign-in, edit, approval, export and role change. Entries can't be edited or deleted.</p>
         </div><div class="page-actions">${A.gatedButton("export", { label: "Export CSV", icon: "download", cls: "btn--compact btn--outline", attrs: "data-export", tipEnd: true })}</div></div>
         <div class="toolbar">
           <div class="field"><label class="field__label" for="a-who">Who</label>
             <select class="select" id="a-who" data-filter="who"><option value="">Everyone</option>
-              ${M.users.map(function (u) { return html`<option value="${u.id}" ${u.id === who ? ui.raw("selected") : ""}>${u.name}</option>`; })}</select></div>
+              ${audit.people.map(function (u) { return html`<option value="${u.id}" ${String(u.id) === who ? ui.raw("selected") : ""}>${u.name}</option>`; })}</select></div>
           <div class="field"><label class="field__label" for="a-action">Action</label>
             <select class="select" id="a-action" data-filter="action"><option value="">All actions</option>
-              ${actions.map(function (x) { return html`<option ${x === action ? ui.raw("selected") : ""}>${x}</option>`; })}</select></div>
+              ${audit.actions.map(function (x) { return html`<option value="${x}" ${x === action ? ui.raw("selected") : ""}>${actionLabel(x)}</option>`; })}</select></div>
         </div>
         <section class="card">
-          <p class="small muted" aria-live="polite">${ui.plural(rows.length, "entry", "entries")}</p>
+          ${audit.error ? html`<div class="empty">${icon("warning", { size: 28 })}<p><b>Couldn't load the audit log.</b> ${audit.error}</p>
+              <button type="button" class="btn btn--compact btn--outline" data-retry>Try Again</button></div>`
+          : !ready ? html`<div class="empty" aria-busy="true">${icon("clock", { size: 28 })}<p>Loading the audit log…</p></div>`
+          : html`<p class="small muted" aria-live="polite">${audit.next ? "Showing the latest " + ui.plural(rows.length, "entry", "entries") : ui.plural(rows.length, "entry", "entries")}</p>
           ${rows.length ? html`<div class="table-wrap"><table class="table">
             <caption class="visually-hidden">Audit log, newest first</caption>
             <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Item</th></tr></thead>
             <tbody>${rows.map(function (a) {
-              var u = D.user(a.by);
+              var act = ACTIONS[a.action] || [actionLabel(a.action), "dot"];
               return html`<tr>
                 <td class="nowrap">${ui.date(a.at.slice(0, 10))}<div class="small muted">${ui.time(a.at)}</div></td>
-                <td>${u.name}</td>
-                <td><span class="badge badge--outline">${icon(ACTION_ICON[a.action] || "dot", { size: 15 })}${a.action}</span></td>
-                <td><a href="#/${a.link}">${a.item}</a></td>
+                <td>${a.who}</td>
+                <td><span class="badge badge--outline">${icon(act[1], { size: 15 })}${act[0]}</span></td>
+                <td>${auditItem(a)}</td>
               </tr>`;
-            })}</tbody></table></div>` : html`<div class="empty">${icon("list", { size: 28 })}<p>No entries match these filters.</p></div>`}
+            })}</tbody></table></div>
+            ${audit.next ? html`<button type="button" class="btn btn--compact btn--outline" data-more>Load Older Entries</button>` : ""}`
+            : html`<div class="empty">${icon("list", { size: 28 })}<p>No entries match these filters.</p></div>`}`}
         </section>`;
     },
-    mount: function (page) {
+    mount: function (page, ctx) {
+      var who = ctx.query.get("who") || "", action = ctx.query.get("action") || "";
+      loadAudit(who, action);
       page.querySelectorAll("[data-filter]").forEach(function (sel) {
         sel.addEventListener("change", function () { var c = {}; c[sel.dataset.filter] = sel.value; A.setQuery(c); });
       });
+      var more = page.querySelector("[data-more]");
+      if (more) more.addEventListener("click", function () { more.setAttribute("aria-busy", "true"); loadAudit(who, action, true); });
+      var retry = page.querySelector("[data-retry]");
+      if (retry) retry.addEventListener("click", function () { audit.error = null; audit.rows = null; A.refresh(); });
       var exp = page.querySelector("[data-export]");
-      if (exp) exp.addEventListener("click", function () { A.fakeBusy(exp, "Prototype: the audit CSV would download here. Nothing was exported."); });
+      if (exp) exp.addEventListener("click", function () {
+        if (exp.getAttribute("aria-busy") === "true") return;
+        exp.setAttribute("aria-busy", "true");
+        var q = auditQuery(who, action);
+        SRCA.api.download(AUDIT_API + "/export.csv" + (q ? "?" + q : "")).then(function () {
+          // The export itself is now the newest audit row: reload so it shows.
+          audit.rows = null;
+          A.toast("Audit log downloaded. The export was recorded in the log.", "download");
+          A.refresh();
+        }, function (err) { A.toast(err.message, "warning"); })
+          .then(function () { exp.removeAttribute("aria-busy"); });
+      });
     },
   });
 

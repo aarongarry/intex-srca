@@ -430,10 +430,20 @@ router.put("/entries/:id", async (req, res, next) => {
       const base = Number(body.baseVersion);
 
       if (current.review_status !== "Pending" || current.version_number !== base) {
+        // Save the phone's version in the shape the admin Field Review screen reads
+        // (routes/admin-field-review.js readPayload): entry_date, notes, and metrics as
+        // { "Metric name": number }. Names, not ids, so an admin can read it in the audit log.
+        const names = await trx("metric_types")
+          .whereIn("metric_type_id", v.metrics.map((m) => m.metric_type_id))
+          .select("metric_type_id", "metric_name");
+        const nameOf = Object.fromEntries(names.map((n) => [n.metric_type_id, n.metric_name]));
+        const proposedMetrics = {};
+        for (const m of v.metrics) proposedMetrics[nameOf[m.metric_type_id]] = Number(m.metric_value);
+
         await trx("field_entry_revisions").insert({
           revision_id: body.editId, entry_id: entry.entry_id, base_version: Number.isInteger(base) && base > 0 ? base : 1,
           submitted_by: req.user.id,
-          proposed_payload: JSON.stringify({ entryDate: body.entryDate, notes: v.notes, metrics: v.metrics,
+          proposed_payload: JSON.stringify({ entry_date: body.entryDate, notes: v.notes, metrics: proposedMetrics,
             reason: current.review_status !== "Pending" ? `Report was already ${current.review_status.toLowerCase()}` : "Changed by someone else first" }),
         });
         await logAudit(trx, { userId: req.user.id, action: "insert", table: "field_entry_revisions", record: body.editId,

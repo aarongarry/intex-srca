@@ -21,3 +21,5 @@ graphify-out/20*/
 
 # Photo files uploaded from the field app (may show children; never commit them).
 uploads/
+# Browser-testing logs and snapshots (playwright-cli)
+.playwright-cli/
