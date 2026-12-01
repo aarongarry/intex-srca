@@ -23,6 +23,7 @@ const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const { db } = require("../lib/db");
 const totp = require("../lib/totp");
+const { storedToken } = require("../lib/staff-invitation");
 const { logAudit, clientIp } = require("../lib/audit");
 const { requireLogin, loadUser, publicUser } = require("../middleware/auth");
 
@@ -78,7 +79,7 @@ router.post("/login", signInLimiter, async (req, res, next) => {
       .whereRaw("LOWER(staff_email) = LOWER(?)", [email])
       .first("user_id", "password_hash", "is_active", "mfa_enrolled");
 
-    const passwordOk = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
+    const passwordOk = await bcrypt.compare(password, user && user.is_active ? user.password_hash : DUMMY_HASH);
     if (!user || !passwordOk || !user.is_active) {
       return res.status(401).json({ error: "Email or password is incorrect." });
     }
@@ -97,6 +98,36 @@ router.post("/login", signInLimiter, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+const setupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10,
+  message: { error: "Too many setup attempts. Try again in 15 minutes." },
+});
+
+router.post("/setup", setupLimiter, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const { token, password } = req.body || {};
+  const stored = typeof token === "string" && storedToken(token);
+  const invalid = { error: "This setup link is invalid, expired, or already used. Ask an admin for a new one." };
+  if (!stored) return res.status(400).json(invalid);
+  if (typeof password !== "string" || password.length < 15 || Buffer.byteLength(password, "utf8") > 72) {
+    return res.status(400).json({ error: "Choose a password with at least 15 characters and at most 72 UTF-8 bytes." });
+  }
+  const user = await db("users").where({ password_hash: stored, is_active: false }).first("user_id");
+  if (!user) return res.status(400).json(invalid);
+  const hash = await bcrypt.hash(password, 12);
+  if (!storedToken(token)) return res.status(400).json(invalid);
+  const activated = await db.transaction(async trx => {
+    // Match the pending digest again to prevent a rotated or redeemed link from being reused.
+    const count = await trx("users").where({ user_id: user.user_id, password_hash: stored, is_active: false })
+      .update({ password_hash: hash, is_active: true });
+    if (count) await logAudit(trx, { userId: user.user_id, action: "update", table: "users",
+      record: user.user_id, details: { setupCompleted: true } });
+    return count;
+  });
+  if (!activated) return res.status(400).json(invalid);
+  res.json({ activated: true });
 });
 
 router.post("/mfa", signInLimiter, async (req, res, next) => {

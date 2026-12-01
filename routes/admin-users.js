@@ -1,0 +1,67 @@
+const express = require("express");
+const { db } = require("../lib/db");
+const { logAudit } = require("../lib/audit");
+const { requireLogin, requireRole, ROLE_KEYS } = require("../middleware/auth");
+const { PREFIX, issueInvitation } = require("../lib/staff-invitation");
+
+const router = express.Router();
+const roles = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+
+router.use(requireLogin, requireRole("admin"), (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
+router.get("/", async (req, res) => {
+  const rows = await db("users as u").join("roles as r", "u.role_id", "r.role_id")
+    .select("u.user_id", "u.first_name", "u.last_name", "u.staff_email", "u.is_active", "u.mfa_enrolled",
+      "u.last_login_at", "r.role_name", db.raw("(NOT u.is_active AND u.password_hash LIKE ?) AS pending", [PREFIX + "%"]))
+    .orderBy("u.first_name").orderBy("u.last_name");
+  res.json({ users: rows.map(u => ({
+    id: u.user_id, name: [u.first_name, u.last_name].filter(Boolean).join(" "), email: u.staff_email,
+    active: u.is_active, pending: u.pending, role: ROLE_KEYS[u.role_name], roleName: u.role_name,
+    mfa: u.mfa_enrolled, lastLogin: u.last_login_at,
+  })) });
+});
+
+router.post("/", async (req, res, next) => {
+  const { name, email, role } = req.body || {};
+  const fullName = typeof name === "string" ? name.trim() : "";
+  const address = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!fullName || fullName.length > 150 || address.length > 255 || /\0/.test(fullName + address) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || typeof role !== "string" || !Object.hasOwn(roles, role)) {
+    return res.status(400).json({ error: "Enter a name, valid email, and staff role." });
+  }
+  const [firstName, ...lastName] = fullName.split(/\s+/);
+  const { token, stored } = issueInvitation();
+  try {
+    await db.transaction(async trx => {
+      const staffRole = await trx("roles").where("role_name", roles[role]).first("role_id");
+      // Pending staff cannot sign in. The tagged digest becomes a bcrypt hash at activation.
+      const [user] = await trx("users").insert({ first_name: firstName, last_name: lastName.join(" "),
+        staff_email: address, role_id: staffRole.role_id, is_active: false, password_hash: stored }).returning("user_id");
+      await logAudit(trx, { userId: req.user.id, action: "create", table: "users", record: user.user_id });
+    });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "A staff account already uses that email." });
+    return next(error);
+  }
+  res.status(201).json({ token });
+});
+
+router.post("/:id/setup-link", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: "Invalid user ID." });
+  const { token, stored } = issueInvitation();
+  const replaced = await db.transaction(async trx => {
+    const count = await trx("users").where({ user_id: id, is_active: false })
+      .whereLike("password_hash", PREFIX + "%").update({ password_hash: stored });
+    if (count) await logAudit(trx, { userId: req.user.id, action: "update", table: "users",
+      record: id, details: { setupLinkReplaced: true } });
+    return count;
+  });
+  if (!replaced) return res.status(409).json({ error: "This account is no longer awaiting setup." });
+  res.json({ token });
+});
+
+module.exports = router;
