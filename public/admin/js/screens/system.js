@@ -28,82 +28,106 @@
   A.register("users", {
     title: "Users & Roles",
     render: function () {
-      var mfaOff = M.users.filter(function (u) { return !u.mfa; }).length;
-      return html`
-        <div class="page-head"><div>
-          <h1 class="page-title">Users &amp; Roles</h1>
-          <p class="page-sub">Who can sign in to the admin site, and what they can do.</p>
-        </div><div class="page-actions"><button type="button" class="btn btn--compact btn--primary" data-invite>${icon("plus", { size: 18 })}Invite User</button></div></div>
-
-        ${mfaOff ? html`<p class="notice notice--warning" style="margin-bottom:20px">${icon("warning")}<span><b>${ui.plural(mfaOff, "person has", "people have")} two-step sign-in (MFA) switched off.</b> MFA is required for anyone who can see donor or consent records.</span></p>` : ""}
-
-        <section class="card" aria-labelledby="staff-title">
-          <div class="card__head"><h2 class="card__title" id="staff-title">Staff</h2><span class="small muted">${ui.plural(M.users.length, "person", "people")}</span></div>
-          <div class="table-wrap"><table class="table">
-            <caption class="visually-hidden">Admin site users</caption>
-            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Two-step sign-in</th><th scope="col">Last sign-in</th><th scope="col"><span class="visually-hidden">Change role</span></th></tr></thead>
-            <tbody>${M.users.map(function (u) {
-              return html`<tr>
-                <td><span class="who"><span class="avatar" aria-hidden="true">${ui.initials(u.name)}</span><span><b>${u.name}</b>${u.id === M.currentUserId ? html` <span class="small muted">(you)</span>` : ""}<br><span class="small muted">${u.title} · ${u.location}</span></span></span></td>
-                <td>${roleBadge(u.role)}</td>
-                <td>${u.mfa ? html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}On</span>`
-                  : html`<span class="badge badge--danger">${icon("warning", { size: 15 })}Off</span> <button type="button" class="btn btn--compact btn--ghost" data-remind="${u.name}">Send Reminder</button>`}</td>
-                <td class="nowrap">${ui.when(u.lastLogin, M.meta.today)}</td>
-                <td>${u.id === M.currentUserId ? html`<span class="small muted">Can't change your own role</span>` : html`
-                  <label class="visually-hidden" for="role-${u.id}">Role for ${u.name}</label>
-                  <select class="select select--sm" id="role-${u.id}" data-role-for="${u.name}">
-                    ${["admin", "editor", "viewer"].map(function (r) { return html`<option value="${r}" ${r === u.role ? ui.raw("selected") : ""}>${A.roles[r].label}</option>`; })}
-                  </select>`}</td>
-              </tr>`;
-            })}</tbody></table></div>
+      return html`<div class="page-head"><h1 class="page-title">Users &amp; Roles</h1>
+        <button type="button" class="btn btn--compact btn--primary" data-invite>Invite User</button></div>
+        <section class="card" aria-labelledby="staff-heading">
+          <h2 id="staff-heading">Staff accounts</h2>
+          <p class="small muted" role="status">Loading staff…</p><div class="table-wrap" data-staff></div>
         </section>
-
-        <div class="dash-grid" style="margin-top:20px">
-          <section class="card" aria-labelledby="roles-title">
-            <div class="card__head"><h2 class="card__title" id="roles-title">What Each Role Can Do</h2></div>
-            <dl class="dl dl--stack">${["admin", "editor", "viewer"].map(function (r) { return html`<dt>${roleBadge(r)}</dt><dd>${ROLE_HELP[r]}</dd>`; })}</dl>
-          </section>
-          <section class="card" aria-labelledby="field-title">
-            <div class="card__head"><h2 class="card__title" id="field-title">Field App Accounts</h2></div>
-            <ul role="list" class="contacts">${M.fieldStaff.map(function (f) {
-              return html`<li><span class="avatar" aria-hidden="true">${ui.initials(f.name)}</span><span><b>${f.name}</b><br><span class="small muted">${f.area} · based in ${M.places[f.base].town}</span></span></li>`;
-            })}</ul>
-            <p class="small muted" style="margin-top:12px">Field staff can record entries only. They can't see the CRM or the admin site.</p>
-          </section>
-        </div>`;
+        <section class="card" style="margin-top:20px"><h2>What each role can do</h2>
+          <dl class="dl dl--stack">${Object.keys(ROLE_HELP).map(role => html`<dt>${roleBadge(role)}</dt><dd>${ROLE_HELP[role]}</dd>`)}</dl>
+        </section>`;
     },
     mount: function (page) {
-      page.querySelectorAll("[data-role-for]").forEach(function (sel) {
-        sel.addEventListener("change", function () { A.toast(sel.dataset.roleFor + " is now " + A.roles[sel.value].label + ". Prototype: not saved; it would appear in the audit log.", "shield"); });
+      const list = page.querySelector("[data-staff]");
+      const notice = page.querySelector("[role=status]");
+      async function refresh() {
+        try {
+          const { users } = await SRCA.api.get("/api/admin/users");
+          list.innerHTML = html`<table class="table">
+            <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">Account</th>
+              <th scope="col">MFA</th><th scope="col">Last sign-in</th></tr></thead>
+            <tbody>${users.map(u => html`<tr>
+              <td><strong>${u.name}</strong><br><span class="small muted">${u.email}</span></td><td>${u.roleName}</td>
+              <td>${u.pending ? html`Awaiting setup<br><button type="button" class="btn btn--compact btn--ghost" data-renew="${u.id}">New setup link</button>` : u.active ? "Active" : "Inactive"}</td>
+              <td>${u.mfa ? "On" : "Off"}</td><td>${u.lastLogin ? ui.date(u.lastLogin.slice(0, 10)) : "—"}</td>
+            </tr>`)}</tbody>
+          </table>`;
+          notice.textContent = "";
+        } catch (error) {
+          notice.textContent = error.message;
+        }
+      }
+      page.querySelector("[data-invite]").addEventListener("click", () => openInvite(refresh));
+      list.addEventListener("click", async event => {
+        const button = event.target.closest("[data-renew]");
+        if (!button) return;
+        button.disabled = true;
+        try {
+          const { token } = await SRCA.api.post("/api/admin/users/" + button.dataset.renew + "/setup-link");
+          showSetupLink(token);
+        } catch (error) {
+          notice.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
       });
-      page.querySelectorAll("[data-remind]").forEach(function (b) {
-        b.addEventListener("click", function () { A.fakeBusy(b, "Prototype: an MFA reminder would go to " + b.dataset.remind + ". Nothing was sent."); });
-      });
-      page.querySelector("[data-invite]").addEventListener("click", openInvite);
+      refresh();
     },
   });
 
-  function openInvite() {
+  function openInvite(refresh) {
     A.openDialog({
       title: "Invite a User",
-      body: html`<form class="stack invite-form" data-invite-form novalidate style="gap:16px">
-        <div class="field"><label class="field__label" for="inv-name">Full name</label><input class="input" id="inv-name" name="name" type="text" autocomplete="off"></div>
-        <div class="field"><label class="field__label" for="inv-email">Email</label><input class="input" id="inv-email" name="email" type="email" autocomplete="off" spellcheck="false" placeholder="name@srca.org.sb"></div>
-        <fieldset class="role-pick"><legend class="field__label">Role</legend>
-          ${["viewer", "editor", "admin"].map(function (r, i) {
-            return html`<label class="role-pick__opt"><input type="radio" name="role" value="${r}" ${i === 0 ? ui.raw("checked") : ""}><span><b>${A.roles[r].label}</b><br><span class="small muted">${ROLE_HELP[r]}</span></span></label>`;
-          })}
-        </fieldset>
-        <p class="notice notice--info">${icon("lock")}<span>They'll be asked to set up two-step sign-in (MFA) the first time they sign in. It can't be skipped.</span></p>
+      body: html`<form id="staff-invite-form" method="post" class="stack" style="gap:16px">
+        <label class="field"><span class="field__label">Full name</span><input class="input" name="name" maxlength="150" required></label>
+        <label class="field"><span class="field__label">Staff email</span><input class="input" name="email" type="email" maxlength="255" required></label>
+        <label class="field"><span class="field__label">Role</span><select class="select" name="role">
+          ${["viewer", "editor", "admin"].map(role => html`<option value="${role}">${A.roles[role].label}</option>`)}
+        </select></label><p role="status"></p>
       </form>`,
-      foot: html`<button type="button" class="btn btn--compact btn--ghost" data-dlg-close>Cancel</button>
-        <button type="button" class="btn btn--compact btn--primary" data-send-invite>${icon("mail", { size: 18 })}Send Invite</button>`,
+      foot: html`<button type="submit" class="btn btn--compact btn--primary" form="staff-invite-form">Create Setup Link</button>`,
       mount: function (dlg) {
-        dlg.querySelector("#inv-name").focus();
-        dlg.querySelector("[data-send-invite]").addEventListener("click", function (e) {
-          var btn = e.currentTarget;
-          btn.setAttribute("aria-busy", "true");
-          setTimeout(function () { dlg.close(); A.toast("Prototype: the invite email would be sent now. Nothing was sent.", "mail"); }, 900);
+        const form = dlg.querySelector("form");
+        const button = dlg.querySelector("[type=submit]");
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          if (button.disabled) return;
+          button.disabled = true;
+          try {
+            const { token } = await SRCA.api.post("/api/admin/users", Object.fromEntries(new FormData(form)));
+            dlg.close();
+            showSetupLink(token);
+            refresh();
+          } catch (error) {
+            form.querySelector("[role=status]").textContent = error.message;
+          } finally {
+            button.disabled = false;
+          }
+        });
+      },
+    });
+  }
+
+  function showSetupLink(token) {
+    const link = new URL("/admin/setup.html", location.origin);
+    link.hash = token;
+    A.openDialog({
+      title: "Staff Setup Link",
+      body: html`<p>Share this link privately with the staff member. It expires in 24 hours and can be used once.</p>
+        <label class="field"><span class="field__label">Setup link</span><input class="input" value="${link.href}" readonly></label>
+        <p role="status"></p>`,
+      foot: html`<button type="button" class="btn btn--compact btn--primary" data-copy>Copy Link</button>`,
+      mount: function (dlg) {
+        const input = dlg.querySelector("input");
+        dlg.querySelector("[data-copy]").addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(input.value);
+            dlg.querySelector("[role=status]").textContent = "Link copied.";
+          } catch {
+            input.focus();
+            input.select();
+          }
         });
       },
     });
