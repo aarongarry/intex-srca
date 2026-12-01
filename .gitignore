@@ -19,5 +19,7 @@ graphify-out/.graphify_partition_cache.json
 # dated backups of the previous graph, made on each update
 graphify-out/20*/
 
+# Photo files uploaded from the field app (may show children; never commit them).
+uploads/
 # Browser-testing logs and snapshots (playwright-cli)
 .playwright-cli/

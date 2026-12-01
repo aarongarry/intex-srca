@@ -1,93 +1,136 @@
 /*
   SR&C Field: app shell.
 
-  1. App bar with the persistent connection/sync pill, and the bottom tab bar
-     (Home · New entry · My entries · Sync). Built once; screens render into <main>.
-  2. Hash routes (#/home, #/entries/FE-1046…) so the app opens from disk and the
-     phone's back button works.
-  3. Connection state for the demo: offline / syncing / online. In the real app this
-     would come from the browser's network status and the upload queue; here it's
-     switched from the Sync screen so each state can be shown in a presentation.
-  4. Helpers shared by field screens: the signed-in staff member, their entries,
-     the status label for each sync state.
+  1. Sign-in gate: nobody signed in on this phone → the sign-in screen. Once signed in,
+     the app works with no signal at all (who you are and your projects are saved on
+     the phone), and stays signed in for 30 days so reports can send unattended.
+  2. App bar with the connection strip: always says, in words, whether reports are
+     safe on the phone, sending, or all sent. Tap it to open Sync.
+  3. Bottom tab bar (Home · New report · My reports · Sync). Built once; screens render
+     into <main>.
+  4. Hash routes (#/new/project…) so the phone's back button works between steps.
+  5. The list of "my reports": reports still on this phone merged with the server's
+     list, each with one plain status (Saved on phone, Sent, Approved, Sent back…).
 
   Kept deliberately small (no libraries) for low-cost Android phones on costly data.
 */
 (function () {
   "use strict";
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
-  var M = window.SRCA_MOCK;
+  var S = SRCA.store, Sync = SRCA.sync;
 
-  var me = M.fieldStaff.filter(function (f) { return f.id === M.currentFieldStaffId; })[0];
+  /* ---------- Data the screens read (refreshed from storage, then re-rendered) ---------- */
+  var data = { reports: [], server: [] };
 
-  /* ---------- Demo connection state ---------- */
-  var CONN = ["offline", "syncing", "online"];
-  var conn = sessionStorage.getItem("srca-field-conn");
-  if (CONN.indexOf(conn) < 0) conn = "offline"; // start offline: the hardest, most important case
-
-  /* ---------- Data helpers ---------- */
-  function myEntries() {
-    return M.fieldEntries.filter(function (e) { return e.recordedBy === me.id; })
-      .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-  }
-  // Entries still on the phone (not yet fully uploaded).
-  function waiting() { return myEntries().filter(function (e) { return e.syncState === "saved" || e.syncState === "uploading"; }); }
-  function photosWaitingMB() {
-    return waiting().reduce(function (mb, e) {
-      var left = e.syncState === "uploading" ? e.photos.slice(e.upload.done) : e.photos;
-      return mb + left.reduce(function (n, p) { return n + p.after; }, 0);
-    }, 0);
-  }
-  function needsAction() { return myEntries().filter(function (e) { return e.syncState === "rejected" || e.syncState === "conflict"; }); }
-  function subject(e) {
-    var list = e.projectId ? M.projects : M.businesses, id = e.projectId || e.businessId;
-    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].name;
-    return "Entry";
-  }
-  function typeLabel(t) { return { "project-visit": "Project visit", "people-served": "People served", "business-metrics": "Business metrics", story: "Story" }[t]; }
-  function typeIcon(t) { return { "project-visit": "mapPin", "people-served": "users", "business-metrics": "chart", story: "book" }[t]; }
-
-  // What each sync state is called on the phone. Always icon + words.
-  function status(e) {
-    var s = e.syncState;
-    var map = {
-      saved: ["Saved on phone", "phone"],
-      uploading: ["Uploading photos " + (e.upload ? e.upload.done + "/" + e.upload.total : ""), "cloudUp"],
-      synced: ["Synced · waiting for review", "clock"],
-      approved: ["Approved", "checkCircle"],
-      rejected: ["Rejected", "xCircle"],
-      conflict: ["Conflict · needs your choice", "conflict"],
-    };
-    var m = map[s];
-    return html`<span class="fstatus fstatus--${s}">${icon(m[1], { size: 16 })}${m[0]}</span>`;
+  function reload() {
+    return S.reports.all().then(function (list) {
+      data.reports = list;
+      data.server = (S.server.get({ entries: [] }).entries) || [];
+    });
   }
 
-  function pillContent() {
-    var n = waiting().length;
-    if (conn === "offline") return { cls: "offline", icon: "wifiOff", text: "Offline · " + ui.plural(n, "entry", "entries") + " saved on phone" };
-    if (conn === "syncing") return { cls: "syncing", icon: "refresh", text: "Syncing 1 of " + n + "…" };
-    return { cls: "online", icon: "checkCircle", text: "All synced · 10:42" };
+  // Friendly names for report types (database names are on the right).
+  var TYPES = {
+    "Project visit": { label: "Project visit", icon: "mapPin" },
+    "People served": { label: "People helped", icon: "users" },
+    "Business update": { label: "Business numbers", icon: "chart" },
+    "Success story": { label: "Story", icon: "book" },
+    "Baseline": { label: "Starting totals", icon: "list" },
+  };
+  function typeLabel(t) { return (TYPES[t] || {}).label || t; }
+  function typeIcon(t) { return (TYPES[t] || {}).icon || "file"; }
+
+  /*
+    One list for "My reports": everything still on the phone, then everything the server
+    knows about. A report that has been sent but isn't in the server list yet (we haven't
+    refreshed) shows as "Sent". Each item gets a status key that maps to words + icon.
+  */
+  function myReports() {
+    var items = [], seen = {};
+    var fixesFor = {};
+    data.reports.forEach(function (r) {
+      if (r.kind === "fix") { fixesFor[r.entryId] = r; return; }
+      seen[r.id] = true;
+      items.push({
+        id: r.id, onPhone: true, project: r.projectName, type: r.entryType, date: r.entryDate,
+        createdAt: r.createdAt, photos: r.photos.length,
+        status: r.state === "waiting" ? (r.received ? "sending" : "waiting") : r.state === "problem" ? "problem" : "sent",
+        error: r.error,
+      });
+    });
+    data.server.forEach(function (e) {
+      if (seen[e.id]) return;
+      var status = e.status === "Approved" ? "approved" : e.status === "Rejected" ? "rejected" : "review";
+      if (e.fixWaiting) status = "fixwaiting";
+      items.push({ id: e.id, onPhone: false, project: e.project, type: e.type, date: e.date,
+        photos: e.photos, status: status, reviewNotes: e.reviewNotes, version: e.version, serverStatus: e.status });
+    });
+    // A fix waiting on the phone is shown on the report it changes.
+    items.forEach(function (it) { if (fixesFor[it.id] && fixesFor[it.id].state === "waiting") it.status = "fixsaved"; });
+    return items.sort(function (a, b) { return (b.date + (b.createdAt || "")) > (a.date + (a.createdAt || "")) ? 1 : -1; });
+  }
+
+  // Reports (and fixes) still waiting to leave the phone.
+  function waitingCount() { return data.reports.filter(function (r) { return r.state === "waiting"; }).length; }
+  function needsAction() { return myReports().filter(function (i) { return i.status === "problem" || i.status === "rejected"; }); }
+
+  // Status words + icon. Uses the field.css status colours (fstatus--saved, --synced…).
+  var STATUS = {
+    waiting: ["Saved on phone · waiting to send", "phone", "saved"],
+    sending: ["Sending photos…", "cloudUp", "uploading"],
+    problem: ["Needs fixing before it can send", "warning", "rejected"],
+    sent: ["Sent", "checkCircle", "synced"],
+    review: ["Sent · the office will check it", "clock", "synced"],
+    approved: ["Approved", "checkCircle", "approved"],
+    rejected: ["Sent back · see the note", "xCircle", "rejected"],
+    fixsaved: ["Your change is saved · waiting to send", "phone", "saved"],
+    fixwaiting: ["Your change is with the office", "conflict", "conflict"],
+  };
+  function status(item) {
+    var m = STATUS[item.status] || STATUS.sent;
+    return html`<span class="fstatus fstatus--${m[2]}">${icon(m[1], { size: 16 })}${m[0]}</span>`;
+  }
+
+  function lastSyncText() {
+    var t = S.lastSync.get(null);
+    if (!t) return "Not sent yet";
+    var d = new Date(t);
+    var today = new Date().toDateString() === d.toDateString();
+    return (today ? "today at " : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " at ") +
+      d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
+  // The one-line connection message used by the app bar and Home.
+  function connection() {
+    var n = waitingCount(), st = Sync.state;
+    var saved = ui.plural(n, "report", "reports");
+    if (navigator.onLine === false) return { cls: "offline", icon: "wifiOff", text: n ? "No signal · " + saved + " saved on phone" : "No signal · you can still record reports" };
+    if (st.running && st.progress) return { cls: "syncing", icon: "refresh", text: st.progress.label + "…" };
+    if (st.needsSignIn) return { cls: "offline", icon: "lock", text: "Sign in to send " + saved };
+    if (n) return { cls: "offline", icon: "phone", text: saved + " waiting to send" };
+    if (!S.lastSync.get(null)) return { cls: "online", icon: "checkCircle", text: "Ready · nothing to send yet" };
+    return { cls: "online", icon: "checkCircle", text: "All sent · " + lastSyncText() };
   }
 
   /* ---------- Shell ---------- */
   function renderAppbar() {
-    var p = pillContent();
-    // Two rows: the brand bar, then a full-width status strip. At 360px the full sentence
-    // ("Offline · 2 entries saved on phone") doesn't fit beside the logo, and a cut-off
-    // status message is worse than none, so it gets its own line.
+    var me = S.me.get(null);
+    var p = connection();
     document.querySelector("[data-appbar]").innerHTML = String(html`
       <div class="appbar__row">
         <a class="appbar__brand" href="#/home" aria-label="SR&amp;C Field, home">${ui.raw(SRCA.MARK)}<span class="appbar__name">SR&amp;C Field</span></a>
-        <span class="avatar appbar__me" aria-hidden="true">${ui.initials(me.name)}</span>
+        ${me ? html`<span class="avatar appbar__me" aria-hidden="true">${ui.initials(me.name)}</span>` : ""}
       </div>
-      <a class="pill pill--${p.cls}" href="#/sync" aria-label="Connection: ${p.text}. Open sync settings.">${icon(p.icon, { size: 18 })}<span aria-hidden="true">${p.text}</span>${icon("chevronRight", { size: 18, cls: "pill__chev" })}</a>`);
+      ${me ? html`<a class="pill pill--${p.cls}" href="#/sync" aria-label="${p.text}. Open Sync.">${icon(p.icon, { size: 18 })}<span aria-hidden="true">${p.text}</span>${icon("chevronRight", { size: 18, cls: "pill__chev" })}</a>` : ""}`);
   }
 
+  // Three tabs so "New report" (the main job) sits in the exact centre of the bar.
+  // Sync isn't a tab: it opens from the status strip at the top (on every screen) and
+  // from the Home status card, which is where people look when they wonder "did it send?"
   var TABS = [
     { key: "home", label: "Home", icon: "home", href: "#/home" },
-    { key: "new", label: "New entry", icon: "plus", href: "#/new", big: true },
-    { key: "entries", label: "My entries", icon: "list", href: "#/entries" },
-    { key: "sync", label: "Sync", icon: "refresh", href: "#/sync" },
+    { key: "new", label: "New report", icon: "plus", href: "#/new", big: true },
+    { key: "entries", label: "My reports", icon: "list", href: "#/entries" },
   ];
   function renderTabbar(active) {
     var attention = needsAction().length;
@@ -100,27 +143,36 @@
       })}</ul>`);
   }
 
-  /* ---------- Routing ---------- */
+  /* ---------- Routing ----------
+     live: true → re-draw the screen when sync status changes (status screens only; never
+     the report form, so nothing a worker is typing gets disturbed). */
   var ROUTES = [
     { path: "signin", screen: "signin", bare: true },
-    { path: "home", screen: "home", tab: "home" },
+    { path: "home", screen: "home", tab: "home", live: true },
     { path: "new", screen: "new", tab: "new" },
-    { path: "new/:type", screen: "new-form", tab: "new" },
-    { path: "saved", screen: "saved", tab: "new" },
-    { path: "entries", screen: "entries", tab: "entries" },
-    { path: "entries/:id", screen: "entry", tab: "entries" },
-    { path: "entries/:id/conflict", screen: "conflict", tab: "entries" },
-    { path: "sync", screen: "sync", tab: "sync" },
+    { path: "new/:step", screen: "new", tab: "new" },
+    { path: "saved", screen: "saved", tab: "new", live: true },
+    { path: "entries", screen: "entries", tab: "entries", live: true },
+    { path: "entries/:id", screen: "entry", tab: "entries", live: true },
+    { path: "entries/:id/fix", screen: "fix", tab: "entries" },
+    { path: "sync", screen: "sync", tab: "sync", live: true },
   ];
   var screens = {};
   function register(key, def) { screens[key] = def; }
 
-  var first = true, lastPath = null;
+  var first = true, lastPath = null, currentRoute = null;
   function render() {
     var loc = ui.parseHash();
     if (!loc.path) { location.replace("#/home"); return; }
     var m = ui.matchRoute(ROUTES, loc.path) || { route: { screen: "missing", tab: null }, params: {} };
-    var screen = screens[m.route.screen] || soon(m.route);
+
+    // Sign-in gate. (The phone remembers who signed in, so this works offline too.)
+    var me = S.me.get(null);
+    if (!me && m.route.screen !== "signin") { location.replace("#/signin"); return; }
+    if (me && m.route.screen === "signin") { location.replace("#/home"); return; }
+
+    currentRoute = m.route;
+    var screen = screens[m.route.screen] || missing;
     var samePath = loc.path === lastPath;
     var keepId = samePath && document.activeElement ? document.activeElement.id : null, keepY = window.scrollY;
 
@@ -129,11 +181,16 @@
     renderTabbar(m.route.tab);
 
     var view = document.querySelector("[data-view]");
+    // First render only: keep anything typed into the built-in sign-in form (index.html)
+    // while the scripts were still downloading.
+    var typed = {};
+    if (first) view.querySelectorAll("input[id]").forEach(function (i) { if (i.value) typed[i.id] = i.value; });
     var page = document.createElement("div"); // fresh container: old listeners go with it
     var ctx = { params: m.params, query: loc.query };
     page.innerHTML = String(screen.render(ctx));
     view.replaceChildren(page);
-    document.title = (screen.title || "SR&C Field") + (screen.title ? " · SR&C Field" : "");
+    Object.keys(typed).forEach(function (id) { var el = document.getElementById(id); if (el && !el.value) el.value = typed[id]; });
+    document.title = (screen.title ? (typeof screen.title === "function" ? screen.title(ctx) : screen.title) + " · " : "") + "SR&C Field";
     var before = document.activeElement;
     if (screen.mount) screen.mount(page, ctx);
     var screenFocused = document.activeElement !== before && view.contains(document.activeElement);
@@ -150,18 +207,14 @@
     lastPath = loc.path;
   }
 
-  function soon(route) {
-    return {
-      title: "Coming next",
-      render: function () {
-        return html`<h1 class="f-title">Coming Next</h1>
-          <p class="f-sub">This screen is built in the next step, after you've checked the Home screen.</p>
-          <a class="btn btn--outline f-btn soon-note" href="#/home">Back to Home</a>`;
-      },
-    };
-  }
+  var missing = {
+    title: "Not found",
+    render: function () {
+      return html`<h1 class="f-title">Page Not Found</h1><a class="btn btn--outline f-btn soon-note" href="#/home">Back to Home</a>`;
+    },
+  };
 
-  /* ---------- Toasts (demo feedback) ---------- */
+  /* ---------- Toasts ---------- */
   function toast(message, iconName) {
     var region = document.querySelector("[data-toasts]");
     var el = document.createElement("div");
@@ -171,30 +224,60 @@
     setTimeout(function () { el.remove(); }, 4200);
   }
 
-  function setConn(next) {
-    conn = next;
-    sessionStorage.setItem("srca-field-conn", conn);
-    render();
-  }
+  // Sync progress: refresh the data, then the chrome; re-draw the screen only on status screens.
+  Sync.onChange(function () {
+    reload().then(function () {
+      if (!S.me.get(null)) return;
+      renderAppbar();
+      if (currentRoute) renderTabbar(currentRoute.tab);
+      if (currentRoute && currentRoute.live) render();
+    });
+  });
+  window.addEventListener("online", function () { renderAppbar(); });
+  window.addEventListener("offline", function () { renderAppbar(); });
+  window.addEventListener("hashchange", function () { reload().then(render); });
 
-  window.addEventListener("hashchange", render);
+  /* ---------- Installing to the home screen ----------
+     Android Chrome fires beforeinstallprompt when the app can be installed. We keep it and
+     show our own "Add to home screen" card on Home, which calls prompt() when tapped. */
+  var installEvent = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installEvent = e;
+    if (currentRoute && currentRoute.screen === "home") render();
+  });
+  window.addEventListener("appinstalled", function () { installEvent = null; });
+
+  // Service worker: keeps the app itself on the phone so it opens with no signal (sw.js).
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
+    });
+  }
 
   SRCA.field = {
     register: register,
-    me: me,
-    conn: function () { return conn; },
-    setConn: setConn,
-    myEntries: myEntries,
-    waiting: waiting,
-    photosWaitingMB: photosWaitingMB,
+    me: function () { return S.me.get(null); },
+    data: data,
+    reload: reload,
+    myReports: myReports,
+    waitingCount: waitingCount,
     needsAction: needsAction,
-    subject: subject,
+    connection: connection,
+    lastSyncText: lastSyncText,
     typeLabel: typeLabel,
     typeIcon: typeIcon,
     status: status,
     toast: toast,
     refresh: render,
+    installEvent: function () { return installEvent; },
+    clearInstallEvent: function () { installEvent = null; },
   };
 
-  document.addEventListener("DOMContentLoaded", render);
+  document.addEventListener("DOMContentLoaded", function () {
+    reload().then(function () {
+      render();
+      Sync.start();
+    });
+  });
 })();
