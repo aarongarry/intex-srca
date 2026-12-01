@@ -1,0 +1,207 @@
+/* Live CRM forms use the shared escaped templates and staff API client. */
+(function () {
+  "use strict";
+
+  const { html, raw, date } = SRCA.ui;
+  const base = "/api/admin/crm";
+  const api = SRCA.api;
+
+  function option(value, label, current) {
+    return html`<option value="${value}" ${String(value) === String(current) ? raw("selected") : ""}>${label}</option>`;
+  }
+
+  function input(key, label, value, limit, required = false, type = "text") {
+    return html`<label class="field">
+      <span class="field__label">${label}</span>
+      <input class="input" type="${type}" name="${key}" value="${value}" maxlength="${limit}" ${required ? raw("required") : ""}>
+    </label>`;
+  }
+
+  function select(key, label, options) {
+    return html`<label class="field">
+      <span class="field__label">${label}</span>
+      <select class="select" name="${key}" required>${options}</select>
+    </label>`;
+  }
+
+  function actions(record, canDelete, label) {
+    return html`<div class="btn-row live-crm__actions">
+      <button type="submit" class="btn btn--compact btn--primary">${record ? "Save " + label : "Add " + label}</button>
+      ${record && canDelete ? html`<button type="button" class="btn btn--compact btn--outline" data-crm-delete>Delete ${label}</button>` : ""}
+    </div>`;
+  }
+
+  function directory(canEdit, canDelete, { organizations, contacts, types }) {
+    function organizationForm(item = {}) {
+      return html`<form class="live-crm__form" data-crm-path="/organizations${item.id ? "/" + item.id : ""}" data-crm-id="${item.id}">
+        ${input("name", "Name", item.name, 150, true)}
+        ${select("type", "Type", types.map(type => option(type, type, item.type)))}
+        ${input("country", "Country", item.country, 150)}
+        ${actions(item.id, canDelete, "organization")}
+      </form>`;
+    }
+
+    function contactForm(item = {}) {
+      return html`<form class="live-crm__form" data-crm-path="/contacts${item.id ? "/" + item.id : ""}" data-crm-id="${item.id}">
+        ${input("firstName", "First name", item.firstName, 150, true)}
+        ${input("lastName", "Last name", item.lastName, 150)}
+        ${input("email", "Email", item.email, 255, true, "email")}
+        ${input("phone", "Phone", item.phone, 50, false, "tel")}
+        ${input("country", "Country", item.country, 150)}
+        ${select("accountId", "Organization", [
+          option("", "Choose an organization", item.accountId || ""),
+          ...organizations.map(org => option(org.id, org.name, item.accountId)),
+        ])}
+        ${actions(item.id, canDelete, "contact")}
+      </form>`;
+    }
+
+    const orgNames = new Map(organizations.map(org => [org.id, org.name]));
+    return html`<div class="live-crm__directory">
+      <section>
+        <h3>Organizations</h3>
+        ${canEdit ? html`<details class="live-crm__record"><summary>Add organization</summary>${organizationForm()}</details>` : ""}
+        ${organizations.map(org => html`<details class="live-crm__record">
+          <summary><strong>${org.name}</strong> <span class="small muted">${org.type}</span></summary>
+          ${canEdit ? organizationForm(org) : html`<p>${org.type} · ${org.country}</p>`}
+        </details>`)}
+        ${organizations.length ? "" : html`<p class="small muted">No organizations yet.</p>`}
+      </section>
+      <section>
+        <h3>Contacts</h3>
+        ${canEdit && organizations.length ? html`<details class="live-crm__record"><summary>Add contact</summary>${contactForm()}</details>` : ""}
+        ${contacts.map(contact => html`<details class="live-crm__record">
+          <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${orgNames.get(contact.accountId)}</span></summary>
+          ${canEdit ? contactForm(contact) : html`<p>${contact.email} · ${contact.country}</p>${contact.phone ? html`<p>${contact.phone}</p>` : ""}`}
+        </details>`)}
+        ${contacts.length ? "" : html`<p class="small muted">No contacts yet.</p>`}
+      </section>
+    </div>`;
+  }
+
+  async function mountDirectory(panel, canEdit, canDelete, onChange) {
+    const content = panel.querySelector("[data-crm-directory-content]");
+    const status = panel.querySelector("[role=status]");
+    async function load(message) {
+      content.innerHTML = directory(canEdit, canDelete, await api.get(base + "/directory"));
+      status.textContent = message || "";
+    }
+    function bind(event, remove) {
+      const form = event.target.closest("[data-crm-directory-content] form");
+      if (!form || !canEdit) return;
+      if (remove && (!event.target.closest("[data-crm-delete]") || !canDelete)) return;
+      event.preventDefault();
+      if (remove && !window.confirm("Delete this CRM record?")) return;
+      const path = base + form.dataset.crmPath;
+      const values = Object.fromEntries(new FormData(form));
+      save(form, status, async () => {
+        if (remove) await api.del(path);
+        else if (form.dataset.crmId) await api.put(path, values);
+        else await api.post(path, values);
+        try {
+          await load(remove ? "Record deleted." : "Record saved.");
+        } catch {
+          status.textContent = "Change saved. Reopen the CRM to refresh the directory.";
+        }
+        onChange();
+      });
+    }
+    panel.addEventListener("submit", event => bind(event, false));
+    panel.addEventListener("click", event => bind(event, true));
+    try {
+      await load();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  async function save(form, status, operation) {
+    const buttons = [...form.querySelectorAll("button")];
+    if (buttons.some(button => button.disabled)) return;
+    buttons.forEach(button => { button.disabled = true; });
+    status.textContent = "";
+    try {
+      await operation();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+
+  function followUp(canEdit, { organization, owners, notes, statuses }) {
+    const currentOwner = owners.some(owner => owner.id === organization.ownerId);
+    return html`<p class="small muted">Follow-up for ${organization.name}. Inquiries linked to this organization share this status, owner, and notes.</p>
+      ${canEdit ? html`
+        <form class="live-crm__form" data-crm-follow-up-form>
+          ${select("status", "Status", statuses.map(status => option(status, status, organization.status)))}
+          <label class="field"><span class="field__label">Owner</span>
+            <select class="select" name="ownerId">
+              ${option("", "Unassigned", organization.ownerId === null ? "" : organization.ownerId)}
+              ${organization.ownerId && !currentOwner ? option(organization.ownerId, organization.ownerName + " (current owner)", organization.ownerId) : ""}
+              ${owners.map(owner => option(owner.id, owner.name, organization.ownerId))}
+            </select>
+          </label>
+          <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save follow-up</button></div>
+        </form>` : html`<p>${organization.status} · ${organization.ownerName || "Unassigned"}</p>`}
+      <h4>Staff notes</h4>
+      ${notes.length ? notes.map(note => html`<div class="live-crm__note">
+        <p class="small muted">${note.author} · ${date(note.created)}</p>
+        <p class="website-inquiry__message">${note.text}</p>
+      </div>`) : html`<p class="small muted">No staff notes yet.</p>`}
+      ${canEdit ? html`<form class="live-crm__form" data-crm-note-form>
+        <label class="field live-crm__actions"><span class="field__label">Add a staff note</span>
+          <textarea class="input" name="text" maxlength="2000" required></textarea>
+        </label>
+        <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--outline">Add note</button></div>
+      </form>` : ""}`;
+  }
+
+  async function mountFollowUp(inquiry, canEdit, onStatus) {
+    const panel = inquiry.querySelector("[data-crm-follow-up]");
+    const status = panel.querySelector("[role=status]");
+    const content = panel.querySelector("[data-crm-follow-up-content]");
+    const path = base + "/organizations/" + panel.dataset.crmFollowUp;
+    async function load(message) {
+      const data = await api.get(path + "/follow-up");
+      content.innerHTML = followUp(canEdit, data);
+      status.textContent = message || "";
+      onStatus(data.organization.status);
+    }
+
+    panel.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!canEdit) return;
+      const form = event.target;
+      const values = Object.fromEntries(new FormData(form));
+      const isNote = form.hasAttribute("data-crm-note-form");
+      save(form, status, async () => {
+        if (isNote) {
+          await api.post(path + "/notes", values);
+          form.reset();
+        } else {
+          await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null });
+          onStatus(values.status);
+        }
+        try {
+          await load(isNote ? "Note added." : "Follow-up saved.");
+        } catch {
+          status.textContent = "Change saved. Close and reopen the inquiry to refresh.";
+        }
+      });
+    });
+
+    // Load only when staff open a record. Retry the next time it is opened.
+    inquiry.addEventListener("toggle", async () => {
+      if (!inquiry.open) return;
+      status.textContent = "Loading follow-up…";
+      try {
+        await load();
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    });
+  }
+
+  SRCA.crmLive = { mountDirectory, mountFollowUp };
+})();

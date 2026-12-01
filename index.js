@@ -67,6 +67,8 @@ app.use(
 
 app.use("/api/inquiries", require("./routes/inquiries"));
 app.use("/api/auth", require("./routes/auth"));
+app.use("/api/admin/crm", require("./routes/admin-crm"));
+
 app.use("/api/admin", require("./routes/admin-dashboard"));
 
 // Unknown API address: answer in JSON (the catch-all below would redirect to the home page).

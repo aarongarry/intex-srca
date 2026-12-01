@@ -859,3 +859,26 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 .health li { display: grid; grid-template-columns: 70px auto 1fr; gap: 10px; align-items: center; }
 .health__key { font-weight: 700; }
 @media (max-width: 1099px) { .sys-grid { grid-template-columns: 1fr; } .health li { grid-template-columns: 70px 1fr; } .health__detail { grid-column: 1 / -1; } }
+
+/* Live CRM records share the inbox card spacing on desktop and phones. */
+.live-crm > summary, .live-crm__record > summary { cursor: pointer; overflow-wrap: anywhere; }
+.live-crm > summary { font-size: 1.25rem; }
+.live-crm__directory, .live-crm__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.live-crm__directory { margin-top: 16px; }
+.live-crm__record { border-top: 1px solid var(--line); padding: 10px 0; }
+.live-crm__record > summary > span { margin-left: 6px; }
+.live-crm__form { margin: 12px 0 16px; }
+.live-crm__actions { grid-column: 1 / -1; }
+.live-crm__follow-up { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.live-crm__note { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.live-crm [role="status"]:not(:empty), .live-crm__follow-up [role="status"]:not(:empty) { margin: 8px 0; }
+@media (max-width: 760px) {
+  .live-crm__directory { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .live-crm__form { grid-template-columns: 1fr; }
+}
