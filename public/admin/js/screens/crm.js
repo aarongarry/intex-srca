@@ -90,9 +90,7 @@
     </nav>`;
   }
 
-  // Live inquiries are read-only here. The existing prototype actions below
-  // still operate only on sample records, so keep those controls away from real submissions.
-  async function loadWebsiteInquiries(panel, before) {
+  async function loadWebsiteInquiries(panel, canEdit, before) {
     var results = panel.querySelector("[data-inquiry-results]");
     var older = panel.querySelector("[data-inquiry-older]");
     var status = panel.querySelector("[data-inquiry-load-status]");
@@ -102,7 +100,7 @@
     try {
       var page = await SRCA.api.get("/api/admin/inquiries" + (before ? "?before=" + before : ""));
       var records = page.inquiries.map(function (item) {
-        return html`<details class="website-inquiry">
+        return html`<details class="website-inquiry" data-account-id="${item.accountId}">
           <summary>
             <span class="website-inquiry__identity">
               <span class="avatar" aria-hidden="true">${ui.initials(item.name)}</span>
@@ -120,7 +118,11 @@
             <p class="website-inquiry__message">${item.message}</p>
             <div class="website-inquiry__footer">
               <a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">${item.email}</a>
-              <span class="small muted">Status: ${item.status}</span>
+              <span class="small muted">Status: <span data-crm-inquiry-status>${item.status}</span></span>
+            </div>
+            <div class="live-crm__follow-up" data-crm-follow-up="${item.accountId}">
+              <p class="small muted" role="status"></p>
+              <div data-crm-follow-up-content></div>
             </div>
           </div>
         </details>`;
@@ -130,6 +132,16 @@
       status.textContent = page.inquiries.length || before ? "" : "No inquiries yet.";
       older.dataset.before = page.next || "";
       older.hidden = !page.next;
+      results.querySelectorAll(".website-inquiry:not([data-follow-up-bound])").forEach(function (record) {
+        record.setAttribute("data-follow-up-bound", "");
+        SRCA.crmLive.mountFollowUp(record, canEdit, function (newStatus) {
+          results.querySelectorAll(".website-inquiry").forEach(function (related) {
+            if (related.dataset.accountId === record.dataset.accountId) {
+              related.querySelector("[data-crm-inquiry-status]").textContent = newStatus;
+            }
+          });
+        });
+      });
     } catch {
       status.textContent = "Could not load inquiries. Select Refresh to try again.";
     } finally {
@@ -167,6 +179,12 @@
           <div class="website-inbox__list" data-inquiry-results></div>
           <button type="button" class="btn btn--compact btn--outline" data-inquiry-older hidden>Load Older Inquiries</button>
         </section>
+
+        <details class="card crm-card live-crm" data-crm-directory>
+          <summary><strong>Contacts and Organizations</strong></summary>
+          <p class="small muted" role="status">Loading directory…</p>
+          <div data-crm-directory-content></div>
+        </details>
 
         <h2 class="crm-sample-title">Sample CRM Records</h2>
         <nav class="tabs" aria-label="Record types">
@@ -231,13 +249,23 @@
             <p><a class="card__link" href="${A.hrefWith({ view: null, type: null, status: null, pillar: null, owner: null, q: null })}">Clear Filters</a></p></div>`}
         </section>`;
     },
-    mount: function (view) {
+    mount: function (view, ctx) {
       var panel = view.querySelector("[data-website-inquiries]");
+      var canEdit = ctx.can("edit");
       var refresh = panel.querySelector("[data-inquiry-refresh]");
       var older = panel.querySelector("[data-inquiry-older]");
-      refresh.addEventListener("click", function () { loadWebsiteInquiries(panel); });
-      older.addEventListener("click", function () { loadWebsiteInquiries(panel, older.dataset.before); });
-      loadWebsiteInquiries(panel);
+      refresh.addEventListener("click", function () { loadWebsiteInquiries(panel, canEdit); });
+      older.addEventListener("click", function () { loadWebsiteInquiries(panel, canEdit, older.dataset.before); });
+      loadWebsiteInquiries(panel, canEdit);
+
+      var directory = view.querySelector("[data-crm-directory]");
+      directory.addEventListener("toggle", function loadDirectory() {
+        if (!directory.open) return;
+        directory.removeEventListener("toggle", loadDirectory);
+        SRCA.crmLive.mountDirectory(directory, canEdit, ctx.role === "admin", function () {
+          loadWebsiteInquiries(panel, canEdit);
+        });
+      });
 
       view.querySelectorAll("[data-filter]").forEach(function (sel) {
         sel.addEventListener("change", function () { var c = {}; c[sel.name] = sel.value; A.setQuery(c); });
@@ -249,10 +277,11 @@
       });
       // Search runs as you type (short pause), and on Enter.
       var form = view.querySelector("[data-crm-search]"), timer;
-      form.addEventListener("submit", function (e) { e.preventDefault(); A.setQuery({ q: form.q.value.trim() }); });
-      form.q.addEventListener("input", function () {
+      var search = form.elements.namedItem("q");
+      form.addEventListener("submit", function (e) { e.preventDefault(); A.setQuery({ q: search.value.trim() }); });
+      search.addEventListener("input", function () {
         clearTimeout(timer);
-        timer = setTimeout(function () { A.setQuery({ q: form.q.value.trim() }); }, 350);
+        timer = setTimeout(function () { A.setQuery({ q: search.value.trim() }); }, 350);
       });
       var exp = view.querySelector("[data-export]");
       if (exp) exp.addEventListener("click", function () { A.fakeBusy(exp, "Prototype: the CSV of these records would download here. Nothing was exported."); });

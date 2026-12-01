@@ -60,7 +60,7 @@ router.get("/inquiries", async (req, res) => {
     .where("v.is_spam", false)
     .orderBy("v.inquiry_id", "desc")
     .limit(pageSize + 1)
-    .select("v.inquiry_id as id", "v.contact_name as name", "v.email", "v.inquiry_type as type",
+    .select("v.inquiry_id as id", "v.account_id as accountId", "v.contact_name as name", "v.email", "v.inquiry_type as type",
       "v.account_status as status", "i.message", ts("v.submitted_at").wrap("(", ") as received"));
   if (before !== undefined) query.where("v.inquiry_id", "<", Number(before));
 
