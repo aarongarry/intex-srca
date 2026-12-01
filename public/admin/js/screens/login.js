@@ -1,9 +1,14 @@
 /*
-  Login + MFA (two steps). Visual only: nothing is checked and no password leaves the page.
+  Login + MFA (two steps), checked by the server (routes/auth.js).
+
+  Step 1 sends email + password to POST /api/auth/login. If the account has MFA turned on,
+  the server answers { mfaRequired: true } and we move to step 2, which sends the 6-digit
+  authenticator code to POST /api/auth/mfa. Otherwise the user is signed in straight away.
 
   Why two steps: admin accounts can read donor contact details and children's consent
-  records, so a password alone isn't enough. Step 2 asks for a 6-digit code from an
-  authenticator app. "Trust this device" skips step 2 for 30 days on a known computer.
+  records, so a password alone isn't enough once a staff member has enrolled in MFA.
+
+  Error messages come from the server and are announced to screen readers (role="alert").
 
   Design: the left half reuses Draft 1's "island window" (photo clipped to a soft island
   shape inside a dotted reef ring) so the sign-in feels like the same brand as the site.
@@ -16,16 +21,23 @@
   var ISLAND = "M0.18,0.06 C0.34,-0.02 0.58,0.03 0.74,0.02 C0.9,0.01 1,0.14 0.99,0.32 C0.98,0.48 0.93,0.56 0.96,0.7 C0.99,0.86 0.88,0.99 0.68,0.98 C0.5,0.97 0.4,0.93 0.25,0.96 C0.09,0.99 -0.01,0.86 0.01,0.68 C0.03,0.54 0.08,0.47 0.05,0.33 C0.02,0.18 0.06,0.11 0.18,0.06 Z";
   var RING = "M18,6 C34,-2 58,3 74,2 C90,1 100,14 99,32 C98,48 93,56 96,70 C99,86 88,99 68,98 C50,97 40,93 25,96 C9,99 -1,86 1,68 C3,54 8,47 5,33 C2,18 6,11 18,6 Z";
 
+  // Message shown above the form (e.g. "Your sign-in timed out") after a redirect back to step 1.
+  var carryMessage = "";
+
+  function errorBox() {
+    return html`<div class="notice notice--danger" role="alert" data-error ${carryMessage ? "" : ui.raw("hidden")}>${icon("warning", { size: 18 })}<span data-error-text>${carryMessage}</span></div>`;
+  }
+
   function stepOne() {
-    var me = A.data.user(M.currentUserId);
     return html`
       <p class="auth__step">Step 1 of 2</p>
       <h1 class="auth__title">Sign In to SR&amp;C Admin</h1>
       <p class="muted">For SR&amp;C staff and board members.</p>
+      ${errorBox()}
       <form class="auth__form" data-login novalidate>
         <div class="field">
           <label class="field__label" for="login-email">Email</label>
-          <input class="input" id="login-email" name="email" type="email" autocomplete="username" spellcheck="false" value="${me.email}" required>
+          <input class="input" id="login-email" name="email" type="email" autocomplete="username" spellcheck="false" required>
         </div>
         <div class="field">
           <label class="field__label" for="login-password">Password</label>
@@ -35,7 +47,7 @@
           </div>
         </div>
         <button type="submit" class="btn btn--primary auth__submit">Continue</button>
-        <a class="small card__link" href="#/login">Forgot Your Password?</a>
+        <p class="small muted">Forgot your password? Ask an SR&amp;C Admin to reset it.</p>
       </form>`;
   }
 
@@ -45,17 +57,16 @@
       <p class="auth__step">Step 2 of 2</p>
       <h1 class="auth__title">Enter Your 6‑Digit Code</h1>
       <p class="muted">Open your authenticator app and type the code shown for SR&amp;C.</p>
+      ${errorBox()}
       <form class="auth__form" data-mfa novalidate>
         <div class="field">
           <label class="field__label" for="mfa-code">Authenticator code</label>
           <!-- One input (not six boxes): works with paste, autofill of one-time codes, and screen readers. -->
           <input class="input otp" id="mfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
             pattern="[0-9]{6}" maxlength="6" spellcheck="false" placeholder="123456" aria-describedby="mfa-hint">
-          <span class="field__hint" id="mfa-hint">Any 6 digits work in this prototype.</span>
+          <span class="field__hint" id="mfa-hint">The code changes every 30 seconds.</span>
         </div>
-        <label class="check"><input type="checkbox" name="trust" checked> Trust this device for 30 days</label>
         <button type="submit" class="btn btn--primary auth__submit">Verify and Sign In</button>
-        <a class="small card__link" href="#/login/mfa">Use a Backup Code Instead</a>
       </form>`;
   }
 
@@ -76,18 +87,42 @@
           <div class="auth__panel">
             <div class="auth__brand">${ui.raw(SRCA.MARK_COLOUR)}<span>Solomon Rise &amp; Care Association</span></div>
             <div class="auth__card">${isMfa ? stepTwo() : stepOne()}</div>
-            <p class="small muted auth__foot">${icon("lock", { size: 16 })} Prototype: no real sign-in. Nothing you type is sent anywhere.</p>
+            <p class="small muted auth__foot">${icon("lock", { size: 16 })} Secure sign-in. You'll be signed out after 8 hours without activity.</p>
           </div>
         </div>`;
     },
     mount: function (view) {
+      carryMessage = ""; // shown once, then cleared
+
+      // Show a server message in the alert box (screen readers announce it).
+      function showError(message) {
+        var box = view.querySelector("[data-error]");
+        box.querySelector("[data-error-text]").textContent = message;
+        box.hidden = false;
+      }
+
       var login = view.querySelector("[data-login]");
       if (login) {
         login.addEventListener("submit", function (e) {
           e.preventDefault();
           var btn = login.querySelector("[type=submit]");
+          if (btn.getAttribute("aria-busy") === "true") return; // ignore double clicks
+          var email = login.email.value.trim(), password = login.password.value;
+          if (!email || !password) { showError("Enter your email and password."); return; }
+
           btn.setAttribute("aria-busy", "true");
-          setTimeout(function () { location.hash = "#/login/mfa"; }, 700);
+          SRCA.api.post("/api/auth/login", { email: email, password: password })
+            .then(function (data) {
+              if (data.mfaRequired) location.hash = "#/login/mfa";
+              else A.signedIn(data.user);
+            })
+            .catch(function (err) {
+              btn.removeAttribute("aria-busy");
+              showError(err.message);
+              // Clear the password so a mistyped one isn't resubmitted, and put the cursor back.
+              login.password.value = "";
+              login.password.focus();
+            });
         });
         view.querySelector("[data-pw-toggle]").addEventListener("click", function (e) {
           var input = view.querySelector("#login-password");
@@ -105,8 +140,24 @@
         mfa.addEventListener("submit", function (e) {
           e.preventDefault();
           var btn = mfa.querySelector("[type=submit]");
+          if (btn.getAttribute("aria-busy") === "true") return;
+          if (!/^\d{6}$/.test(code.value)) { showError("Enter the 6-digit code from your authenticator app."); return; }
+
           btn.setAttribute("aria-busy", "true");
-          setTimeout(function () { location.hash = "#/dashboard"; }, 800);
+          SRCA.api.post("/api/auth/mfa", { code: code.value })
+            .then(function (data) { A.signedIn(data.user); })
+            .catch(function (err) {
+              btn.removeAttribute("aria-busy");
+              if (err.data && err.data.restart) {
+                // The 5-minute window ran out: back to step 1, with the reason shown there.
+                carryMessage = err.message;
+                location.hash = "#/login";
+                return;
+              }
+              showError(err.message);
+              code.value = "";
+              code.focus();
+            });
         });
       }
     },

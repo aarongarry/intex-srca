@@ -1,0 +1,140 @@
+/*
+  Staff sign-in: /api/auth/*
+
+  POST /api/auth/login   { email, password }  → signed in, or { mfaRequired: true }
+  POST /api/auth/mfa     { code }             → finishes sign-in for MFA users
+  POST /api/auth/logout                       → ends the session
+  GET  /api/auth/me                           → who is signed in (401 if nobody)
+
+  Security choices, and why:
+  - Passwords are checked with bcrypt (slow on purpose, so stolen hashes are hard to crack).
+  - The same "Email or password is incorrect" message for an unknown email and a wrong
+    password, and a bcrypt check even for unknown emails, so an attacker can't use the
+    message or the response time to find out which emails have accounts.
+  - Rate limiting: 10 failed attempts per IP per 15 minutes on login and on MFA.
+  - session.regenerate() at sign-in gives the user a brand-new session ID, so an ID an
+    attacker planted earlier ("session fixation") is worthless.
+  - MFA is two steps: after the password, the session only holds "waiting for a code"
+    for 5 minutes. Nothing else in the API accepts that half-signed-in state.
+  - Every sign-in and sign-out is written to the audit log.
+*/
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const rateLimit = require("express-rate-limit");
+const { db } = require("../lib/db");
+const totp = require("../lib/totp");
+const { logAudit, clientIp } = require("../lib/audit");
+const { requireLogin, loadUser, publicUser } = require("../middleware/auth");
+
+const router = express.Router();
+
+// Only failed attempts count toward the limit, so staff who sign in correctly are never blocked.
+const signInLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many attempts. Please wait 15 minutes and try again." },
+});
+
+// A bcrypt hash of a random string, made once at startup. Comparing against it when the
+// email doesn't exist makes "unknown email" take as long as "wrong password".
+const DUMMY_HASH = bcrypt.hashSync(require("crypto").randomBytes(16).toString("hex"), 10);
+
+const MFA_WINDOW_MS = 5 * 60 * 1000;
+
+// Put a fully signed-in user into a fresh session.
+function startSession(req, user) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) return reject(err);
+      req.session.userId = user.user_id;
+      req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
+    });
+  });
+}
+
+async function finishSignIn(req, res, user, usedMfa) {
+  await startSession(req, user);
+  await db("users").where({ user_id: user.user_id }).update({ last_login_at: db.fn.now() });
+  await logAudit(db, {
+    userId: user.user_id, action: "login", table: "users", record: user.user_id,
+    details: { mfa: usedMfa }, ip: clientIp(req),
+  });
+  res.json({ user: publicUser(await loadUser(user.user_id)) });
+}
+
+router.post("/login", signInLimiter, async (req, res, next) => {
+  try {
+    const email = typeof req.body.email === "string" ? req.body.email.trim() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    if (!email || !password) {
+      return res.status(400).json({ error: "Enter your email and password." });
+    }
+
+    // Case-insensitive match (the users_staff_email_ci index makes this fast).
+    const user = await db("users")
+      .whereRaw("LOWER(staff_email) = LOWER(?)", [email])
+      .first("user_id", "password_hash", "is_active", "mfa_enrolled");
+
+    const passwordOk = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
+    if (!user || !passwordOk || !user.is_active) {
+      return res.status(401).json({ error: "Email or password is incorrect." });
+    }
+
+    if (user.mfa_enrolled) {
+      // Step 1 of 2 done. Remember who's mid-sign-in, but don't sign them in yet.
+      return req.session.regenerate((err) => {
+        if (err) return next(err);
+        req.session.pendingMfaUserId = user.user_id;
+        req.session.pendingMfaAt = Date.now();
+        res.json({ mfaRequired: true });
+      });
+    }
+
+    await finishSignIn(req, res, user, false);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/mfa", signInLimiter, async (req, res, next) => {
+  try {
+    const pendingId = req.session.pendingMfaUserId;
+    const fresh = pendingId && Date.now() - req.session.pendingMfaAt < MFA_WINDOW_MS;
+    if (!fresh) {
+      return res.status(401).json({ error: "Your sign-in timed out. Please enter your password again.", restart: true });
+    }
+
+    const user = await db("users").where({ user_id: pendingId }).first("user_id", "mfa_secret", "is_active");
+    if (!user || !user.is_active || !user.mfa_secret) {
+      return res.status(401).json({ error: "Please sign in again.", restart: true });
+    }
+    if (!totp.verify(user.mfa_secret, String(req.body.code || "").trim())) {
+      return res.status(401).json({ error: "That code didn't match. Check your authenticator app and try again." });
+    }
+
+    await finishSignIn(req, res, user, true);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/logout", async (req, res) => {
+  const userId = req.session && req.session.userId;
+  if (userId) {
+    // Log first, while we still know who it was. A failed log write shouldn't block sign-out.
+    await logAudit(db, { userId, action: "logout", table: "users", record: userId, ip: clientIp(req) }).catch(() => {});
+  }
+  req.session.destroy(() => {
+    res.clearCookie("srca.sid");
+    res.json({ ok: true });
+  });
+});
+
+router.get("/me", requireLogin, (req, res) => {
+  res.json({ user: req.user });
+});
+
+module.exports = router;

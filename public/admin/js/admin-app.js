@@ -5,8 +5,9 @@
   1. Builds the sidebar and top bar once (screens never rebuild them).
   2. Routes: reads the URL hash (#/crm/CR-1007) and renders the matching screen into <main>.
      Screens live in js/screens/*.js and register themselves with SRCA.admin.register().
-  3. Role preview (demo): Admin / Editor / Viewer. Changing it re-renders the shell and
-     the current screen so the difference is visible straight away.
+  3. Sign-in: on load it asks the server who is signed in (/api/auth/me). Nobody → the
+     sign-in screen. The role (Admin / Editor / Viewer) comes from the server, so what a
+     person sees matches what the API will actually let them do.
   4. Shared helpers every screen needs: permission checks, gated buttons with the
      "why is this disabled" tooltip, look-ups (user by id…), the overdue rule, toasts.
 
@@ -19,16 +20,41 @@
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
   var M = window.SRCA_MOCK;
 
-  /* ---------- Roles (demo preview) ----------
-     The real permission check will happen on the server; here it only changes what the UI shows. */
+  /* ---------- Roles ----------
+     What each role can do in the UI. The real check is on the server (middleware/auth.js):
+     hiding a button here is a convenience, not security. */
   var ROLES = {
     admin: { label: "Admin", can: { edit: true, publish: true, approve: true, export: true, users: true } },
     editor: { label: "Editor", can: { edit: true, publish: true, approve: true } },
     viewer: { label: "Viewer", can: {} },
   };
-  // Remember the choice for this browser tab only, so a reload keeps it but a new demo starts as Admin.
-  var role = sessionStorage.getItem("srca-admin-role");
-  if (!ROLES[role]) role = "admin";
+  /* ---------- Signed-in user and live shell data ----------
+     me     = the signed-in staff member from /api/auth/me (null = signed out).
+     shell  = small live payload for the sidebar badges and the bell (/api/admin/shell).
+     Screens not yet connected to the database still read SRCA_MOCK; these two are real. */
+  var me = null;
+  var role = "viewer";
+  var sessionChecked = false; // don't draw anything until we know whether someone is signed in
+  var shell = { today: null, overdue: [], awaitingReview: 0 };
+
+  function setUser(user) {
+    me = user;
+    role = user && ROLES[user.role] ? user.role : "viewer";
+  }
+
+  // Refresh the badge counts. Field Staff don't use the admin site, so they skip it.
+  function loadShell() {
+    if (!me || me.role === "field") return Promise.resolve();
+    return SRCA.api.get("/api/admin/shell").then(function (data) { shell = data; }, function () {});
+  }
+
+  function signOut() {
+    return SRCA.api.post("/api/auth/logout").catch(function () {}).then(function () {
+      setUser(null);
+      location.hash = "#/login";
+      render();
+    });
+  }
 
   function can(perm) { return !!ROLES[role].can[perm]; }
 
@@ -108,8 +134,8 @@
   /* ---------- Navigation ---------- */
   var NAV = [
     { key: "dashboard", label: "Dashboard", icon: "grid" },
-    { key: "crm", label: "CRM", icon: "users", count: function () { return { n: data.overdue().length, warn: true, label: "overdue" }; } },
-    { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: data.awaitingReview().length, label: "awaiting review" }; } },
+    { key: "crm", label: "CRM", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
+    { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: shell.awaitingReview, label: "awaiting review" }; } },
     { key: "content", label: "Content", icon: "file" },
     { key: "stories", label: "Stories & Photos", icon: "image" },
     { key: "projects", label: "Projects & Businesses", icon: "briefcase" },
@@ -172,14 +198,13 @@
       <div class="sidebar__foot">
         <a href="../index.html">${icon("external", { size: 18 })}<span>View Public Site</span></a>
         <a href="../field/index.html">${icon("phone", { size: 18 })}<span>Open Field App</span></a>
-        <a href="#/login">${icon("logout", { size: 18 })}<span>Sign Out</span></a>
+        <a href="#/login" data-signout>${icon("logout", { size: 18 })}<span>Sign Out</span></a>
       </div>`);
   }
 
   /* ---------- Shell: top bar ---------- */
   function renderTopbar() {
-    var me = data.user(M.currentUserId);
-    var overdue = data.overdue();
+    var overdue = shell.overdue; // live from /api/admin/shell
     var el = document.querySelector("[data-topbar]");
     el.innerHTML = String(html`
       <button type="button" class="btn btn--ghost btn--icon topbar__menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" data-menu>${icon("menu")}</button>
@@ -192,15 +217,6 @@
 
       <div class="topbar__spacer"></div>
 
-      <fieldset class="role-preview">
-        <legend>Preview as <span class="badge badge--outline">Demo</span></legend>
-        <div class="segmented">
-          ${Object.keys(ROLES).map(function (k) {
-            return html`<label><input type="radio" name="role" value="${k}" ${k === role ? ui.raw("checked") : ""}><span>${ROLES[k].label}</span></label>`;
-          })}
-        </div>
-      </fieldset>
-
       <div class="bell">
         <button type="button" class="btn btn--ghost btn--icon bell__btn" aria-expanded="false" aria-controls="bell-panel" data-bell
           aria-label="Notifications: ${overdue.length} overdue ${overdue.length === 1 ? "inquiry" : "inquiries"}">
@@ -210,8 +226,8 @@
           <p class="popover__title">${icon("warning", { size: 18 })} Overdue: no reply after 5 business days</p>
           <ul role="list">
             ${overdue.map(function (r) {
-              return html`<li><a href="#/crm/${r.id}"><span><b>${r.name}</b><br><span class="small muted">${r.type} · ${r.org || "Individual"}</span></span>
-                <span class="badge badge--warning">${icon("clock", { size: 15 })}${data.waitingDays(r)} days</span></a></li>`;
+              return html`<li><a href="#/crm/${r.accountId}"><span><b>${r.name}</b><br><span class="small muted">${r.type} · ${r.org || "Individual"}</span></span>
+                <span class="badge badge--warning">${icon("clock", { size: 15 })}${r.waitingDays} days</span></a></li>`;
             })}
           </ul>
         </div>
@@ -239,6 +255,13 @@
     var keepScroll = window.scrollY;
     if (!loc.path) { location.replace("#/dashboard"); return; }
     var match = ui.matchRoute(ROUTES, loc.path);
+
+    // Sign-in gate. boot() calls render() again once the session check has finished.
+    if (!sessionChecked) return;
+    var isAuthRoute = !!(match && match.route.auth);
+    if (!me && !isAuthRoute) { location.replace("#/login"); return; }
+    if (me && isAuthRoute) { location.replace("#/dashboard"); return; }
+
     var app = document.querySelector("[data-admin-app]");
     var view = document.querySelector("[data-view]");
     closeNav();
@@ -253,13 +276,15 @@
 
     // Users & roles is Admin-only: other roles see an explanation, not the screen.
     if (route.nav === "users" && !can("users")) screen = blockedScreen();
+    // Field Staff record entries in the field app; the admin site isn't for them.
+    if (me && me.role === "field" && !route.auth) screen = fieldOnlyScreen();
 
     var ctx = { params: match.params, query: loc.query, role: role, can: can };
     app.classList.toggle("is-auth", !!route.auth);
     if (!route.auth) { renderSidebar(route.nav); renderTopbar(); }
 
     var roleNotice = role === "viewer" && !route.auth
-      ? html`<div class="notice notice--info role-notice">${icon("eye")}<span><b>Viewer preview.</b> You can see everything, but editing, publishing and exporting are switched off.</span></div>`
+      ? html`<div class="notice notice--info role-notice">${icon("eye")}<span><b>Viewer access.</b> You can see everything, but editing, publishing and exporting are switched off.</span></div>`
       : "";
     // Each render gets a brand-new container, so listeners a screen adds in mount() are
     // thrown away with it (no handlers piling up on <main> as you move between screens).
@@ -415,7 +440,17 @@
       title: "Users & Roles",
       render: function () {
         return html`<div class="page-head"><div><h1 class="page-title">Users & Roles</h1></div></div>
-          <div class="notice notice--warning">${icon("lock")}<span>Only Admins can manage users and roles. Switch the role preview to Admin to see this screen.</span></div>`;
+          <div class="notice notice--warning">${icon("lock")}<span>Only Admins can manage users and roles. Ask an Admin if you need a change.</span></div>`;
+      },
+    };
+  }
+
+  function fieldOnlyScreen() {
+    return {
+      title: "Field App",
+      render: function () {
+        return html`<div class="page-head"><div><h1 class="page-title">Use the Field App</h1></div></div>
+          <div class="notice notice--info">${icon("phone")}<span>Your account is for recording field entries. <a href="../field/index.html">Open the field app</a>, or <a href="#/login" data-signout>sign out</a>.</span></div>`;
       },
     };
   }
@@ -471,15 +506,20 @@
     if (app && app.classList.contains("nav-open")) { closeNav(); document.querySelector("[data-menu]").focus(); }
   });
 
-  // Role preview: store it, then re-render everything so the change is visible at once.
-  document.addEventListener("change", function (e) {
-    if (e.target.name !== "role") return;
-    role = e.target.value;
-    sessionStorage.setItem("srca-admin-role", role);
+  // Sign Out (sidebar link, or the link on the field-staff notice).
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest("[data-signout]")) return;
+    e.preventDefault();
+    signOut();
+  });
+
+  // Any API call that comes back 401 (session expired, account deactivated) lands here.
+  document.addEventListener("srca:signed-out", function () {
+    if (!me) return;
+    setUser(null);
+    toast("Your session ended. Please sign in again.", "lock");
+    location.hash = "#/login";
     render();
-    var checked = document.querySelector('input[name="role"]:checked');
-    if (checked) checked.focus(); // keep the keyboard user where they were
-    toast("Previewing as " + ROLES[role].label + ".", "eye");
   });
 
   // Search: in the prototype it hands the words to the CRM list (built in the next step).
@@ -508,10 +548,27 @@
     badges: badges,
     backLink: backLink,
     roles: ROLES,
-    // Re-draw the current screen in place (keeps focus by id and scroll), e.g. after a demo-only change.
+    // Re-draw the current screen in place (keeps focus by id and scroll), e.g. after data loads.
     refresh: render,
+    me: function () { return me; },
+    shell: function () { return shell; },
+    reloadShell: function () { return loadShell().then(render); },
+    // Called by the sign-in screen once the server accepts the password (and MFA code).
+    signedIn: function (user) {
+      setUser(user);
+      return loadShell().then(function () {
+        if (location.hash === "#/dashboard") render(); else location.hash = "#/dashboard";
+      });
+    },
   };
 
-  // Screens register as their scripts load (all deferred), so wait for the document before the first render.
-  document.addEventListener("DOMContentLoaded", render);
+  /* ---------- Start-up ----------
+     Ask the server who's signed in, fetch the badge counts, then draw the first screen.
+     Screens register as their scripts load (all deferred), so wait for the document first. */
+  function boot() {
+    SRCA.api.get("/api/auth/me")
+      .then(function (data) { setUser(data.user); return loadShell(); }, function () { setUser(null); })
+      .then(function () { sessionChecked = true; render(); });
+  }
+  document.addEventListener("DOMContentLoaded", boot);
 })();
