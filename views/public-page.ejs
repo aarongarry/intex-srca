@@ -19,17 +19,11 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header" data-site-header></header>
   <main id="main" tabindex="-1" class="info-page">
-    <div class="info-hero">
-      <div class="container info-hero__inner<%= page.image ? " info-hero__inner--photo" : "" %>">
-        <div>
-          <h1><%= page.title %></h1>
-          <p><%= page.intro %></p>
-        </div>
-        <% if (page.image) { %>
-          <img src="/assets/img/srca/<%= page.image.id %>-800.webp" width="800" height="600"
-            alt="<%= page.image.alt %>" decoding="async">
-        <% } %>
-      </div>
+    <%# Plain page heading: inner pages start with their title and intro, no banner or photo,
+        so the content is the first thing a visitor sees (the home page keeps its slideshow). %>
+    <div class="container page-intro">
+      <h1><%= page.title %></h1>
+      <p><%= page.intro %></p>
     </div>
 
     <div class="container info-page__body">

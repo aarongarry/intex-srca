@@ -104,10 +104,12 @@ const siteData = {
     title: "What We’ve Done So Far",
     intro: "Reported by SR&C in its November 2026 program baseline.",
     items: [
-      { value: 977, label: "students supported", asOf: "2026-11-30" },
-      { value: 105, label: "water, sanitation and hygiene stations completed", asOf: "2026-11-30" },
-      { value: 450, label: "people with access to clean water", asOf: "2026-11-30" },
-      { value: 65, label: "people who received food support", asOf: "2026-11-30" },
+      // `pillar` lets each Our Work page show its own baseline figures, like the database
+      // view vw_public_metrics_by_pillar. The home page ignores it.
+      { value: 977, label: "students supported", asOf: "2026-11-30", pillar: "education" },
+      { value: 105, label: "water, sanitation and hygiene stations completed", asOf: "2026-11-30", pillar: "basic-needs" },
+      { value: 450, label: "people with access to clean water", asOf: "2026-11-30", pillar: "basic-needs" },
+      { value: 65, label: "people who received food support", asOf: "2026-11-30", pillar: "basic-needs" },
     ],
   },
 
@@ -188,6 +190,146 @@ const siteData = {
   },
 };
 
+/*
+  Our Work: one page per pillar (INTEX brief: "goals, projects, photos, success stories, and results").
+  Sources, all real: goals from docs/company-profile.md (Program Areas, Future Planning);
+  project names, towns and statuses from db/02_seed_sample.sql (its real rows only; the HER
+  Project is not public, so it's left out); results are siteData.results filtered by `pillar`.
+  Funders not yet approved as public partners in the database are not named.
+  Photos: only SR&C photos without identifiable children (the rest wait in
+  docs/materials/photo-review/ until a guardian's consent is recorded). Ids match
+  docs/materials/photos.json; width/height are the -800 web copy's size, so the page
+  reserves the right space and doesn't jump while images load.
+*/
+siteData.ourWork = {
+  intro: "SR&C helps families keep children in school, improve water and housing, and build opportunities to earn a living.",
+
+  // "How we work": from the company profile's Organizational Structure and Financial Oversight.
+  steps: [
+    { title: "Needs Are Found Locally", text: "Local Church leaders, Relief Society sisters and ministering assignments help identify the families who need support most." },
+    { title: "Decisions Are Made Together", text: "A committee guides the work in consultation with donors and partners." },
+    { title: "Local People Do the Work", text: "Church members are employed on projects, so the work provides both a livelihood and a way to serve." },
+    { title: "Spending Is Reported", text: "SR&C uses cash-based accounting and reports monthly to donors and authorities." },
+  ],
+
+  pillars: [
+    {
+      id: "education",
+      title: "Education",
+      summary: "Tuition, school essentials and mentoring for students from nursery through Form 7.",
+      intro: "SR&C helps students from nursery through Form 7 with school fees. For families in need, it also helps with uniforms, books and other essentials.",
+      // No photo yet: both education photos show children and wait for a guardian's consent.
+      // When consent is recorded, move the web copy back to public/assets/img/srca/ and add
+      // it here as `image` (and in `photos`).
+      image: null,
+      goals: [
+        {
+          items: [
+            "Pay school fees for children and youth from nursery through Form 7.",
+            "Provide uniforms, books and school essentials for families in genuine need, especially those without any income.",
+            "Mentor students toward both academic success and spiritual growth.",
+            "Support access to higher education and vocational training where possible.",
+            "Expand educational sponsorships to more families.",
+          ],
+        },
+      ],
+      projects: [
+        { name: "School Fees & Essentials", place: "Honiara", status: "Active", line: "School fees, uniforms, books and supplies for students from nursery through Form 7." },
+        { name: "Student Mentoring", place: "Auki", status: "Active", line: "Mentoring that encourages academic success and spiritual growth." },
+      ],
+      fundedBy: "School fees are funded by the Lindley Family and by Church P-13 education funds, which SR&C is authorized to provide.",
+      photos: [],
+      stories: [], // Filled from approved field stories that have consent recorded. None are published yet.
+      cta: { href: "/get-involved#donors", label: "Support Education" },
+    },
+    {
+      id: "basic-needs",
+      title: "Basic Needs",
+      summary: "Clean water and sanitation, safer homes, and help for families in urgent need.",
+      intro: "SR&C provides water tanks, washing sinks and sanitation facilities, repairs homes for vulnerable families, and helps families with urgent needs such as food support and disaster relief.",
+      image: { id: "water-tank-sink", alt: "Two women standing in front of a new water tank, with a concrete washing sink beside the house", width: 800, height: 600 },
+      goals: [
+        {
+          heading: "Clean Water & Sanitation",
+          items: [
+            "Supply water tanks and washing sinks.",
+            "Promote hygiene and sanitation to prevent disease.",
+            "Make sure every family has access to safe drinking water.",
+            "Increase water and sanitation projects in rural areas.",
+          ],
+        },
+        {
+          heading: "Housing Repair",
+          items: [
+            "Repair homes for vulnerable families, including widows, older adults and single parents.",
+            "Reinforce homes against natural disasters.",
+            "Provide safe, clean and liveable housing.",
+          ],
+        },
+        {
+          heading: "Food & Humanitarian Aid",
+          items: [
+            "Provide food support for families in urgent need.",
+            "Extend aid during emergencies and natural disasters.",
+            "Support widows, older adults and families with disabilities.",
+          ],
+        },
+      ],
+      projects: [
+        { name: "Water, Sanitation & Hygiene Stations", place: "Tenaru", status: "Active", line: "Water tanks, washing sinks and sanitation facilities for families." },
+        { name: "Home Repairs", place: "Auki", status: "Active", line: "Structural repairs that make homes safe and reinforce them against natural disasters." },
+        { name: "Food Support", place: "Honiara", status: "Active", line: "Food for families facing urgent need." },
+      ],
+      fundedBy: "Funded by the Lindley Family and other charitable donors, with humanitarian aid extended in partnership with The Church of Jesus Christ of Latter-day Saints.",
+      // A real before/after pair from SR&C's home repair work.
+      feature: {
+        title: "Home Repair: Before and After",
+        before: { id: "home-repair-before", alt: "A badly damaged shelter of rusted, bent corrugated iron sheets", width: 800, height: 600, caption: "Before: a shelter of rusted, bent iron sheets." },
+        after: { id: "home-repair-after", alt: "A small new raised house with blue walls, a red veranda and a water tank beside it", width: 800, height: 600, caption: "After: a raised home with a veranda and its own water tank." },
+      },
+      photos: [
+        { id: "water-tank-sink", alt: "Two women standing in front of a new water tank, with a concrete washing sink beside the house", width: 800, height: 600, caption: "A new water tank with a concrete washing sink beside the house." },
+        { id: "wash-station", alt: "A large blue water tank feeding a long concrete washing sink, with three adults standing beside it", width: 600, height: 800, caption: "A water, sanitation and hygiene station: tank and washing sink." },
+        { id: "tank-on-block-stand", alt: "A new beige water tank on a concrete-block stand on a hillside, among banana plants", width: 600, height: 800, caption: "A new tank on its block stand." },
+        { id: "new-bathroom", alt: "Inside a newly built bathroom with a shower fitting, a window and a toilet being installed", width: 600, height: 800, caption: "Inside a newly built bathroom." },
+        { id: "home-construction-frame", alt: "The timber frame of a new raised house going up among banana plants", width: 600, height: 800, caption: "The frame of a new raised home." },
+        { id: "tank-crew-bathroom", alt: "Ten men from the work crew posing in front of a new tank and a small teal bathroom block", width: 800, height: 600, caption: "The local crew at a finished tank and bathroom block." },
+      ],
+      stories: [], // Filled from approved field stories that have consent recorded. None are published yet.
+      cta: { href: "/get-involved#donors", label: "Support Basic Needs" },
+    },
+    {
+      id: "job-creation",
+      title: "Job Creation",
+      summary: "Small businesses that hire community members, so they learn to hold a job before running their own.",
+      intro: "SR&C is planning small business pilots to help local workers build skills and earn income. The two pilots focus on food service and farming.",
+      image: { id: "small-business-class", alt: "A group of women around a table with workbooks and phones during an SR&C small business class", width: 800, height: 600 },
+      goals: [
+        {
+          items: [
+            "Start small businesses that hire people from the community.",
+            "Help people learn to hold a job before they run a business of their own.",
+            "Test whether each business can cover its costs through sales.",
+          ],
+        },
+      ],
+      // No figures yet: shown instead of results until the pilots open and report.
+      statusShort: "Two business pilots in planning",
+      statusNote: "Both pilots are in planning. Jobs created and income figures will appear here once they open and report results.",
+      projects: [
+        { name: "Café & Shave Ice", place: "Location being considered", status: "Planned pilot", line: "A café and shave ice shop run by SR&C’s women’s team.", link: "/our-businesses/cafe-shave-ice" },
+        { name: "Farming & Gardens", place: "Tenaru", status: "Planned pilot", line: "Poultry, pigs and crops to sell in local markets.", link: "/our-businesses/farming-gardens" },
+      ],
+      fundedBy: null,
+      photos: [
+        { id: "small-business-class", alt: "A group of women around a table with workbooks and phones during an SR&C small business class", width: 800, height: 600, caption: "An SR&C small business class." },
+      ],
+      stories: [], // Filled from approved field stories that have consent recorded. None are published yet.
+      cta: { href: "/get-involved#businesses", label: "Support a Business Pilot" },
+    },
+  ],
+};
+
 siteData.pageLinks = {
   "education": "/our-work/education",
   "basic-needs": "/our-work/basic-needs",
@@ -201,7 +343,6 @@ siteData.pages = {
   about: {
     title: "About SR&C",
     intro: "Solomon Rise and Care Association works with communities in the Solomon Islands to help families build lives of dignity, faith and self-reliance.",
-    image: { id: "stilt-village-wharf", alt: "A timber wharf beside houses built over the water" },
     sections: [
       {
         title: "Rising Together, Caring Forever",
@@ -218,35 +359,12 @@ siteData.pages = {
     link: { href: "/our-work", label: "Explore Our Work" },
   },
 
+  // The hub's content (pillar rows, how we work) comes from siteData.ourWork above,
+  // drawn by views/partials/our-work.ejs. The three pillar pages are generated below.
   "our-work": {
     title: "Our Work",
-    intro: "SR&C helps families keep children in school, improve water and housing, and build opportunities to earn a living.",
-    image: { id: "home-repair-after", alt: "A repaired raised home with blue walls and a red veranda" },
-    sections: [
-      {
-        id: "education", title: "Education",
-        projects: ["School Fees & Essentials", "Student Mentoring"],
-        paragraphs: [
-          "SR&C helps students from nursery through Form 7 with school fees. For families in need, it also helps with uniforms, books and other essentials.",
-          "Student mentoring supports academic and spiritual growth. Where possible, SR&C helps students access higher education and vocational training.",
-        ],
-      },
-      {
-        id: "basic-needs", title: "Basic Needs",
-        projects: ["Water, Sanitation & Hygiene Stations", "Home Repairs", "Food Support"],
-        paragraphs: [
-          "Clean water and sanitation projects provide water tanks, washing sinks and other facilities. Housing projects repair or reinforce homes for vulnerable families, including widows, older adults and single parents.",
-          "SR&C also helps families with urgent needs such as food support and relief after natural disasters.",
-        ],
-      },
-      {
-        id: "job-creation", title: "Job Creation",
-        projects: ["Café & Shave Ice", "Farming & Gardens"],
-        paragraphs: ["SR&C is planning small business pilots to help local workers build skills and earn income. The two pilots focus on food service and farming."],
-        link: { href: "/our-businesses", label: "Explore the Business Pilots" },
-      },
-    ],
-    link: { href: "/impact-map", label: "Explore the Impact Map" },
+    intro: siteData.ourWork.intro,
+    partial: "our-work",
   },
 
   "impact-map": {
@@ -317,22 +435,17 @@ siteData.pages = {
   },
 };
 
-// Keep the work overview and individual pillar pages in sync.
-for (const pillar of siteData.pages["our-work"].sections) {
-  const href = "/our-work/" + pillar.id;
-  siteData.pages[href.slice(1)] = {
+// One page per pillar, built from siteData.ourWork so the hub and pillar pages never drift
+// apart. views/partials/pillar.ejs draws the page body from `pillarId`.
+for (const pillar of siteData.ourWork.pillars) {
+  pillar.href = "/our-work/" + pillar.id;
+  siteData.pages[pillar.href.slice(1)] = {
     navKey: "our-work",
     title: pillar.title,
-    intro: pillar.paragraphs[0],
-    sections: [{
-      title: "Programs and Projects",
-      paragraphs: pillar.paragraphs.slice(1),
-      projects: pillar.projects,
-      link: pillar.link,
-    }],
-    link: { href: "/our-work", label: "Explore All Our Work" },
+    intro: pillar.intro,
+    partial: "pillar",
+    pillarId: pillar.id,
   };
-  pillar.link = { href, label: "Explore " + pillar.title };
 }
 
 // Business pages use the same descriptions and statuses as the directory.
