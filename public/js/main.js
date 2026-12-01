@@ -33,9 +33,8 @@
     }, D);
   }
 
-  // Every page that isn't built yet goes to one shared placeholder; the key tells it which name to show.
   function pageUrl(key) {
-    return "coming-soon.html?page=" + encodeURIComponent(key);
+    return D.pageLinks[key] || "/" + key;
   }
 
   function el(tag, className, text) {
@@ -104,11 +103,11 @@
      1. Render: shared header + footer (every page)
   --------------------------------------------------------------- */
 
-  var currentKey = new URLSearchParams(location.search).get("page");
+  var currentKey = document.body.dataset.publicPage;
 
   function brandLink() {
     var a = el("a", "brand");
-    a.href = "index.html";
+    a.href = "/";
     a.setAttribute("translate", "no"); // keep auto-translate from mangling the organisation's name
     a.innerHTML = MARK_HTML; // static markup, not data
     a.appendChild(el("span", "brand__short", D.org.shortName));
@@ -200,8 +199,7 @@
     var c = D.contact;
     var contact = el("div", "footer__contact");
     contact.appendChild(el("h2", "footer__heading", c.heading));
-    contact.appendChild(el("p", "footer__contact-name", c.name));
-    contact.appendChild(el("p", "footer__contact-title", c.title));
+    contact.appendChild(el("p", "footer__contact-title", c.address));
     var mail = el("a", null, c.email);
     mail.href = "mailto:" + c.email;
     contact.appendChild(mail);
@@ -214,6 +212,7 @@
     var li = el("li");
     var involved = el("a", null, D.cta.label);
     involved.href = pageUrl(D.cta.key);
+    if (D.cta.key === currentKey) involved.setAttribute("aria-current", "page");
     li.appendChild(involved);
     list.appendChild(li);
     nav.appendChild(list);
@@ -224,17 +223,9 @@
     var bottom = el("div", "footer__bottom");
     bottom.appendChild(el("p", null, D.org.legal));
     bottom.appendChild(el("p", null, D.footer.photoCredit));
-    // Honesty note: shown whenever the page is still using fictional sample content.
-    if (hasSample(D)) bottom.appendChild(el("p", null, D.footer.sampleNote));
     wrap.appendChild(bottom);
 
     footer.appendChild(wrap);
-  }
-
-  function hasSample(obj) {
-    if (!obj || typeof obj !== "object") return false;
-    if (obj.sample === true) return true;
-    return Object.keys(obj).some(function (k) { return hasSample(obj[k]); });
   }
 
   /* ---------------------------------------------------------------
@@ -347,23 +338,6 @@
     D.partners.items.forEach(function (p) {
       list.appendChild(el("li", "partner", p.name));
     });
-  }
-
-  /* ---------------------------------------------------------------
-     1c. Render: coming-soon page
-  --------------------------------------------------------------- */
-
-  function renderComingSoon() {
-    var title = document.querySelector("[data-soon-title]");
-    if (!title) return;
-    // Only names from our own nav are shown, so a hand-edited URL can't put arbitrary words on the page.
-    var all = D.nav.concat([D.cta], D.pillars.items.map(function (p) { return { key: p.key, label: p.title }; }),
-      D.help.items.map(function (h) { return { key: h.key, label: h.title }; }));
-    var match = all.filter(function (item) { return item.key === currentKey; })[0];
-    var name = match ? match.label : D.comingSoon.fallbackPage;
-    title.textContent = name + " " + D.comingSoon.title;
-    document.title = name + " – coming soon | " + D.org.shortName;
-    setImage(document.querySelector("[data-soon-image]"), D.comingSoon.image);
   }
 
   /* ---------------------------------------------------------------
@@ -643,7 +617,6 @@
   renderStory();
   renderHelp();
   renderPartners();
-  renderComingSoon();
 
   setUpHeaderShadow();
   setUpSlideshow();

@@ -14,8 +14,9 @@ carry exact GPS locations, some of them at families' homes.
 
 ## The web copies
 
-- `public/assets/img/srca/<name>.webp` (1600 px on the long edge) and `<name>-800.webp` (800 px),
-  the same two-size pattern as the existing site photos.
+- Web copies use `<name>.webp` and `<name>-800.webp`. Photos flagged as showing identifiable children are
+  in `docs/materials/photo-review/`, outside Express’s public directory. The remaining web copies
+  are under `public/assets/img/srca/`.
 - Turned upright, given descriptive names, and **stripped of all metadata** (camera, date, GPS).
 - `photos.json` has, for each photo: the program it fits, a draft `alt` text, sizes, orientation,
   whether identifiable children appear, a suggested use, notes, and the original file name.

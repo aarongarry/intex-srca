@@ -1,0 +1,31 @@
+<section class="info-card inquiry" id="inquiry" aria-labelledby="inquiry-title">
+  <h2 id="inquiry-title">Contact SR&amp;C</h2>
+  <p>Use this form to open a draft in your email app, or email <a href="mailto:<%= data.contact.email %>"><%= data.contact.email %></a> directly.</p>
+  <form data-inquiry-form data-email="<%= data.contact.email %>" hidden>
+    <label>
+      Inquiry Type
+      <select name="topic" required>
+        <option value="">Choose a topic</option>
+        <option>Donor</option>
+        <option>Funder</option>
+        <option>University</option>
+        <option>Business</option>
+        <option>Volunteer or Mentor</option>
+        <option>Other</option>
+      </select>
+    </label>
+    <label>
+      Name
+      <input name="name" autocomplete="name" maxlength="100" required>
+    </label>
+    <label class="inquiry__wide">
+      Message
+      <textarea name="message" rows="5" maxlength="1000" required></textarea>
+    </label>
+    <label class="inquiry__consent inquiry__wide">
+      <input type="checkbox" required>
+      I agree that SR&amp;C can contact me about this inquiry.
+    </label>
+    <button class="btn btn--primary" type="submit">Open Email Draft</button>
+  </form>
+</section>

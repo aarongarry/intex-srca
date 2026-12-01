@@ -1,8 +1,7 @@
 # docs/: real SR&C information
 
-Source material from Solomon Rise & Care Association, kept here so the site's sample content can
-be replaced with real content. The site itself still shows **sample** content (marked
-`sample: true` in `public/js/data.js`) until it is swapped for what's below.
+Source material from Solomon Rise & Care Association. The public site uses this profile and
+founders’ bio, along with the verified public baseline identified in `db/02_seed_sample.sql`.
 
 | File | What it is |
 |---|---|
@@ -33,12 +32,10 @@ be replaced with real content. The site itself still shows **sample** content (m
 - **Contact:** Unit F, ACE Compound, Kukum Highway, Honiara · PO Box 739, Honiara ·
   +677 715 0132 / +677 756 6868 · solomonriseandcare@gmail.com
 
-## Where the site's sample content disagrees
+## Public site content
 
-| Site now (sample) | Real (profile) |
-|---|---|
-| Three areas: Education, Basic Needs, Job Creation | Four programs: Education, Housing Repair, Clean Water & Sanitation, Humanitarian Assistance |
-| "est. 2025" / "since we began in 2025" | Registered as a charitable trust in 2026 (CT 134 of 2026) |
-| Contact "Grace Tome", grace@srca.org.sb | solomonriseandcare@gmail.com, +677 715 0132 / 756 6868 |
-| Stock photos of the Solomon Islands (Unsplash/Pexels) | SR&C's own photos, now in `public/assets/img/srca/` |
-| Results numbers (2,480 people served, etc.) | No figures in the materials: ask SR&C for real numbers |
+The site groups the work under the three INTEX pillars. The company profile’s housing,
+water and sanitation, and humanitarian programs appear under Basic Needs. The two
+planned Job Creation pilots and the November 2026 program totals come from the real
+baseline documented in the database seed. Demo staff, entries, and business revenue
+figures are excluded.
