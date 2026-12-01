@@ -1,7 +1,7 @@
 /*
   Projects & businesses.
 
-  - #/projects                 projects grouped by pillar (with place), and business profiles
+  - #/projects                 live project and business management
   - #/projects/business/B-01   one business: revenue by month (SBD), staff, path to self-sustaining
 
   Businesses are SR&C's job-creation model: SR&C starts and runs a small business, hires
@@ -15,10 +15,6 @@
   var A = SRCA.admin, D = A.data, M = window.SRCA_MOCK;
   var MONTHS = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
 
-  function approvedFor(field, id) {
-    return M.fieldEntries.filter(function (e) { return e[field] === id && e.status === "approved"; });
-  }
-
   function progress(b, label) {
     var s = b.selfSustaining;
     return html`<div class="sustain">
@@ -30,77 +26,145 @@
     </div>`;
   }
 
-  // Tiny trend line (decorative). The words beside it carry the meaning.
-  function sparkline(values) {
-    var max = Math.max.apply(null, values), min = Math.min.apply(null, values);
-    var pts = values.map(function (v, i) {
-      var x = (i / (values.length - 1)) * 116 + 2;
-      var y = 34 - ((v - min) / (max - min || 1)) * 30;
-      return x.toFixed(1) + "," + y.toFixed(1);
-    }).join(" ");
-    return ui.raw('<svg class="spark" viewBox="0 0 120 38" width="120" height="38" aria-hidden="true" focusable="false"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
-  }
-
   function trendWords(rev) {
     // Compare the last full month (October) with June.
     var change = Math.round(((rev[4] - rev[0]) / rev[0]) * 100);
     return (change >= 0 ? "Up " : "Down ") + Math.abs(change) + "% from June to October";
   }
 
+  const endpoint = "/api/admin/projects";
+
+  function projectDialog(project, options, refresh, canDelete) {
+    const record = project || {};
+    const textField = (name, label, attrs = {}) => html`<label class="field">
+      <span class="field__label">${label}</span>
+      <input class="input" name="${name}" type="${attrs.type || "text"}" value="${record[name] ?? attrs.default ?? ""}"
+        ${attrs.required === false ? "" : ui.raw("required")}
+        ${attrs.step ? ui.raw('step="' + attrs.step + '"') : ""}
+        ${attrs.max ? ui.raw('maxlength="' + attrs.max + '"') : ""}>
+    </label>`;
+    const selectField = (name, label, choices) => html`<label class="field"><span class="field__label">${label}</span>
+      <select class="select" name="${name}" required><option value="">Choose ${label.toLowerCase()}</option>
+        ${choices.map(([value, text]) => html`<option value="${value}" ${record[name] === value ? ui.raw("selected") : ""}>${text}</option>`)}
+      </select></label>`;
+    const memo = (name, label) => html`<label class="field live-crm__actions"><span class="field__label">${label}</span>
+      <textarea class="input" name="${name}" maxlength="5000" rows="3" required>${record[name] || ""}</textarea>
+    </label>`;
+    A.openDialog({
+      title: project ? "Edit Project" : "New Project or Business",
+      drawer: true,
+      body: html`<form id="project-form" method="post" class="live-crm__form">
+        ${textField("project_name", "Name", {max: 150})}
+        ${textField("slug", "URL slug", {max: 150})}
+        ${selectField("pillar_id", "Pillar", options.pillars.map(p => [p.pillar_id, p.pillar_name]))}
+        ${selectField("community_id", "Community", options.communities.map(c => [c.community_id, c.community_name + " · " + c.province_name]))}
+        ${textField("latitude", "Latitude", {type: "number", step: "any"})}
+        ${textField("longitude", "Longitude", {type: "number", step: "any"})}
+        ${textField("start_date", "Start date", {type: "date"})}
+        ${textField("end_date", "End date", {type: "date", required: false})}
+        ${selectField("status", "Status", options.statuses.map(status => [status, status]))}
+        <label><input type="checkbox" name="is_public" ${record.is_public ? ui.raw("checked") : ""}> Public visibility</label>
+        ${memo("description", "Description")}
+        <label class="live-crm__actions"><input type="checkbox" name="business"
+          ${record.business_model != null ? ui.raw("checked disabled") : ""}> Business project</label>
+        <fieldset class="live-crm__actions" data-business-fields>
+          <legend>Business details</legend>
+          ${memo("business_model", "Business model")}
+          ${memo("sustainability_goal", "Sustainability goal")}
+          ${textField("target_monthly_revenue", "Monthly revenue target", {type: "number", step: "0.01"})}
+          ${textField("currency_code", "Currency code", {default: "SBD", max: 3})}
+        </fieldset>
+        <p class="live-crm__actions" role="status"></p>
+      </form>`,
+      foot: html`
+        ${project && canDelete ? html`<button type="button" class="btn btn--compact btn--outline" data-delete-project>Delete Project</button>` : ""}
+        <button type="submit" form="project-form" class="btn btn--compact btn--primary">Save Project</button>`,
+      mount(dlg) {
+        const form = dlg.querySelector("form");
+        const notice = form.querySelector("[role=status]");
+        const fields = form.querySelector("[data-business-fields]");
+        const { business, project_name, slug, is_public } = form.elements;
+        const path = project ? endpoint + "/" + project.project_id : endpoint;
+        const updateFields = () => { fields.hidden = fields.disabled = !business.checked; };
+        business.addEventListener("change", updateFields);
+        updateFields();
+        if (!project) {
+          slug.addEventListener("input", () => { slug.dataset.edited = "true"; });
+          project_name.addEventListener("input", () => {
+            if (!slug.dataset.edited) slug.value = project_name.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+          });
+        }
+
+        async function save(operation) {
+          const buttons = [...dlg.querySelectorAll("[type=submit], [data-delete-project]")];
+          if (buttons.some(button => button.disabled)) return;
+          buttons.forEach(button => { button.disabled = true; });
+          notice.textContent = "";
+          try {
+            await operation();
+            dlg.close();
+            refresh();
+          } catch (error) {
+            notice.textContent = error.message;
+          } finally {
+            buttons.forEach(button => { button.disabled = false; });
+          }
+        }
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          const values = { ...Object.fromEntries(new FormData(form)), business: business.checked, is_public: is_public.checked };
+          save(() => project ? SRCA.api.put(path, values) : SRCA.api.post(path, values));
+        });
+        dlg.querySelector("[data-delete-project]")?.addEventListener("click", () => {
+          if (window.confirm("Delete this project?")) save(() => SRCA.api.del(path));
+        });
+      },
+    });
+  }
+
   A.register("projects", {
     title: "Projects & Businesses",
-    render: function () {
-      return html`
-        <div class="page-head"><div>
-          <h1 class="page-title">Projects &amp; Businesses</h1>
-          <p class="page-sub">Where the work happens. Figures come from approved field entries.</p>
-        </div></div>
-
-        <h2 class="section-h">Projects by Pillar</h2>
-        <div class="pillar-groups">
-          ${M.pillars.map(function (p) {
-            var list = M.projects.filter(function (x) { return x.pillar === p.key; });
-            return html`<section class="card" aria-labelledby="pg-${p.key}">
-              <div class="card__head"><h3 class="card__title" id="pg-${p.key}">${p.label}</h3><span class="small muted">${ui.plural(list.length, "project")}</span></div>
-              <ul role="list" class="project-list">
-                ${list.map(function (x) {
-                  var approved = approvedFor("projectId", x.id);
-                  var people = approved.reduce(function (n, e) { return n + (e.metrics.peopleServed || 0); }, 0);
-                  return html`<li>
-                    <div><b>${x.name}</b>
-                      <p class="small muted project-list__place">${icon("mapPin", { size: 14 })}${D.place(x.place)} · since ${ui.shortDate(x.started)} ${x.started.slice(0, 4)}</p></div>
-                    <div class="project-list__nums">
-                      <span class="badge ${x.status === "Active" ? "badge--success" : "badge--outline"}">${icon(x.status === "Active" ? "checkCircle" : "clock", { size: 14 })}${x.status}</span>
-                      <span class="small">${people ? ui.plural(people, "person", "people") + " served (Nov)" : ui.plural(approved.length, "approved entry", "approved entries") + " (Nov)"}</span>
-                    </div>
-                  </li>`;
-                })}
-              </ul>
-            </section>`;
-          })}
-        </div>
-
-        <h2 class="section-h">Our Businesses</h2>
-        <ul role="list" class="biz-grid">
-          ${M.businesses.map(function (b) {
-            var last = b.revenue[4];
-            return html`<li class="card biz">
-              <div class="biz__head">
-                <span class="biz__icon" aria-hidden="true">${icon("store", { size: 22 })}</span>
-                <div><h3 class="card__title"><a href="#/projects/business/${b.id}">${b.name}</a></h3>
-                  <p class="small muted">${icon("mapPin", { size: 14 })} ${D.place(b.place)}</p></div>
-              </div>
-              <p>${b.what}</p>
-              <dl class="biz__facts">
-                <div><dt>People employed</dt><dd>${b.employees}</dd></div>
-                <div><dt>Started</dt><dd>${ui.shortDate(b.started)} ${b.started.slice(0, 4)}</dd></div>
-                <div><dt>October revenue</dt><dd>${ui.sbd(last)}</dd></div>
-              </dl>
-              <div class="biz__trend">${sparkline(b.revenue.slice(0, 5))}<span class="small">${trendWords(b.revenue)}</span></div>
-              ${progress(b)}
-            </li>`;
-          })}
-        </ul>`;
+    render(ctx) {
+      return html`<div class="page-head"><h1 class="page-title">Projects &amp; Businesses</h1>
+        ${ctx.can("edit") ? html`<button type="button" class="btn btn--compact btn--primary" data-new-project disabled>New Project or Business</button>` : ""}
+      </div>
+      <section class="card"><p role="status" data-project-status>Loading projects…</p><div data-projects></div></section>`;
+    },
+    mount(page, ctx) {
+      const notice = page.querySelector("[data-project-status]");
+      const container = page.querySelector("[data-projects]");
+      const add = page.querySelector("[data-new-project]");
+      let options;
+      async function refresh() {
+        try {
+          options = await SRCA.api.get(endpoint);
+          const { projects, pillars, communities } = options;
+          const pillarNames = new Map(pillars.map(p => [p.pillar_id, p.pillar_name]));
+          const places = new Map(communities.map(c => [c.community_id, c.community_name + " · " + c.province_name]));
+          container.innerHTML = projects.map(project => html`<details class="live-crm__record">
+            <summary><strong>${project.project_name}</strong>
+              <span class="small muted">${project.business_model != null ? "Business" : "Project"} · ${project.status}</span></summary>
+            <p class="small muted">${pillarNames.get(project.pillar_id)} · ${places.get(project.community_id)} · ${project.is_public ? "Public" : "Private"}</p>
+            <p>${project.description}</p>
+            ${project.business_model != null ? html`<dl class="dl dl--stack"><dt>Business model</dt><dd>${project.business_model}</dd>
+              <dt>Sustainability goal</dt><dd>${project.sustainability_goal}</dd>
+              <dt>Monthly revenue target</dt><dd>${project.currency_code} ${project.target_monthly_revenue}</dd></dl>` : ""}
+            ${ctx.can("edit") ? html`<button type="button" class="btn btn--compact btn--outline" data-edit-project="${project.project_id}">Edit Project</button>` : ""}
+          </details>`).join("");
+          notice.textContent = projects.length ? "" : "No projects yet.";
+          if (add) add.disabled = false;
+        } catch (error) {
+          notice.textContent = error.message;
+        }
+      }
+      add?.addEventListener("click", () => projectDialog(null, options, refresh, false));
+      container.addEventListener("click", event => {
+        const button = event.target.closest("[data-edit-project]");
+        if (!button) return;
+        const project = options.projects.find(row => String(row.project_id) === button.dataset.editProject);
+        projectDialog(project, options, refresh, ctx.role === "admin");
+      });
+      refresh();
     },
   });
 
