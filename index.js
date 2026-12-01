@@ -65,6 +65,7 @@ app.use(
   })
 );
 
+app.use("/api/inquiries", require("./routes/inquiries"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin", require("./routes/admin-dashboard"));
 

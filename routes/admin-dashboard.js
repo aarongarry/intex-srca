@@ -47,6 +47,31 @@ async function overdueInquiries() {
   }));
 }
 
+// Read the same inquiry records as the dashboard, with messages available to staff only.
+router.get("/inquiries", async (req, res) => {
+  const before = req.query.before;
+  if (before !== undefined &&
+      (typeof before !== "string" || !/^\d{1,10}$/.test(before) || Number(before) > 2147483647)) {
+    return res.status(400).json({ error: "Invalid inquiry page." });
+  }
+  const pageSize = 25;
+  const query = db("vw_inquiry_overview as v")
+    .join("inquiries as i", "i.inquiry_id", "v.inquiry_id")
+    .where("v.is_spam", false)
+    .orderBy("v.inquiry_id", "desc")
+    .limit(pageSize + 1)
+    .select("v.inquiry_id as id", "v.contact_name as name", "v.email", "v.inquiry_type as type",
+      "v.account_status as status", "i.message", ts("v.submitted_at").wrap("(", ") as received"));
+  if (before !== undefined) query.where("v.inquiry_id", "<", Number(before));
+
+  const rows = await query;
+  const inquiries = rows.slice(0, pageSize);
+  res.set("Cache-Control", "no-store").json({
+    inquiries,
+    next: rows.length > pageSize ? inquiries.at(-1).id : null,
+  });
+});
+
 router.get("/shell", async (req, res, next) => {
   try {
     const [overdue, counts, today] = await Promise.all([

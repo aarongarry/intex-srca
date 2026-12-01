@@ -90,6 +90,36 @@
     </nav>`;
   }
 
+  // Live inquiries are read-only here. The existing prototype actions below
+  // still operate only on sample records, so keep those controls away from real submissions.
+  async function loadWebsiteInquiries(panel, before) {
+    var results = panel.querySelector("[data-inquiry-results]");
+    var older = panel.querySelector("[data-inquiry-older]");
+    var status = panel.querySelector("[data-inquiry-load-status]");
+    var refresh = panel.querySelector("[data-inquiry-refresh]");
+    older.disabled = refresh.disabled = true;
+    status.textContent = "Loading inquiries…";
+    try {
+      var page = await SRCA.api.get("/api/admin/inquiries" + (before ? "?before=" + before : ""));
+      var records = page.inquiries.map(function (item) {
+        return html`<details>
+          <summary><strong>${item.name.trim()}</strong> · ${item.type} · ${ui.shortDate(item.received)}</summary>
+          <p><a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">${item.email}</a> · ${item.status}</p>
+          <p style="white-space: pre-wrap; overflow-wrap: anywhere">${item.message}</p>
+        </details>`;
+      }).join("");
+      if (before) results.insertAdjacentHTML("beforeend", records);
+      else results.innerHTML = records;
+      status.textContent = page.inquiries.length || before ? "" : "No inquiries yet.";
+      older.dataset.before = page.next || "";
+      older.hidden = !page.next;
+    } catch {
+      status.textContent = "Could not load inquiries. Select Refresh to try again.";
+    } finally {
+      older.disabled = refresh.disabled = false;
+    }
+  }
+
   /* ================= List ================= */
   A.register("crm", {
     title: "CRM",
@@ -111,6 +141,17 @@
           </div>
         </div>
 
+        <section class="card crm-card" data-website-inquiries aria-labelledby="website-inquiries-title">
+          <div class="page-head">
+            <h2 id="website-inquiries-title">Website Inquiries</h2>
+            <button type="button" class="btn btn--compact btn--outline" data-inquiry-refresh>Refresh</button>
+          </div>
+          <p role="status" data-inquiry-load-status></p>
+          <div data-inquiry-results></div>
+          <button type="button" class="btn btn--compact btn--outline" data-inquiry-older hidden>Load Older Inquiries</button>
+        </section>
+
+        <h2>Sample CRM Records</h2>
         <nav class="tabs" aria-label="Record types">
           ${TABS.map(function (t) {
             var n = M.crm.filter(t.test).length;
@@ -174,6 +215,13 @@
         </section>`;
     },
     mount: function (view) {
+      var panel = view.querySelector("[data-website-inquiries]");
+      var refresh = panel.querySelector("[data-inquiry-refresh]");
+      var older = panel.querySelector("[data-inquiry-older]");
+      refresh.addEventListener("click", function () { loadWebsiteInquiries(panel); });
+      older.addEventListener("click", function () { loadWebsiteInquiries(panel, older.dataset.before); });
+      loadWebsiteInquiries(panel);
+
       view.querySelectorAll("[data-filter]").forEach(function (sel) {
         sel.addEventListener("change", function () { var c = {}; c[sel.name] = sel.value; A.setQuery(c); });
       });
