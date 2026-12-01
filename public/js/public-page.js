@@ -3,26 +3,47 @@
 const inquiryForm = document.querySelector("[data-inquiry-form]");
 
 if (inquiryForm) {
-  // Email is the working inquiry path until the staff CRM accepts submissions.
-  // Keep the form hidden until the listener is ready so details never go in a URL query.
-  const { name, message, topic } = inquiryForm.elements;
+  const { name, email, message, topic, consent } = inquiryForm.elements;
+  const button = inquiryForm.querySelector("button[type=submit]");
+  const status = document.querySelector("[data-inquiry-status]");
   for (const field of [name, message]) {
     field.addEventListener("input", () => field.setCustomValidity(""));
   }
 
-  inquiryForm.addEventListener("submit", (event) => {
+  inquiryForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (button.disabled) return;
     const sender = name.value.trim();
     const text = message.value.trim();
     name.setCustomValidity(sender ? "" : "Enter your name.");
     message.setCustomValidity(text ? "" : "Enter a message.");
     if (!inquiryForm.reportValidity()) return;
 
-    const draft = new URLSearchParams({
-      subject: "SR&C inquiry: " + topic.value,
-      body: "Name: " + sender + "\r\n\r\n" + text + "\r\n\r\nI agree that SR&C can contact me about this inquiry.",
-    });
-    window.location.href = "mailto:" + inquiryForm.dataset.email + "?" + draft.toString().replace(/\+/g, "%20");
+    button.disabled = true;
+    status.textContent = "Sending your inquiry…";
+    try {
+      const response = await fetch(inquiryForm.action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: sender, email: email.value.trim(), message: text, topic: topic.value,
+          consent: consent.checked, sourcePage: location.pathname,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        status.textContent = result.error || "Your inquiry could not be sent. Please try again.";
+        return;
+      }
+      const selectedTopic = topic.value;
+      inquiryForm.reset();
+      topic.value = selectedTopic;
+      status.textContent = "Thank you. SR&C received your inquiry.";
+    } catch {
+      status.textContent = "We couldn’t confirm delivery. Please check your connection and try again.";
+    } finally {
+      button.disabled = false;
+    }
   });
 
   const topics = { "#donors": "Donor", "#universities": "University", "#businesses": "Business" };
