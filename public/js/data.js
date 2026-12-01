@@ -421,14 +421,17 @@ siteData.pages = {
       {
         id: "donors", title: "Donors",
         paragraphs: ["Ask how your support could help with school fees, water and sanitation, home repairs or another area of work."],
+        link: { href: "/get-involved?topic=Donor#inquiry", label: "Ask About Giving" },
       },
       {
         id: "universities", title: "Universities",
         paragraphs: ["Tell us about your program and what your students hope to learn or contribute through a partnership."],
+        link: { href: "/get-involved?topic=University#inquiry", label: "Ask About a University Partnership" },
       },
       {
         id: "businesses", title: "Businesses",
         paragraphs: ["Share how your team might support local livelihoods through training, equipment or business expertise."],
+        link: { href: "/get-involved?topic=Business#inquiry", label: "Ask About a Business Partnership" },
       },
     ],
     partial: "inquiry",

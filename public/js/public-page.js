@@ -5,21 +5,33 @@ const inquiryForm = document.querySelector("[data-inquiry-form]");
 if (inquiryForm) {
   // Email is the working inquiry path until the staff CRM accepts submissions.
   // Keep the form hidden until the listener is ready so details never go in a URL query.
+  const { name, message, topic } = inquiryForm.elements;
+  for (const field of [name, message]) {
+    field.addEventListener("input", () => field.setCustomValidity(""));
+  }
+
   inquiryForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const fields = new FormData(inquiryForm);
-    const subject = encodeURIComponent("SR&C inquiry: " + fields.get("topic"));
-    const body = encodeURIComponent(
-      "Name: " + fields.get("name").trim() + "\r\n\r\n" + fields.get("message").trim() + "\r\n\r\nI agree that SR&C can contact me about this inquiry."
-    );
-    window.location.href = "mailto:" + inquiryForm.dataset.email + "?subject=" + subject + "&body=" + body;
+    const sender = name.value.trim();
+    const text = message.value.trim();
+    name.setCustomValidity(sender ? "" : "Enter your name.");
+    message.setCustomValidity(text ? "" : "Enter a message.");
+    if (!inquiryForm.reportValidity()) return;
+
+    const draft = new URLSearchParams({
+      subject: "SR&C inquiry: " + topic.value,
+      body: "Name: " + sender + "\r\n\r\n" + text + "\r\n\r\nI agree that SR&C can contact me about this inquiry.",
+    });
+    window.location.href = "mailto:" + inquiryForm.dataset.email + "?" + draft.toString().replace(/\+/g, "%20");
   });
 
   const topics = { "#donors": "Donor", "#universities": "University", "#businesses": "Business" };
 
   function selectTopicFromLink() {
-    const topic = topics[location.hash];
-    if (topic) inquiryForm.elements.topic.value = topic;
+    const requested = topics[location.hash] || new URLSearchParams(location.search).get("topic");
+    if (requested && Array.from(topic.options).some(option => option.value === requested)) {
+      topic.value = requested;
+    }
   }
 
   window.addEventListener("hashchange", selectTopicFromLink);
@@ -37,10 +49,14 @@ if (impactMap) {
   function showMap(url) {
     frame.src = url;
     frame.hidden = false;
-    loadMap.hidden = true;
   }
 
-  loadMap.addEventListener("click", () => showMap(frame.dataset.src));
+  loadMap.addEventListener("click", () => {
+    frame.title = "Map of SR&C project communities in the Solomon Islands";
+    for (const item of links) item.removeAttribute("aria-current");
+    showMap(frame.dataset.src);
+    loadMap.textContent = "Map Overview";
+  });
   loadMap.hidden = false;
 
   for (const link of links) {
@@ -60,6 +76,7 @@ if (impactMap) {
       });
       frame.title = "Map centered on " + link.textContent;
       showMap(url.href);
+      loadMap.textContent = "Map Overview";
       frame.scrollIntoView({ block: "nearest" });
       for (const item of links) item.removeAttribute("aria-current");
       link.setAttribute("aria-current", "location");
