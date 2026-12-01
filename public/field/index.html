@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" style="color-scheme: light">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets the app bar and tab bar reach the screen edges on phones with notches;
+       the CSS adds safe-area padding so nothing sits under the notch or the gesture bar. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SR&amp;C Field</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1E4A34">
+  <link rel="icon" href="../assets/logo/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
+
+  <!-- Fonts are self-hosted (~39 KB total, see shared/fonts/README.md): no extra connection
+       to Google on slow field data. Preload the body font so text doesn't reflow late. -->
+  <link rel="preload" href="../shared/fonts/figtree-variable.woff2" as="font" type="font/woff2" crossorigin>
+
+  <!-- Same three style layers as the admin site: Draft 1 tokens → shared components → field app. -->
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../shared/css/app.css">
+  <link rel="stylesheet" href="css/field.css">
+
+  <!-- Classic deferred scripts (modules don't load from file://). No libraries: the whole app
+       is a few small files, to suit low-cost Android phones on slow, costly data. -->
+  <script src="../shared/js/mock-data.js" defer></script>
+  <script src="../shared/js/icons.js" defer></script>
+  <script src="../shared/js/ui.js" defer></script>
+  <script src="js/field-app.js" defer></script>
+  <script src="js/screens/home.js" defer></script>
+</head>
+<body class="field-body">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app" data-app>
+    <header class="appbar" data-appbar></header>
+    <main id="main" class="app-main" tabindex="-1" data-view>
+      <noscript><p>SR&amp;C Field needs JavaScript.</p></noscript>
+    </main>
+    <nav class="tabbar" aria-label="Main" data-tabbar></nav>
+  </div>
+  <div class="toast-region" aria-live="polite" data-toasts></div>
+</body>
+</html>

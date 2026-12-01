@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" style="color-scheme: light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SR&amp;C Admin</title>
+  <!-- Private staff tool: keep it out of search results. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1E4A34">
+  <link rel="icon" href="../assets/logo/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
+
+  <!-- Same fonts as the public site (Draft 1): Young Serif for headings, Figtree for text. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Young+Serif&display=swap" rel="stylesheet">
+
+  <!--
+    Styles stack in three layers so the admin can't drift from the public brand:
+    1. Draft 1's own stylesheet, linked as-is (tokens, type, buttons, focus ring).
+    2. Shared app components (tables, badges, fields…) used by admin + field app.
+    3. Admin layout and screens.
+  -->
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../shared/css/app.css">
+  <link rel="stylesheet" href="css/admin.css">
+
+  <!--
+    Classic deferred scripts, in order: data → helpers → app shell → screens.
+    (Not ES modules: browsers block modules on file://, and this prototype opens from disk.)
+  -->
+  <script src="../shared/js/mock-data.js" defer></script>
+  <!-- The public site's content object, so the Content editor edits the real home-page text. -->
+  <script src="../js/data.js" defer></script>
+  <script src="../shared/js/icons.js" defer></script>
+  <script src="../shared/js/ui.js" defer></script>
+  <script src="js/admin-app.js" defer></script>
+  <script src="js/screens/login.js" defer></script>
+  <script src="js/screens/dashboard.js" defer></script>
+  <script src="js/screens/crm.js" defer></script>
+  <script src="js/screens/field-review.js" defer></script>
+  <script src="js/screens/content.js" defer></script>
+  <script src="js/screens/stories.js" defer></script>
+  <script src="js/screens/projects.js" defer></script>
+  <script src="js/screens/university.js" defer></script>
+  <script src="js/screens/donor-updates.js" defer></script>
+  <script src="js/screens/system.js" defer></script>
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- admin-app.js fills the sidebar and top bar, then each route renders into <main>. -->
+  <div class="admin-app" data-admin-app>
+    <aside class="sidebar" id="sidebar" aria-label="Admin sections" data-sidebar></aside>
+    <div class="scrim" data-scrim></div>
+    <div class="admin-main-wrap">
+      <header class="topbar" data-topbar></header>
+      <main id="main" class="admin-main" tabindex="-1" data-view>
+        <noscript><p>This prototype needs JavaScript to show its screens.</p></noscript>
+      </main>
+    </div>
+  </div>
+
+  <!-- Announces demo results ("Export ready…") to screen readers without moving focus. -->
+  <div class="toast-region" aria-live="polite" data-toasts></div>
+</body>
+</html>

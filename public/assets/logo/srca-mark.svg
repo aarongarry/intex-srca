@@ -1,9 +1,0 @@
-<!--
-  SRCA mark: a sun rising over one ocean wave. "Rise" from the name, the sea from the islands.
-  Deliberately abstract (no flag, no traditional motif). Two shapes only, so it stays
-  readable at 16px and works in a single colour.
--->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="SRCA">
-  <circle cx="16" cy="13" r="6.5" fill="#1E4A34"/>
-  <path d="M2.5 23.2c4.5-3.4 9-3.4 13.5 0s9 3.4 13.5 0v3.6c-4.5 3.4-9 3.4-13.5 0s-9-3.4-13.5 0z" fill="#1E4A34"/>
-</svg>

@@ -1,5 +1,5 @@
 /* =====================================================================
-   SRCA — site styles
+   SR&C — site styles
    Palette A "Sand & Forest" + Young Serif / Figtree (chosen 2026-11-30).
 
    How this file is organised
@@ -15,7 +15,7 @@
 
    Contrast (WCAG 2.2 AA), measured:
      ink on paper 13.7:1 · forest on paper 9.0:1 · forest on sand 7.4:1
-     ink on ochre 6.7:1 (Donate) · ochre on forest 4.4:1 (large numbers only)
+     ink on ochre 6.7:1 (Get Involved) · ochre on forest 4.4:1 (large numbers only)
      paper @72% on forest 5.5:1 (small text on dark sections)
    ===================================================================== */
 
@@ -25,7 +25,7 @@
   --sand: #E9DCC4;    /* alternate sections, image placeholders */
   --forest: #1E4A34;  /* headings, dark sections, footer */
   --moss: #5E7F4C;    /* icons and lines only (4.0:1 is too low for small text) */
-  --ochre: #D6A24A;   /* Donate + result numbers: the one warm "act now" colour */
+  --ochre: #D6A24A;   /* Get Involved + result numbers: the one warm "act now" colour */
   --ink: #1F2622;     /* body text */
   --ink-soft: rgb(31 38 34 / 0.72);       /* secondary text on paper, 5.4:1 */
   --paper-soft: rgb(247 241 229 / 0.78);  /* secondary text on forest, 6.0:1 */
@@ -236,7 +236,9 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .page-home:not(.menu-open) .site-header:not(.is-scrolled) .brand__full { border-left-color: rgb(255 255 255 / 0.55); }
 .page-home:not(.menu-open) .site-header:not(.is-scrolled) .site-nav a::after { background: #fff; }
 .page-home:not(.menu-open) .site-header:not(.is-scrolled) .menu-toggle:hover { background: rgb(255 255 255 / 0.14); }
-
+/* Staff Login is an outline button: white like the nav while over the photos. */
+.page-home:not(.menu-open) .site-header:not(.is-scrolled) .staff-login { color: #fff; box-shadow: inset 0 0 0 2px #fff; }
+.page-home:not(.menu-open) .site-header:not(.is-scrolled) .staff-login:hover { background: rgb(255 255 255 / 0.12); }
 .site-header__inner {
   display: flex;
   align-items: center;
@@ -253,7 +255,15 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   text-decoration: none;
   margin-right: auto;
 }
-.brand__mark { width: 38px; height: 38px; flex: none; }
+/* Turtle mark: height sets the size, width follows the image (both files share one canvas,
+   so swapping them never nudges the name beside them). Colour turtle by default; the
+   white-flipper one where the background is dark: over the hero photos and in the footer. */
+.brand__mark { height: 44px; width: auto; flex: none; }
+.brand__mark--reversed { display: none; }
+.page-home:not(.menu-open) .site-header:not(.is-scrolled) .brand__mark--colour,
+.site-footer .brand__mark--colour { display: none; }
+.page-home:not(.menu-open) .site-header:not(.is-scrolled) .brand__mark--reversed,
+.site-footer .brand__mark--reversed { display: block; }
 .brand__short {
   font-family: var(--font-display);
   font-size: 1.6rem;
@@ -353,21 +363,34 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 
 /* Narrower than 1200px: the seven links no longer fit, so they move into the menu. */
 @media (max-width: 1199px) {
-  .site-nav { display: none; }
+  .site-nav,
+  .site-header__inner .staff-login { display: none; }   /* Staff Login moves into the menu too */
   .menu-toggle { display: inline-flex; }
 }
 @media (min-width: 1200px) {
   .mobile-menu { display: none !important; }
 }
-/* Between 1200 and 1359px space is tight: drop the long name, the mark + SRCA still identify us. */
+/* Between 1200 and 1359px space is tight: drop the long name, the mark + SR&C still identify us. */
 @media (min-width: 1200px) and (max-width: 1359px) {
   .brand__full { display: none; }
 }
+/* Below 600px the long name would run into the Get Involved button, so only SR&C shows. */
+@media (max-width: 599px) {
+  .site-header .brand__full { display: none; }
+}
 @media (max-width: 479px) {
+  .brand { gap: 6px; }
   .brand__full { display: none; }
-  .brand__mark { width: 34px; height: 34px; }
+  .brand__mark { height: 32px; }
+  .brand__short { font-size: 1.4rem; }
   .site-header__inner { gap: 8px; }
+  .site-header__inner .btn--small { padding: 0 14px; font-size: 0.875rem; } /* "Get Involved" is a long label */
   .menu-toggle { padding: 0 10px; }
+}
+/* Narrow phones: no room for the name beside Get Involved and Menu, so the turtle stands alone
+   (the link's aria-label still gives screen readers the full name). */
+@media (max-width: 389px) {
+  .brand__short { display: none; }
 }
 
 /* ---------- 5a. Home hero: "Slow tide" ----------

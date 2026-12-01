@@ -24,5 +24,5 @@ Files ending in `-800` are smaller copies of the same photo.
 
 No verified Solomon Islands photos of **people, schools, markets or water projects**
 exist on Unsplash or Pexels right now, so the hero, pillar and story photos are
-landscapes. Replace them with SRCA's own photos, with consent, before launch.
+landscapes. Replace them with SR&C's own photos, with consent, before launch.
 No identifiable children.

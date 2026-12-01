@@ -1,5 +1,5 @@
 /*
-  SRCA — page behaviour.
+  SR&C — page behaviour.
 
   1. Render: builds the shared header/footer and fills every section from
      window.SRCA_DATA (js/data.js). Text is always set with textContent, never
@@ -81,12 +81,13 @@
     img.alt = data.alt || "";
   }
 
-  // The SRCA mark (sun rising over a wave), inline so it can take the colour of its surroundings.
-  var MARK_SVG =
-    '<svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">' +
-    '<circle cx="16" cy="13" r="6.5" fill="currentColor"/>' +
-    '<path d="M2.5 23.2c4.5-3.4 9-3.4 13.5 0s9 3.4 13.5 0v3.6c-4.5 3.4-9 3.4-13.5 0s-9-3.4-13.5 0z" fill="currentColor"/>' +
-    "</svg>";
+  // The SR&C turtle mark, in two versions: the colour turtle for light backgrounds and the
+  // white-flipper turtle (from the app icon) for dark ones, where the green turtle would vanish.
+  // Both are always in the page and CSS shows the right one, so the header can switch
+  // instantly as it turns solid on scroll. alt="" because the link's aria-label already names it.
+  var MARK_HTML =
+    '<img class="brand__mark brand__mark--colour" src="assets/logo/srca-turtle.png" width="188" height="132" alt="">' +
+    '<img class="brand__mark brand__mark--reversed" src="assets/logo/srca-turtle-reversed.png" width="188" height="132" alt="">';
 
   // Simple line icons for the "How you can help" cards. Drawn for this site; stroke uses currentColor.
   var ICONS = {
@@ -109,10 +110,10 @@
     var a = el("a", "brand");
     a.href = "index.html";
     a.setAttribute("translate", "no"); // keep auto-translate from mangling the organisation's name
-    a.innerHTML = MARK_SVG; // static markup, not data
+    a.innerHTML = MARK_HTML; // static markup, not data
     a.appendChild(el("span", "brand__short", D.org.shortName));
     a.appendChild(el("span", "brand__full", D.org.name));
-    // Screen readers hear one clear name instead of "SRCA Solomon Rise…".
+    // Screen readers hear one clear name instead of "SR&C Solomon Rise…".
     a.setAttribute("aria-label", D.org.name + ", home");
     return a;
   }
@@ -131,9 +132,17 @@
     return ul;
   }
 
-  function donateLink(extraClass) {
-    var a = el("a", "btn btn--primary " + (extraClass || ""), D.donate.label);
-    a.href = pageUrl(D.donate.key);
+  function ctaLink(extraClass) {
+    var a = el("a", "btn btn--primary " + (extraClass || ""), D.cta.label);
+    a.href = pageUrl(D.cta.key);
+    if (D.cta.key === currentKey) a.setAttribute("aria-current", "page");
+    return a;
+  }
+
+  // A link (not a button) because it goes to another page: the admin site's sign-in screen.
+  function staffLoginButton(extraClass) {
+    var a = el("a", "btn btn--outline staff-login " + (extraClass || ""), D.staffLogin.label);
+    a.href = D.staffLogin.href;
     return a;
   }
 
@@ -149,7 +158,8 @@
     nav.appendChild(navList());
     inner.appendChild(nav);
 
-    inner.appendChild(donateLink("btn--small"));
+    inner.appendChild(staffLoginButton("btn--small")); // hidden below 1200px; the phone menu has it
+    inner.appendChild(ctaLink("btn--small"));
 
     var toggle = el("button", "menu-toggle");
     toggle.type = "button";
@@ -167,7 +177,8 @@
     mnav.setAttribute("aria-label", "Main");
     mnav.appendChild(navList());
     menu.appendChild(mnav);
-    menu.appendChild(donateLink());
+    menu.appendChild(ctaLink());
+    menu.appendChild(staffLoginButton());
 
     header.appendChild(inner);
     header.appendChild(menu);
@@ -201,9 +212,9 @@
     nav.appendChild(el("h2", "footer__heading", "Explore"));
     var list = navList();
     var li = el("li");
-    var don = el("a", null, D.donate.label);
-    don.href = pageUrl(D.donate.key);
-    li.appendChild(don);
+    var involved = el("a", null, D.cta.label);
+    involved.href = pageUrl(D.cta.key);
+    li.appendChild(involved);
     list.appendChild(li);
     nav.appendChild(list);
     grid.appendChild(nav);
@@ -346,7 +357,7 @@
     var title = document.querySelector("[data-soon-title]");
     if (!title) return;
     // Only names from our own nav are shown, so a hand-edited URL can't put arbitrary words on the page.
-    var all = D.nav.concat([D.donate], D.pillars.items.map(function (p) { return { key: p.key, label: p.title }; }),
+    var all = D.nav.concat([D.cta], D.pillars.items.map(function (p) { return { key: p.key, label: p.title }; }),
       D.help.items.map(function (h) { return { key: h.key, label: h.title }; }));
     var match = all.filter(function (item) { return item.key === currentKey; })[0];
     var name = match ? match.label : D.comingSoon.fallbackPage;
@@ -363,7 +374,7 @@
     var label = toggle.querySelector(".menu-toggle__label");
 
     function focusables() {
-      return [toggle].concat(Array.prototype.slice.call(menu.querySelectorAll("a")));
+      return [toggle].concat(Array.prototype.slice.call(menu.querySelectorAll("a, button")));
     }
 
     function open() {
@@ -563,8 +574,8 @@
       viewH = document.documentElement.clientHeight;
       headerH = header ? header.offsetHeight : 0;
       // The hero pins at the very top (the header floats over it). If it's ever taller than
-      // the screen, it pins by its bottom edge instead (negative top), so the Donate /
-      // Get Involved buttons are always seen before the sheet covers them.
+      // the screen, it pins by its bottom edge instead (negative top), so the
+      // Get Involved button is always seen before the sheet covers it.
       hero.style.setProperty("--hero-top", Math.min(0, viewH - hero.offsetHeight) + "px");
       sheetTop = sheet.getBoundingClientRect().top + window.scrollY;
       update();
