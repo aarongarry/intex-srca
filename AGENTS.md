@@ -34,8 +34,9 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 | `public/js/main.js` | Public site rendering, menu, slideshow, scroll effects |
 | `public/css/styles.css` | Design tokens (colours, fonts) + all public styles; the apps reuse it |
 | `public/admin/` | Admin site prototype (`/admin/`), opened by the **Staff Login** button |
-| `public/field/` | Field app prototype for phones (`/field/`); only Home is built |
-| `public/shared/` | Code shared by admin + field; `shared/js/mock-data.js` holds **all** mock data |
+| `public/field/` | Field app for phones (`/field/`), a live offline-first PWA: `js/store.js` (IndexedDB), `js/photos.js` (shrinks photos on the phone), `js/sync.js` (sends reports), `sw.js` (offline app shell), `screens/` |
+| `routes/field.js`, `routes/media.js` | Field API (`/api/field/*`: reports, photo/voice uploads, fixes with conflict handling) and photo/voice serving with consent checks (`/media/...`) |
+| `public/shared/` | Code shared by admin + field; `shared/js/mock-data.js` holds mock data for admin screens not yet connected to the database (the field app no longer uses it) |
 | `public/assets/img/srca/` | SR&C's own photos (WebP, 1600 + `-800` px), catalogued in `docs/materials/photos.json` |
 | `docs/` | Real SR&C information: company profile, founders' bio, photo inventory. See `docs/README.md` |
 
@@ -49,3 +50,5 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 - **Secrets:** never print or commit `.env`. `node_modules/` and the raw
   `Solomon Rises materials…/` folder are git-ignored on purpose.
 - **Run it:** `npm install`, then `npm start` → http://localhost:3000 (`/admin/`, `/field/`).
+- **Field app changes:** after changing any file in `public/field/` or a file listed in `public/field/sw.js`,
+  bump `VERSION` in `sw.js`, or phones keep running the old copy.

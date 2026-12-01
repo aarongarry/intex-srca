@@ -45,23 +45,30 @@ const DUMMY_HASH = bcrypt.hashSync(require("crypto").randomBytes(16).toString("h
 
 const MFA_WINDOW_MS = 5 * 60 * 1000;
 
+// Field staff may be out of signal for days, then need their phone to sync the moment it
+// reconnects, with nobody around to type a password. So a sign-in from the field app
+// ({ device: "field" }) lasts 30 days of inactivity instead of 8 hours. That's a reasonable
+// trade-off because field accounts can only send reports, not read the CRM or export data.
+const FIELD_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+
 // Put a fully signed-in user into a fresh session.
-function startSession(req, user) {
+function startSession(req, user, fieldDevice) {
   return new Promise((resolve, reject) => {
     req.session.regenerate((err) => {
       if (err) return reject(err);
       req.session.userId = user.user_id;
+      if (fieldDevice) req.session.cookie.maxAge = FIELD_SESSION_MS;
       req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
     });
   });
 }
 
-async function finishSignIn(req, res, user, usedMfa) {
-  await startSession(req, user);
+async function finishSignIn(req, res, user, usedMfa, fieldDevice) {
+  await startSession(req, user, fieldDevice);
   await db("users").where({ user_id: user.user_id }).update({ last_login_at: db.fn.now() });
   await logAudit(db, {
     userId: user.user_id, action: "login", table: "users", record: user.user_id,
-    details: { mfa: usedMfa }, ip: clientIp(req),
+    details: { mfa: usedMfa, device: fieldDevice ? "field" : "web" }, ip: clientIp(req),
   });
   res.json({ user: publicUser(await loadUser(user.user_id)) });
 }
@@ -90,11 +97,12 @@ router.post("/login", signInLimiter, async (req, res, next) => {
         if (err) return next(err);
         req.session.pendingMfaUserId = user.user_id;
         req.session.pendingMfaAt = Date.now();
+        req.session.pendingFieldDevice = req.body.device === "field";
         res.json({ mfaRequired: true });
       });
     }
 
-    await finishSignIn(req, res, user, false);
+    await finishSignIn(req, res, user, false, req.body.device === "field");
   } catch (err) {
     next(err);
   }
@@ -146,7 +154,7 @@ router.post("/mfa", signInLimiter, async (req, res, next) => {
       return res.status(401).json({ error: "That code didn't match. Check your authenticator app and try again." });
     }
 
-    await finishSignIn(req, res, user, true);
+    await finishSignIn(req, res, user, true, !!req.session.pendingFieldDevice);
   } catch (err) {
     next(err);
   }

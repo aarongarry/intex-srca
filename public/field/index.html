@@ -8,6 +8,8 @@
   <title>SR&amp;C Field</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#1E4A34">
+  <!-- Installable app (PWA): name, icons and colours for the home screen. -->
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="../assets/logo/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
 
@@ -15,24 +17,77 @@
        to Google on slow field data. Preload the body font so text doesn't reflow late. -->
   <link rel="preload" href="../shared/fonts/figtree-variable.woff2" as="font" type="font/woff2" crossorigin>
 
+  <!--
+    Critical styles, inlined (under 1 KB): enough for the built-in sign-in screen to be
+    readable and on-brand the moment the page arrives, without waiting another round trip
+    for the stylesheets below (each round trip is ~2 s on slow 3G). The full styles then
+    take over. Colours and sizes match css/styles.css and css/field.css.
+  -->
+  <style>
+    body{margin:0;background:#E9DCC4;color:#1F2622;font:17px/1.5 Figtree,"Helvetica Neue",Arial,sans-serif}
+    .app{max-width:480px;min-height:100vh;margin:0 auto;background:#F7F1E5}
+    .appbar{min-height:56px;background:#1E4A34}
+    .app-main{display:block;padding:20px 16px 32px}
+    .boot .signin__brand{display:flex;align-items:center;gap:10px;margin-bottom:20px;color:#1E4A34;font-size:1.3rem}
+    .boot .f-title{margin:0;font:400 1.9rem/1.1 "Young Serif",Georgia,serif;color:#1E4A34}
+    .boot .f-sub,.boot .small{color:rgb(31 38 34/.72)}
+    .boot .field{display:grid;gap:6px;margin-top:16px}
+    .boot .field__label{font-weight:700}
+    .boot .input{min-height:48px;padding:0 14px;border:1.5px solid rgb(30 74 52/.3);border-radius:12px;font:inherit;background:#fff}
+    .boot .f-btn{width:100%;min-height:64px;margin-top:18px;border:0;border-radius:22px;background:#1E4A34;color:#F7F1E5;font:700 1.15rem Figtree,Arial,sans-serif}
+    .app.is-bare .tabbar,.skip-link{position:absolute;left:-9999px}
+  </style>
+
   <!-- Same three style layers as the admin site: Draft 1 tokens → shared components → field app. -->
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="../shared/css/app.css">
   <link rel="stylesheet" href="css/field.css">
 
-  <!-- Classic deferred scripts (modules don't load from file://). No libraries: the whole app
-       is a few small files, to suit low-cost Android phones on slow, costly data. -->
-  <script src="../shared/js/mock-data.js" defer></script>
+  <!-- Classic deferred scripts, in order: helpers → phone storage → sync → shell → screens.
+       No libraries: the whole app is a few small files, to suit low-cost Android phones on
+       slow, costly data. The service worker (sw.js) keeps all of these on the phone. -->
   <script src="../shared/js/icons.js" defer></script>
   <script src="../shared/js/ui.js" defer></script>
+  <script src="../shared/js/api.js" defer></script>
+  <script src="js/store.js" defer></script>
+  <script src="js/photos.js" defer></script>
+  <script src="js/sync.js" defer></script>
   <script src="js/field-app.js" defer></script>
+  <script src="js/screens/signin.js" defer></script>
   <script src="js/screens/home.js" defer></script>
+  <script src="js/screens/new.js" defer></script>
+  <script src="js/screens/entries.js" defer></script>
+  <script src="js/screens/sync.js" defer></script>
 </head>
 <body class="field-body">
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="app" data-app>
+  <div class="app is-bare" data-app>
     <header class="appbar" data-appbar></header>
+    <!--
+      The sign-in screen is written straight into the page (not built by JavaScript) so a
+      first-time visitor on slow 3G can read it as soon as this page and its stylesheet
+      arrive, while the scripts are still downloading (brief: main content in under 5 s).
+      js/field-app.js replaces it with the real screen and keeps anything already typed.
+      Signed-in workers never see it: the app opens from the phone's copy instead.
+    -->
     <main id="main" class="app-main" tabindex="-1" data-view>
+      <div class="signin boot">
+        <div class="signin__brand"><img src="icons/icon-192.png" alt="" width="34" height="34"><span>SR&amp;C Field</span></div>
+        <h1 class="f-title">Sign In</h1>
+        <p class="f-sub">Use the email and password the office gave you.</p>
+        <form class="f-form f-section" onsubmit="return false" novalidate>
+          <div class="field">
+            <label class="field__label" for="email">Email</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="username" spellcheck="false">
+          </div>
+          <div class="field">
+            <label class="field__label" for="password">Password</label>
+            <input class="input" id="password" name="password" type="password" autocomplete="current-password">
+          </div>
+          <button class="btn btn--primary f-btn f-btn--big" type="submit" aria-busy="true">Loading…</button>
+          <p class="small muted">The first time can take a moment on slow signal. After that the app opens without signal.</p>
+        </form>
+      </div>
       <noscript><p>SR&amp;C Field needs JavaScript.</p></noscript>
     </main>
     <nav class="tabbar" aria-label="Main" data-tabbar></nav>

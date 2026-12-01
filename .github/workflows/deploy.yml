@@ -43,10 +43,11 @@ jobs:
       - name: Build the deployment bundle
         # Only code the server needs. Beanstalk runs npm install itself, so
         # node_modules, git history, secrets files and large doc folders stay out.
+        # uploads/ (field photos and voice notes, some of children) must never ship in a bundle.
         run: |
           zip -qr deploy.zip . \
             -x '.git/*' '.github/*' 'node_modules/*' '.env' '.env.*' \
-               'graphify-out/*' 'docs/*' 'CLAUDE.md' 'AGENTS.md'
+               'graphify-out/*' 'docs/*' 'CLAUDE.md' 'AGENTS.md' 'uploads/*'
           ls -lh deploy.zip
 
       - name: Upload bundle and register a new application version

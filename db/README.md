@@ -16,6 +16,7 @@ createdb -U postgres srca
 psql -U postgres -d srca -f db/reset.sql
 psql -U postgres -d srca -f db/01_schema.sql
 psql -U postgres -d srca -f db/02_seed_sample.sql
+psql -U postgres -d srca -f db/03_field_app.sql
 ```
 (Or open each file in pgAdmin's Query Tool on the `srca` database and run it, in that order.)
 
@@ -85,3 +86,23 @@ For IS 402's "one script that creates and populates" deliverable, submit `01_sch
 ## Still to do (outside the SQL)
 - Update the ERD and the Excel normalization workbook to match this version (table/column names above).
 - University project board tables were left out on purpose (scope). Explain that decision in the presentation, or add them later.
+
+
+---
+
+## `03_field_app.sql`: field app additions (Dec 1)
+
+**Already have a database? Just run this one file** (pgAdmin Query Tool or `psql -d srca -f db/03_field_app.sql`).
+It only adds things and can be run more than once safely.
+
+| Change | Why |
+|---|---|
+| New table `project_metrics` (project ↔ metric type, with `sort_order`) | Which numbers the phone asks for at each project. Projects with no rows get defaults for their pillar (see `routes/field.js`). |
+| New table `voice_notes` | Voice notes recorded in the field app (any language: Pijin, English, local). Staff-only, never public; staff can type a `transcript`. |
+| `consents.client_uuid` (unique) | The phone gives each consent an ID, so a resent report never records a person twice. |
+| `media.upload_complete` | A photo's record arrives with the report; the file uploads afterwards. Until it arrives the photo can't appear anywhere. |
+| `field_entries.gps_accuracy_m`, `location_source` (`GPS`/`Project`) | How precise the GPS fix was, or whether the phone had no fix and the project's location was used. |
+| `vw_public_media` now also requires `upload_complete` | Half-uploaded photos never show publicly. |
+
+Photo and voice files are stored in `uploads/` (git-ignored, never committed) and served by
+`/media/:id` (consent and review checked) and `/media/voice/:id` (staff only).
