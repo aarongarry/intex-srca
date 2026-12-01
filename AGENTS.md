@@ -29,7 +29,8 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 |---|---|
 | `index.js` | Express server: serves `views/*.ejs` and everything in `public/` |
 | `views/index.ejs`, `views/public-page.ejs` | Public homepage and shared information page template |
-| `public/js/data.js` | Public page content and homepage data (`window.SRCA_DATA`) |
+| `public/js/data.js` | Public page content and homepage data (`window.SRCA_DATA`). Our Work content is `siteData.ourWork` (goals, projects, photos, funding per pillar); pillar results come from `results.items[].pillar` |
+| `views/partials/our-work.ejs`, `views/partials/pillar.ejs` | Our Work hub (`/our-work`) and the shared pillar page (`/our-work/education`, `/basic-needs`, `/job-creation`) |
 | `public/js/main.js` | Public site rendering, menu, slideshow, scroll effects |
 | `public/css/styles.css` | Design tokens (colours, fonts) + all public styles; the apps reuse it |
 | `public/admin/` | Admin site prototype (`/admin/`), opened by the **Staff Login** button |

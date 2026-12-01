@@ -85,8 +85,9 @@
   // Both are always in the page and CSS shows the right one, so the header can switch
   // instantly as it turns solid on scroll. alt="" because the link's aria-label already names it.
   var MARK_HTML =
-    '<img class="brand__mark brand__mark--colour" src="assets/logo/srca-turtle.png" width="188" height="132" alt="">' +
-    '<img class="brand__mark brand__mark--reversed" src="assets/logo/srca-turtle-reversed.png" width="188" height="132" alt="">';
+    // Root-relative ("/assets/…") so the logo also loads on nested pages like /our-work/education.
+    '<img class="brand__mark brand__mark--colour" src="/assets/logo/srca-turtle.png" width="188" height="132" alt="">' +
+    '<img class="brand__mark brand__mark--reversed" src="/assets/logo/srca-turtle-reversed.png" width="188" height="132" alt="">';
 
   // Simple line icons for the "How you can help" cards. Drawn for this site; stroke uses currentColor.
   var ICONS = {

@@ -865,35 +865,21 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 }
 
 /* ---------- 7. Public pages ---------- */
-.info-hero {
-  background: var(--forest);
-  color: var(--paper);
-  padding-block: clamp(48px, 8vw, 112px);
+/* Plain page heading on the paper background: title + intro, no banner or photo. */
+.page-intro {
+  padding-top: clamp(40px, 7vw, 88px);
 }
 
-.info-hero__inner--photo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
-  align-items: center;
-  gap: clamp(24px, 6vw, 80px);
+.page-intro h1 {
+  color: var(--forest);
+  font: 400 clamp(2.6rem, 6vw, 4.75rem)/1.06 var(--font-display);
 }
 
-.info-hero h1 {
-  font: 400 clamp(2.8rem, 7vw, 5.5rem)/1.06 var(--font-display);
-}
-
-.info-hero p {
-  margin-top: 20px;
-  max-width: 50ch;
+.page-intro p {
+  margin-top: 16px;
+  max-width: 60ch;
   font-size: var(--step-1);
-  color: var(--paper-soft);
-}
-
-.info-hero img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: var(--radius-lg);
+  color: var(--ink-soft);
 }
 
 .info-page__body {
@@ -995,8 +981,189 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .inquiry button { justify-self: start; }
 
 @media (max-width: 700px) {
-  .info-hero__inner--photo, .map-layout, .inquiry form:not([hidden]) { grid-template-columns: 1fr; }
+  .map-layout, .inquiry form:not([hidden]) { grid-template-columns: 1fr; }
 }
+
+/* ---------- 7b. Our Work (hub + pillar pages) ----------
+   Mobile-first: everything is one column on a phone and only spreads out on wider screens.
+   The page body is a grid that hugs its content (justify-items: start), so each Our Work
+   block asks for the full width. */
+/* min-width: 0 lets a block shrink below its content's width; without it the sideways-scrolling
+   pillar switcher stretches the whole grid column and the page scrolls sideways on a phone. */
+.ow-switcher, .ow-results, .ow-section, .ow-band { width: 100%; min-width: 0; }
+.ow-section .section-title { margin-bottom: 24px; }
+.ow-section + .ow-section { margin-top: clamp(16px, 3vw, 40px); }
+
+/* Pillar switcher: a row of pills that scrolls sideways on a narrow phone instead of wrapping. */
+.ow-switcher ul {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.ow-switcher a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;                 /* comfortable tap target */
+  padding: 0 18px;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-decoration: none;
+  font-weight: 700;
+  color: var(--forest);
+  box-shadow: inset 0 0 0 2px rgb(30 74 52 / 0.25);
+}
+.ow-switcher a:hover { background: rgb(30 74 52 / 0.06); }
+.ow-switcher a[aria-current="page"] { background: var(--forest); color: var(--paper); box-shadow: none; }
+
+/* Results band: same look as the home page's results (ochre figures on forest), without the count-up. */
+.ow-results {
+  padding: clamp(24px, 5vw, 48px);
+  border-radius: var(--radius-md);
+  background: var(--forest);
+  color: var(--paper);
+  --focus: var(--ochre);
+}
+.ow-results__title { font: 400 var(--step-2)/1.2 var(--font-display); }
+.ow-results__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 24px clamp(24px, 3vw, 48px);
+  margin-top: 20px;
+}
+.ow-results__list li { padding-top: 18px; border-top: 2px solid rgb(214 162 74 / 0.55); }
+.ow-results__number {
+  display: block;
+  font: 400 clamp(2.6rem, 1.6rem + 3vw, 4.5rem)/1 var(--font-display);
+  color: var(--ochre);                /* large text: 4.4:1 on forest passes AA for large type */
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ow-results__label { display: block; margin-top: 10px; font-weight: 600; line-height: 1.3; }
+.ow-results .ow-asof { margin-top: 20px; color: var(--paper-soft); }
+.ow-results__note { margin-top: 14px; max-width: 60ch; font-size: var(--step-1); color: var(--paper-soft); }
+.ow-asof { font-size: 0.9rem; color: var(--ink-soft); }
+
+/* Hub rows: photo (or headline figure) beside the text; alternating sides on wide screens. */
+.ow-rows { display: grid; gap: clamp(36px, 6vw, 72px); }
+.ow-row { display: grid; gap: 20px; align-items: center; }
+.ow-row__visual img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
+.ow-row__stat {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  aspect-ratio: 4 / 3;
+  padding: clamp(24px, 5vw, 48px);
+  border-radius: var(--radius-lg);
+  background: var(--forest);
+  color: var(--paper);
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+.ow-row__stat .ow-row__number { font: 400 clamp(3rem, 2rem + 4vw, 5.5rem)/1 var(--font-display); color: var(--ochre); }
+.ow-row__stat .ow-asof { color: var(--paper-soft); font-weight: 400; }
+.ow-row__text h3 { font: 400 var(--step-2)/1.2 var(--font-display); color: var(--forest); }
+.ow-row__text > p { margin-top: 12px; max-width: 52ch; }
+.ow-row__text .btn { margin-top: 20px; }
+.ow-figure { color: var(--forest); }
+.ow-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ow-tags li { padding: 6px 12px; border-radius: 999px; background: var(--sand); font-size: 0.9rem; font-weight: 600; }
+@media (min-width: 900px) {
+  .ow-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); }
+  .ow-row:nth-child(even) .ow-row__visual { order: 2; }
+}
+
+/* How we work: numbered steps, so the order of the process is clear without relying on layout. */
+.ow-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 20px;
+  padding: 0;
+  list-style: none;       /* the numbered circle below replaces the browser's "1." marker */
+  counter-reset: step;
+}
+.ow-steps li {
+  counter-increment: step;
+  padding: 24px;
+  border-radius: var(--radius-md);
+  background: var(--sand);
+}
+.ow-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: var(--forest);
+  color: var(--paper);
+  font-weight: 700;
+}
+.ow-steps h3 { font: 400 1.3rem/1.25 var(--font-display); color: var(--forest); }
+.ow-steps p { margin-top: 8px; }
+.ow-more { margin-top: 20px; font-weight: 700; }
+
+/* Goals: grouped lists (Basic Needs has three areas; the others have one). */
+.ow-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; }
+.ow-goals__group { padding: clamp(22px, 4vw, 32px); border-radius: var(--radius-md); background: var(--sand); }
+.ow-goals__group h3 { margin-bottom: 12px; font: 400 1.3rem/1.25 var(--font-display); color: var(--forest); }
+.ow-goals ul { display: grid; gap: 10px; padding-inline-start: 22px; }
+.ow-goals li::marker { color: var(--moss); }
+
+/* Project cards: the status is printed as a word; Active gets a filled badge, planned an outline. */
+.ow-projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; }
+.ow-project {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 24px;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px rgb(30 74 52 / 0.2);
+}
+.ow-project h3 { font: 400 1.4rem/1.2 var(--font-display); color: var(--forest); }
+.ow-project a { margin-top: 6px; font-weight: 700; }
+.ow-project__place { font-size: 0.95rem; color: var(--ink-soft); }
+.ow-status {
+  justify-self: start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--forest);
+  box-shadow: inset 0 0 0 2px var(--forest);
+}
+.ow-status--active { background: var(--forest); color: var(--paper); }
+
+/* From the field: before/after pair, then a photo grid. */
+.ow-pair { display: grid; gap: 16px; margin-bottom: 32px; }
+.ow-pair h3 { font: 400 var(--step-2)/1.2 var(--font-display); color: var(--forest); }
+.ow-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.ow-section figure img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: var(--sand);              /* placeholder colour while a lazy photo loads */
+}
+.ow-section figcaption { margin-top: 8px; font-size: 0.95rem; color: var(--ink-soft); }
+@media (min-width: 700px) {
+  .ow-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ow-pair h3 { grid-column: 1 / -1; }
+}
+
+.ow-stories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 20px; }
+
+/* Closing band: who funds this pillar, then the next step. */
+.ow-band { padding: clamp(24px, 5vw, 48px); border-radius: var(--radius-md); background: var(--sand); }
+.ow-band > p { max-width: 65ch; }
+.ow-funded { margin-bottom: 20px; max-width: 70ch; }
+.ow-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.ow-cta .ow-actions { margin-top: 0; }
 
 /* ---------- 8. Motion ----------
    Everything below only runs when main.js has added .motion-ok to <html>,

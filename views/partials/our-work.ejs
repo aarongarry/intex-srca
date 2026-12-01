@@ -1,0 +1,70 @@
+<%#
+  Our Work hub (/our-work): one row per pillar, then how the work gets done.
+  Content lives in data.ourWork and data.results (public/js/data.js), so staff-facing copy and
+  numbers have a single source. Every value is printed with EJS's escaping output tag.
+%>
+<%
+  // Dates are stored as ISO days; format in UTC so the day never shifts with the server's time zone.
+  const longDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+%>
+<section class="ow-section" aria-labelledby="ow-pillars-title">
+  <h2 class="section-title" id="ow-pillars-title">Three Areas of Work</h2>
+  <ul class="ow-rows" role="list">
+    <% data.ourWork.pillars.forEach((pillar, i) => {
+         const lead = data.results.items.find((r) => r.pillar === pillar.id); %>
+      <li class="ow-row">
+        <div class="ow-row__visual">
+          <% if (pillar.image) { %>
+            <%# Only the first photo loads straight away; the rest wait until they are scrolled near (data costs). %>
+            <img src="/assets/img/srca/<%= pillar.image.id %>-800.webp" width="<%= pillar.image.width %>"
+              height="<%= pillar.image.height %>" alt="<%= pillar.image.alt %>" decoding="async"
+              loading="<%= i === 0 ? "eager" : "lazy" %>">
+          <% } else if (lead) { %>
+            <%# No consent-cleared photo yet, so the pillar's headline figure takes the photo's place. %>
+            <p class="ow-row__stat">
+              <span class="ow-row__number"><%= lead.value.toLocaleString("en-US") %></span>
+              <span><%= lead.label %></span>
+              <span class="ow-asof">As of <%= longDate(lead.asOf) %></span>
+            </p>
+          <% } %>
+        </div>
+        <div class="ow-row__text">
+          <h3><%= pillar.title %></h3>
+          <p><%= pillar.summary %></p>
+          <% if (pillar.image && lead) { %>
+            <p class="ow-figure"><strong><%= lead.value.toLocaleString("en-US") %></strong> <%= lead.label %>
+              <span class="ow-asof">· as of <%= longDate(lead.asOf) %></span></p>
+          <% } else if (!lead && pillar.statusShort) { %>
+            <p class="ow-figure"><strong><%= pillar.statusShort %></strong></p>
+          <% } %>
+          <ul class="ow-tags" role="list" aria-label="<%= pillar.title %> projects">
+            <% for (const project of pillar.projects) { %><li><%= project.name %></li><% } %>
+          </ul>
+          <a class="btn btn--outline btn--small" href="<%= pillar.href %>">Explore <%= pillar.title %></a>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+
+<section class="ow-section" aria-labelledby="ow-how-title">
+  <h2 class="section-title" id="ow-how-title">How We Work</h2>
+  <ol class="ow-steps">
+    <% for (const step of data.ourWork.steps) { %>
+      <li>
+        <h3><%= step.title %></h3>
+        <p><%= step.text %></p>
+      </li>
+    <% } %>
+  </ol>
+  <p class="ow-more"><a href="/accountability">How SR&amp;C is funded and accountable</a></p>
+</section>
+
+<section class="ow-section ow-band" aria-labelledby="ow-where-title">
+  <h2 class="section-title" id="ow-where-title">Where We Work</h2>
+  <p>Projects are based in and around <%= data.impactLocations.map((place) => place.name).join(", ").replace(/, ([^,]*)$/, " and $1") %>.</p>
+  <div class="ow-actions">
+    <a class="btn btn--primary" href="/get-involved">Get Involved</a>
+    <a class="btn btn--outline" href="/impact-map">Explore the Impact Map</a>
+  </div>
+</section>
