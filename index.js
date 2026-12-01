@@ -1,5 +1,5 @@
 /*
-  SRCA public website (Draft 2): Express server.
+  SR&C public website (Draft 2): Express server.
 
   Why it's set up this way
   - The site itself is plain HTML, CSS and JavaScript (no build step). The two pages live
@@ -46,5 +46,5 @@ app.use((req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`SRCA site running at http://localhost:${PORT}`);
+  console.log(`SR&C site running at http://localhost:${PORT}`);
 });

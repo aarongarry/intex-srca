@@ -1,0 +1,52 @@
+# AGENTS.md: guide for AI coding assistants
+
+Website and staff tools for **Solomon Rise & Care Association (SR&C)**, a non-profit in the
+Solomon Islands (BYU INTEX Fall 2026, IS 403). Plain HTML/CSS/JS served by Express + EJS.
+No framework, no build step.
+
+## Start here: the knowledge graph
+
+`graphify-out/` holds a knowledge graph of this repo's code **and** its docs (289 nodes,
+27 communities). Use it before searching the codebase:
+
+1. Read **`graphify-out/GRAPH_REPORT.md`** first. It lists the communities (what each part of
+   the code does), the most connected functions, cross-file links and open questions.
+2. For a specific lookup, search **`graphify-out/graph.json`**. Each node has `id`, `label`,
+   `source_file`, `source_location` (line, e.g. `L142`) and `community_name`. Each link has
+   `source`, `target`, `relation` (`calls`, `contains`, `references`…) and `confidence`
+   (`EXTRACTED` = stated in the source, `INFERRED` = a judgement, `AMBIGUOUS` = check it).
+3. If the `graphify` CLI is installed (`uv tool install graphifyy`), use
+   `graphify query "<question>"`, `graphify path "A" "B"` or `graphify explain "X"`.
+4. People can open `graphify-out/graph.html` in a browser to explore the graph.
+
+**The graph can be out of date.** It was built from a snapshot. Always confirm with the actual
+file (`source_file` + `source_location`) before editing. After code changes, refresh it with
+`graphify update .` (code only, no AI cost). Doc changes need `/graphify --update` in Claude Code.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `index.js` | Express server: serves `views/*.ejs` and everything in `public/` |
+| `views/index.ejs`, `views/coming-soon.ejs` | The two public pages (plain HTML, no EJS tags) |
+| `public/js/data.js` | **All public site text and numbers** (`window.SRCA_DATA`). Change copy here, not in HTML |
+| `public/js/main.js` | Public site rendering, menu, slideshow, scroll effects |
+| `public/css/styles.css` | Design tokens (colours, fonts) + all public styles; the apps reuse it |
+| `public/admin/` | Admin site prototype (`/admin/`), opened by the **Staff Login** button |
+| `public/field/` | Field app prototype for phones (`/field/`); only Home is built |
+| `public/shared/` | Code shared by admin + field; `shared/js/mock-data.js` holds **all** mock data |
+| `public/assets/img/srca/` | SR&C's own photos (WebP, 1600 + `-800` px), catalogued in `docs/materials/photos.json` |
+| `docs/` | Real SR&C information: company profile, founders' bio, photo inventory. See `docs/README.md` |
+
+## Rules for this project
+
+- **Name:** the short name is **SR&C** (write `SR&amp;C` inside HTML markup). Code names keep
+  `SRCA` (`window.SRCA`, `SRCA_DATA`, `SRCA_MOCK`, file names like `srca-turtle.png`): don't rename them.
+- **Content:** much of the public content is still sample data, marked `sample: true` in
+  `data.js`. The real facts are in `docs/`. Don't invent facts about SR&C.
+- **Photos:** 15 of SR&C's photos show identifiable children. Check consent (see
+  `docs/materials/README.md`) before putting any photo on a public page.
+- **Comments:** the class requires comments that explain *why*. Keep existing ones and add them.
+- **Secrets:** never print or commit `.env`. `node_modules/` and the raw
+  `Solomon Rises materials…/` folder are git-ignored on purpose.
+- **Run it:** `npm install`, then `npm start` → http://localhost:3000 (`/admin/`, `/field/`).

@@ -1,3 +1,14 @@
 node_modules/
 .env
 .DS_Store
+
+# Raw materials from SR&C: 56 MB, and the iPhone photos hold GPS locations of homes.
+# Web-safe copies are in public/assets/img/srca/ (see docs/materials/README.md).
+Solomon Rises materials to share with students/
+
+# graphify: share the graph, not the machine-specific files.
+# (graph.json, GRAPH_REPORT.md, graph.html and manifest.json are committed for the team.)
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/cache/
+graphify-out/cost.json

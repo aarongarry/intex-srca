@@ -1,0 +1,6 @@
+# Keep the knowledge graph to code + docs.
+# Old, pre-rebrand copies of the admin/field apps (the live ones are in public/).
+srca-admin-field-handoff/
+# Photos and logos: already described in docs/materials/photos.json.
+*.webp
+*.png

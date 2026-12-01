@@ -1,0 +1,338 @@
+/* =====================================================================
+   SR&C app components: shared by the admin site and the field app.
+
+   Loaded AFTER the public site's css/styles.css, so every token (colours, fonts,
+   radii, focus ring, .btn) comes from Draft 1 and is not copied here. This file only
+   adds the pieces Draft 1 never needed: cards for data, badges, tables, form fields,
+   tabs, chips, tooltips, progress bars, placeholder photo tiles.
+
+   The one new colour is --danger (#A8382B, agreed 2026-11-30) for blocking states
+   such as Rejected, Missing consent, Late or Spam. Every other tint below is mixed
+   from Draft 1's palette with color-mix(), so no new hues creep in.
+
+   Contrast (measured): danger on paper 5.7:1 · danger on its tint 4.8:1 ·
+   ink on the warning tint 11.5:1 · forest on the success tint 7.5:1.
+   ===================================================================== */
+
+:root {
+  --surface: color-mix(in srgb, var(--paper) 45%, #fff);   /* card background: a lighter paper */
+  --line: rgb(30 74 52 / 0.14);                              /* hairlines, forest-tinted */
+  --line-strong: rgb(30 74 52 / 0.3);
+  --danger: #A8382B;
+  --danger-tint: color-mix(in srgb, var(--danger) 12%, var(--paper));
+  --warning-tint: color-mix(in srgb, var(--ochre) 26%, var(--paper));
+  --success-tint: color-mix(in srgb, var(--forest) 11%, var(--paper));
+  --moss-tint: color-mix(in srgb, var(--moss) 18%, var(--paper));
+  --radius-sm: 12px;
+  --shadow-pop: 0 18px 40px -18px rgb(20 40 30 / 0.45);      /* menus, drawers, modals */
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);   /* 22px, same as Draft 1's help cards */
+  padding: clamp(18px, 2vw, 24px);
+}
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.card__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.15;
+  color: var(--forest);
+}
+.card__link {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--forest);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+.muted { color: var(--ink-soft); }
+.small { font-size: 0.875rem; }
+
+/* ---------- Badges: status always = icon + words, colour only reinforces ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 10px 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: var(--sand);
+  color: var(--ink);
+}
+.badge .icon { width: 15px; height: 15px; flex: none; }
+.badge--success { background: var(--success-tint); color: var(--forest); }
+.badge--solid { background: var(--forest); color: var(--paper); }
+.badge--warning { background: var(--warning-tint); color: var(--ink); }
+.badge--danger { background: var(--danger-tint); color: var(--danger); }
+.badge--moss { background: var(--moss-tint); color: var(--forest); }
+.badge--outline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink); }
+
+/* ---------- Buttons: extensions of Draft 1's .btn (pill, Figtree 700, lift on hover) ---------- */
+.btn { gap: 8px; }
+.btn .icon { flex: none; }
+.btn--compact { min-height: 40px; padding: 0 18px; font-size: 0.95rem; }   /* dense admin screens; still well over 24px */
+.btn--ghost { color: var(--forest); background: transparent; }
+.btn--ghost:hover { background: rgb(30 74 52 / 0.08); }
+.btn--forest { background: var(--forest); color: var(--paper); }
+.btn--danger { background: var(--danger); color: #fff; }
+.btn--icon { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; }
+button.btn { border: 0; cursor: pointer; }
+
+/* Not allowed for this role / not ready: looks inactive but stays focusable, so keyboard
+   users can still reach it and hear why (see .tip). The click is blocked in JS. */
+.btn[aria-disabled="true"] {
+  background: var(--sand);
+  color: var(--ink-soft);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn[aria-disabled="true"]::after { display: none; }
+
+/* Loading: spinner replaces nothing, it sits before the label so the label stays readable. */
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Tooltip (explains disabled controls) ---------- */
+.tip-wrap { position: relative; display: inline-flex; }
+.tip {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.tip-wrap:hover .tip,
+.tip-wrap:focus-within .tip { opacity: 1; transform: translate(-50%, 0); }
+.tip--end { left: auto; right: 0; transform: translateY(4px); }
+.tip-wrap:hover .tip--end, .tip-wrap:focus-within .tip--end { transform: none; }
+
+/* ---------- Tables ---------- */
+/* position: relative keeps screen-reader-only text inside the scroll box, so it can't widen the page. */
+.table-wrap { position: relative; overflow-x: auto; border-radius: var(--radius-sm); }
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.table th {
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+.table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.table tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover { background: rgb(233 220 196 / 0.35); }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table a { color: var(--forest); font-weight: 700; text-decoration: none; }
+.table a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Form fields ---------- */
+.field { display: grid; gap: 6px; }
+.field__label { font-weight: 700; font-size: 0.9375rem; color: var(--ink); }
+.field__hint { font-size: 0.875rem; color: var(--ink-soft); }
+.input, .select, .textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+.input::placeholder, .textarea::placeholder { color: rgb(31 38 34 / 0.55); }
+.input:hover, .select:hover, .textarea:hover { border-color: var(--moss); }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; border-color: var(--forest); }
+.textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.select { appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E4A34' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 18px; }
+.input[readonly] { background: var(--sand); border-color: transparent; }
+
+.check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.check input { width: 20px; height: 20px; accent-color: var(--forest); margin: 0; flex: none; }
+
+/* Switch: a real checkbox underneath, so it works with keyboard and screen readers as-is. */
+.switch { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch__track {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background-color 0.2s;
+}
+.switch__track::after {
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.2s var(--ease-out);
+}
+.switch input:checked + .switch__track { background: var(--forest); }
+.switch input:checked + .switch__track::after { transform: translateX(18px); }
+.switch input:focus-visible + .switch__track { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* ---------- Tabs (links that change the URL) and filter chips ---------- */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-strong); overflow-x: auto; }
+.tabs a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tabs a::after {
+  content: "";
+  position: absolute;
+  left: 10px; right: 10px; bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--forest);
+  transform: scaleX(0);
+  transition: transform 0.25s var(--ease-out);
+}
+.tabs a:hover { color: var(--forest); }
+.tabs a[aria-current="page"] { color: var(--forest); }
+.tabs a[aria-current="page"]::after { transform: scaleX(1); }
+.tabs .count { font-size: 0.8125rem; padding: 1px 8px; border-radius: 999px; background: var(--sand); color: var(--ink); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 0.9rem/1 var(--font-body);
+  cursor: pointer;
+  text-decoration: none;
+}
+.chip:hover { border-color: var(--forest); }
+.chip[aria-pressed="true"], .chip[aria-current="true"] { background: var(--forest); border-color: var(--forest); color: var(--paper); }
+
+/* ---------- Progress ---------- */
+.progress { height: 8px; border-radius: 999px; background: var(--sand); overflow: hidden; }
+.progress__bar { height: 100%; width: 100%; border-radius: inherit; background: var(--forest); transform-origin: left center; transform: scaleX(var(--value, 0)); }
+
+/* ---------- Avatar ---------- */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sand);
+  color: var(--forest);
+  font-weight: 700;
+  font-size: 0.8125rem;
+}
+
+/* ---------- Placeholder photo tiles (no stock photos of people, per the brief) ---------- */
+.ph-tile {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: var(--radius-sm);
+  color: var(--forest);
+}
+.ph-tile--moss { background: var(--moss-tint); }
+.ph-tile--ochre { background: var(--warning-tint); }
+.ph-tile--forest { background: var(--success-tint); }
+.ph-tile--sand { background: var(--sand); }
+
+/* ---------- Notices ---------- */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--sand);
+  font-size: 0.9375rem;
+}
+.notice .icon { flex: none; margin-top: 2px; }
+.notice--warning { background: var(--warning-tint); }
+.notice--danger { background: var(--danger-tint); color: var(--danger); }
+.notice--info { background: var(--success-tint); color: var(--forest); }
+
+/* ---------- Toasts ----------
+   Confirm demo actions ("Prototype: nothing was sent"). The region is aria-live in the HTML,
+   so screen readers hear the message without focus moving. */
+.toast-region { position: fixed; z-index: 80; right: 24px; bottom: 24px; display: grid; gap: 10px; }
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 380px;
+  padding: 14px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  box-shadow: var(--shadow-pop);
+  animation: toast-in 0.3s var(--ease-out);
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }

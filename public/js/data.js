@@ -1,10 +1,10 @@
 /*
-  SRCA site content: every word and number shown on the public pages.
+  SR&C site content: every word and number shown on the public pages.
 
   Why a .js file and not .json?
   The brief requires the pages to open straight from disk (file://), and browsers
   block fetch() of local .json files. A script that sets one global object works
-  everywhere with no server. When SRCA has a real database, an API can return this
+  everywhere with no server. When SR&C has a real database, an API can return this
   same shape and main.js keeps working unchanged.
 
   Conventions
@@ -20,7 +20,7 @@
 window.SRCA_DATA = {
   org: {
     name: "Solomon Rise & Care Association",
-    shortName: "SRCA",
+    shortName: "SR&C",
     legal: "Registered non-profit, Solomon Islands, est. 2025",
   },
 
@@ -32,17 +32,20 @@ window.SRCA_DATA = {
     { key: "impact-map", label: "Impact Map" },
     { key: "our-businesses", label: "Our Businesses" },
     { key: "accountability", label: "Accountability" },
-    { key: "get-involved", label: "Get Involved" },
     { key: "contact", label: "Contact" },
   ],
-  donate: { key: "donate", label: "Donate" },
+  // The one highlighted (ochre) header button. It is the way into the Get Involved page,
+  // so Get Involved isn't repeated as a plain link in the nav above.
+  cta: { key: "get-involved", label: "Get Involved" },
+  // Staff Login opens the admin site's sign-in screen (public/admin/). Relative, like every
+  // other link here, so it works from both pages. After sign-in staff land on the dashboard.
+  staffLogin: { label: "Staff Login", href: "admin/#/login" },
 
   // Hero 1 "Slow tide": full-screen photos that crossfade with a slow zoom.
-  // Brief: one-line mission headline + two buttons, so there's no extra intro text here.
+  // One-line mission headline + one button, so there's no extra intro text here.
   hero: {
     headline: "Rising together, one island at a time.",
-    primaryCta: "Donate",
-    secondaryCta: "Get Involved",
+    cta: "Get Involved", // scrolls down to "How You Can Help" on this page
     interval: 6000, // ms each photo stays before fading to the next
     pauseLabel: "Pause slideshow",
     playLabel: "Play slideshow",
@@ -188,6 +191,19 @@ window.SRCA_DATA = {
       { name: "Open Hands Fund", sample: true },
       { name: "Bluefin Freight", sample: true },
       { name: "Harbor & Vine", sample: true },
+    ],
+  },
+
+  // Real content (not sample), supplied by the team; full copy in docs/founders-bio.md.
+  // Stored only for now: no page shows it yet. It's meant for the About page.
+  founders: {
+    title: "Our Founders",
+    names: "Corey and Janis Lindley",
+    paragraphs: [
+      "Corey and Janis Lindley have spent decades helping families around the world build lives of dignity and self-reliance. Together, and with support of local Solomon Islander citizens, they founded and continue to fund Solomon Rise & Care Association (SR&C) to solve the complex set of humanitarian issues they observed while living in the Solomon Islands on an 18-month mission for the Church of Jesus Christ of Latter-day Saints.",
+      "Corey built his career scaling multiple billion-dollar businesses in the wellness industry, including Nu Skin Enterprises (NYSE: NUS) where he was CFO and doTERRA International where he served as both CFO and CEO. Janis previously founded and supports several charities including Bridle Up Hope Mapleton, an equine therapy non-profit focused entity that blends the healing power of connecting with horses with the proven principles of The 7 Habits® to create life-changing experiences for girls and women.",
+      "They love the people in the Solomon Islands and know that God loves them too. They feel a deep sense of stewardship over the resources that God has blessed them with and are committed to using a portion of those resources to help uplift communities in the Solomon Islands.",
+      "Corey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf, and spending time with their family.",
     ],
   },
 
