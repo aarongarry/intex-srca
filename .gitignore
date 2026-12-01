@@ -18,3 +18,6 @@ graphify-out/.graphify_labels.pending.json
 graphify-out/.graphify_partition_cache.json
 # dated backups of the previous graph, made on each update
 graphify-out/20*/
+
+# Browser-testing logs and snapshots (playwright-cli)
+.playwright-cli/

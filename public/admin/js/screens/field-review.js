@@ -1,13 +1,17 @@
 /*
   Field review: staff check entries recorded on the field app before they count.
 
-  Why a review step: only APPROVED entries feed the public "people served" figure and the
-  donor updates, so every number SR&C publishes has been checked by a person.
+  Why a review step: only APPROVED entries feed the public results and the donor updates,
+  so every number SR&C publishes has been checked by a person.
+
+  Live data: GET /api/admin/field-entries (routes/admin-field-review.js). Approve, reject,
+  choose-a-version and export all go to the server, which re-checks the role and records
+  each action in the audit log.
 
   Screens
   - #/field-review?tab=pending|approved|rejected   entry cards
-  - #/field-review/FE-1043                          same list + a detail drawer (dialog)
-  - #/field-review/FE-1047/conflict                 two versions side by side (sync conflict)
+  - #/field-review/<entry id>                       same list + a detail drawer (dialog)
+  - #/field-review/<entry id>/conflict              two versions side by side (sync conflict)
 
   Rules shown: rejecting needs a reason (it goes back to the field officer); children in
   photos need a guardian's consent; Viewers can look but not approve or reject.
@@ -15,120 +19,172 @@
 (function () {
   "use strict";
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
-  var A = SRCA.admin, D = A.data, M = window.SRCA_MOCK;
+  var A = SRCA.admin;
+  var API = "/api/admin/field-entries";
+
+  /* ---------- Data ----------
+     Cached for 30 seconds so moving between the list, the drawer and the conflict screen
+     doesn't refetch every time. Any approve/reject/resolve clears it. */
+  var cache = null, fetchedAt = 0, cachedFor = null, loading = false, loadError = null;
+  var CACHE_MS = 30000;
+
+  function load() {
+    var me = A.me();
+    if (loading || !me || (cache && cachedFor === me.id && Date.now() - fetchedAt < CACHE_MS)) return;
+    loading = true;
+    SRCA.api.get(API)
+      .then(function (data) { cache = data.entries; fetchedAt = Date.now(); cachedFor = me.id; loadError = null; })
+      .catch(function (err) { if (err.status !== 401) loadError = err.message; })
+      .then(function () {
+        loading = false;
+        // Only redraw if the user is still on a Field Review screen.
+        if (ui.parseHash().path.indexOf("field-review") === 0) A.refresh();
+      });
+  }
+  // Drop the cached list (not just mark it old) so a stale "two versions" or "pending" state
+  // is never shown again after a decision: the screen shows "Loading…" until fresh data arrives.
+  function invalidate() { cache = null; fetchedAt = 0; }
+  function find(id) { return (cache || []).filter(function (e) { return e.id === id; })[0] || null; }
+
+  // A pending entry with a competing version from the phone can't be approved until someone chooses.
+  function hasConflict(e) { return e.status === "pending" && e.revisions.length > 0; }
+  function shortId(id) { return id.slice(0, 8).toUpperCase(); }
 
   var TABS = [
-    { key: "pending", label: "Pending", test: function (e) { return e.status === "pending" || e.status === "conflict"; } },
+    { key: "pending", label: "Pending", test: function (e) { return e.status === "pending"; } },
     { key: "approved", label: "Approved", test: function (e) { return e.status === "approved"; } },
     { key: "rejected", label: "Rejected", test: function (e) { return e.status === "rejected"; } },
   ];
   var returnFocusTo = null; // after closing the drawer, focus goes back to the card that opened it
 
-  // One line describing the numbers in an entry.
-  function metricsLine(e) {
-    var m = e.metrics;
-    if (e.type === "business-metrics") return ui.plural(m.employees, "employee") + " · " + ui.number(m.hours) + " hours · " + ui.sbd(m.revenue) + " revenue";
-    if (e.type === "story") return "Story with " + ui.plural(e.photos.length, "photo");
-    if (m.peopleServed) return ui.plural(m.peopleServed, "person", "people") + " served";
-    return "Site check (no people counted)";
-  }
+  /* ---------- Small pieces ---------- */
+  var TYPE_ICON = { "Project visit": "mapPin", "People served": "users", "Business update": "chart", "Success story": "book", "Baseline": "list" };
 
   function typeBadge(e) {
-    var ic = { "project-visit": "mapPin", "people-served": "users", "business-metrics": "chart", story: "book" }[e.type];
-    return html`<span class="badge badge--outline">${icon(ic, { size: 15 })}${D.entryType(e.type)}</span>`;
+    return html`<span class="badge badge--outline">${icon(TYPE_ICON[e.type] || "clipboard", { size: 15 })}${e.type}</span>`;
+  }
+  function pillarBadge(e) { return html`<span class="badge badge--moss pillar-badge">${e.pillar}</span>`; }
+  function statusBadge(e) { return A.badges.entryStatus({ status: hasConflict(e) ? "conflict" : e.status }); }
+
+  function consentBadge(e) {
+    var map = {
+      missing: ["Missing consent", "warning", "badge--danger"],
+      guardian: ["Guardian consent", "shield", "badge--success"],
+      recorded: ["Consent recorded", "checkCircle", "badge--success"],
+      none: ["No people named", "info", "badge--outline"],
+    };
+    var m = map[e.consent] || map.none;
+    return html`<span class="badge ${m[2]}">${icon(m[1], { size: 15 })}${m[0]}</span>`;
   }
 
+  // "2 stations · 9 people", using each result's unit (SBD amounts as currency).
+  function metricValue(m) { return m.unit === "SBD" ? ui.sbd(m.value) : ui.number(m.value) + " " + m.unit; }
+  function metricsLine(e) {
+    if (e.type === "Success story") return "Story with " + ui.plural(e.photos.length, "photo");
+    if (!e.metrics.length) return "Site check (no numbers recorded)";
+    return e.metrics.map(metricValue).join(" · ");
+  }
+  // Honiara is both a community and its own province: say it once.
+  function place(e) { return e.community === e.province ? e.community : e.community + ", " + e.province; }
+
   function entryCard(e, tab) {
-    var by = D.staff(e.recordedBy);
     return html`<article class="card entry" aria-labelledby="t-${e.id}">
       <div class="entry__thumbs">
-        ${e.photos.length ? e.photos.slice(0, 3).map(function (p) { return ui.photoTile(p, "entry__tile"); }) : html`<span class="entry__nophoto">${icon("camera", { size: 18 })}No photos</span>`}
+        ${e.photos.length ? e.photos.slice(0, 3).map(function (p) { return ui.photoTile({ alt: p.alt }, "entry__tile"); })
+          : html`<span class="entry__nophoto">${icon("camera", { size: 18 })}No photos</span>`}
       </div>
       <div class="entry__body">
-        <div class="entry__badges">${typeBadge(e)}${A.badges.pillar(e.pillar)}${A.badges.entryStatus(e)}</div>
-        <h2 class="entry__title" id="t-${e.id}">${D.subject(e)}</h2>
-        <p class="entry__meta">${e.id} · Recorded by ${by.name} · ${ui.date(e.date)}</p>
-        <p class="entry__place">${icon("mapPin", { size: 16 })}${D.place(e.place)}</p>
+        <div class="entry__badges">${typeBadge(e)}${pillarBadge(e)}${statusBadge(e)}</div>
+        <h2 class="entry__title" id="t-${e.id}">${e.project}</h2>
+        <p class="entry__meta">Entry ${shortId(e.id)} · Recorded by ${e.recordedBy} · ${ui.date(e.date)}</p>
+        <p class="entry__place">${icon("mapPin", { size: 16 })}${place(e)}</p>
         <p class="entry__metrics">${metricsLine(e)}</p>
         <div class="entry__foot">
-          ${A.badges.entryConsent(e)}
-          ${e.status === "conflict"
+          ${consentBadge(e)}
+          ${hasConflict(e)
             ? html`<a class="btn btn--compact btn--forest" href="#/field-review/${e.id}/conflict" data-open="${e.id}">${icon("conflict", { size: 16 })}Resolve Conflict</a>`
-            : html`<a class="btn btn--compact btn--outline" href="#/field-review/${e.id}${tab !== "pending" ? "?tab=" + tab : ""}" data-open="${e.id}" aria-label="Open entry ${e.id}, ${D.subject(e)}">Open Entry</a>`}
+            : html`<a class="btn btn--compact btn--outline" href="#/field-review/${e.id}${tab !== "pending" ? "?tab=" + tab : ""}" data-open="${e.id}" aria-label="Open entry for ${e.project}, ${ui.date(e.date)}">Open Entry</a>`}
         </div>
       </div>
     </article>`;
   }
 
   /* ---------- Drawer ---------- */
-  // "Placeholder: reading corner…" → "Reading corner…" (the tile itself says it's a placeholder).
-  function caption(alt) { var t = alt.replace(/^Placeholder:\s*/, ""); return t.charAt(0).toUpperCase() + t.slice(1); }
-
-  function consentList(e) {
-    if (!e.consent.length) return html`<p class="muted">No people are named in this entry.</p>`;
-    return html`<ul role="list" class="consent-list">${e.consent.map(function (c) {
-      var ok = c.given && (!c.child || c.guardianConsent);
+  function peopleList(e) {
+    if (!e.people.length) {
+      return e.consent === "missing"
+        ? html`<p class="notice notice--danger">${icon("warning")}<span>Someone is shown or quoted, but no consent is recorded. Reject the entry so the field officer can record it.</span></p>`
+        : html`<p class="muted">No people are named in this entry.</p>`;
+    }
+    return html`<ul role="list" class="consent-list">${e.people.map(function (c) {
       return html`<li>
         <span class="consent-list__name">${c.name}</span>
-        ${c.child ? html`<span class="badge badge--warning">${icon("shield", { size: 15 })}Child · guardian ${c.guardian}</span>` : ""}
-        ${ok ? html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}${c.child ? "Guardian consent given" : "Consent given"}</span>`
-             : html`<span class="badge badge--danger">${icon("warning", { size: 15 })}Missing consent</span>`}
+        ${c.isMinor ? html`<span class="badge badge--warning">${icon("shield", { size: 15 })}Child · guardian ${c.guardian}</span>` : ""}
+        ${c.withdrawn ? html`<span class="badge badge--danger">${icon("xCircle", { size: 15 })}Consent withdrawn</span>`
+          : html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}${c.isMinor ? "Guardian consent given" : "Consent given"}</span>`}
+        <span class="small muted">${c.method} · ${c.scope}</span>
       </li>`;
     })}</ul>`;
   }
 
+  function photoList(e) {
+    if (!e.photos.length) return html`<p class="muted">No photos attached.</p>`;
+    return html`<ul role="list" class="photo-grid">${e.photos.map(function (p) {
+      return html`<li>${ui.photoTile({ alt: p.alt }, "photo-grid__tile")}
+        <span class="small">${p.caption || p.alt}</span>
+        ${p.showsPeople ? html`<span class="small ${p.hasConsent ? "muted" : ""}">${p.hasConsent ? "Shows people · consent recorded" : "Shows people · no consent recorded"}</span>` : ""}
+        ${p.bytes ? html`<span class="small muted">${Math.round(p.bytes / 1024)} KB after compression</span>` : ""}
+        ${p.withdrawn ? html`<span class="small">Withdrawn from the public site</span>` : ""}</li>`;
+    })}</ul>`;
+  }
+
   function drawerBody(e) {
-    var by = D.staff(e.recordedBy);
-    var m = e.metrics;
-    var hasChild = e.consent.some(function (c) { return c.child; });
+    var hasChild = e.people.some(function (c) { return c.isMinor; });
     return html`
-      <div class="entry__badges">${typeBadge(e)}${A.badges.pillar(e.pillar)}${A.badges.entryStatus(e)}</div>
+      <div class="entry__badges">${typeBadge(e)}${pillarBadge(e)}${statusBadge(e)}</div>
       <dl class="dl">
-        <dt>Project or business</dt><dd>${D.subject(e)}</dd>
-        <dt>Recorded by</dt><dd>${by.name} (${by.area})</dd>
+        <dt>Project or business</dt><dd>${e.project}</dd>
+        <dt>Recorded by</dt><dd>${e.recordedBy}</dd>
         <dt>Date</dt><dd>${ui.date(e.date)}</dd>
-        ${e.type === "business-metrics" ? html`
-          <dt>Employees</dt><dd>${m.employees}</dd><dt>Hours worked</dt><dd>${ui.number(m.hours)}</dd><dt>Monthly revenue</dt><dd>${ui.sbd(m.revenue)}</dd>` :
-          m.peopleServed != null ? html`<dt>People served</dt><dd>${ui.number(m.peopleServed)}</dd>` : ""}
+        <dt>Entry</dt><dd>${shortId(e.id)} · version ${e.version}</dd>
+        ${e.metrics.map(function (m) { return html`<dt>${m.name}</dt><dd>${metricValue(m)}</dd>`; })}
       </dl>
 
-      <section aria-labelledby="d-note"><h3 class="sub-title" id="d-note">Note From the Field</h3><p class="message">${e.note}</p></section>
+      <section aria-labelledby="d-note"><h3 class="sub-title" id="d-note">${e.type === "Success story" ? "The Story" : "Note From the Field"}</h3>
+        <p class="message">${e.notes || "No note."}</p></section>
 
-      <section aria-labelledby="d-photos">
-        <h3 class="sub-title" id="d-photos">Photos (${e.photos.length})</h3>
-        ${e.photos.length ? html`<ul role="list" class="photo-grid">${e.photos.map(function (p) {
-          return html`<li>${ui.photoTile(p, "photo-grid__tile")}<span class="small">${caption(p.alt)}</span>
-            <span class="small muted">Compressed: ${p.before} MB → ${Math.round(p.after * 1000)} KB</span></li>`;
-        })}</ul>` : html`<p class="muted">No photos attached.</p>`}
-      </section>
+      <section aria-labelledby="d-photos"><h3 class="sub-title" id="d-photos">Photos (${e.photos.length})</h3>${photoList(e)}</section>
 
       <section aria-labelledby="d-consent">
         <h3 class="sub-title" id="d-consent">Consent</h3>
         ${hasChild ? html`<p class="notice notice--warning">${icon("shield")}<span>A child appears in this entry. It can only be published with a guardian's consent, and the child's name is never shown publicly.</span></p>` : ""}
-        ${consentList(e)}
+        ${peopleList(e)}
       </section>
 
       <section aria-labelledby="d-place">
         <h3 class="sub-title" id="d-place">Location</h3>
-        <p class="gps">${icon("mapPin", { size: 18 })}<span><b>${D.place(e.place)}</b><br>
-          <span class="small">GPS ${e.gps.lat.toFixed(4)}, ${e.gps.lng.toFixed(4)} · accurate to ±${e.gps.accuracy} m</span></span></p>
+        <p class="gps">${icon("mapPin", { size: 18 })}<span><b>${place(e)}</b><br>
+          <span class="small">GPS ${e.lat.toFixed(4)}, ${e.lng.toFixed(4)}</span></span></p>
       </section>
 
-      ${e.review ? html`<section aria-labelledby="d-review">
+      ${e.status !== "pending" ? html`<section aria-labelledby="d-review">
         <h3 class="sub-title" id="d-review">Review</h3>
-        <p>${e.status === "approved" ? "Approved" : "Rejected"} by ${D.user(e.review.by).name}, ${ui.when(e.review.at, M.meta.today)}.</p>
-        ${e.review.reason ? html`<p class="notice notice--danger">${icon("xCircle")}<span><b>Reason sent to ${by.name}:</b> ${e.review.reason}</span></p>` : ""}
+        <p>${e.status === "approved" ? "Approved" : "Rejected"} by ${e.reviewedBy}${e.reviewedAt ? ", " + ui.date(e.reviewedAt.slice(0, 10)) : ""}.</p>
+        ${e.reviewNotes ? html`<p class="notice notice--danger">${icon("xCircle")}<span><b>Reason sent to ${e.recordedBy}:</b> ${e.reviewNotes}</span></p>` : ""}
       </section>` : ""}
 
+      <p class="small" role="alert" data-error hidden></p>
+
       <div class="reject-box" data-reject-box hidden>
-        <label class="field__label" for="reject-reason">Reason for rejecting (sent to ${by.name})</label>
-        <textarea class="textarea" id="reject-reason" rows="3" placeholder="What needs fixing, and how…" aria-describedby="reject-hint"></textarea>
+        <label class="field__label" for="reject-reason">Reason for rejecting (sent to ${e.recordedBy})</label>
+        <textarea class="textarea" id="reject-reason" rows="3" maxlength="2000" placeholder="What needs fixing, and how…" aria-describedby="reject-hint"></textarea>
         <span class="field__hint" id="reject-hint">Required. Be specific so the entry can be fixed in the field.</span>
       </div>`;
   }
 
   function drawerFoot(e) {
     if (e.status !== "pending") return html`<button type="button" class="btn btn--compact btn--outline" data-dlg-close>Close</button>`;
+    if (hasConflict(e)) return html`<a class="btn btn--compact btn--forest" href="#/field-review/${e.id}/conflict">${icon("conflict", { size: 16 })}Choose a Version First</a>`;
     return html`
       <span data-reject-start>${A.gatedButton("approve", { label: "Reject", icon: "xCircle", cls: "btn--compact btn--outline btn--danger-outline", attrs: "data-reject" })}</span>
       <span data-reject-confirm hidden>
@@ -138,10 +194,29 @@
       ${A.gatedButton("approve", { label: "Approve", icon: "check", cls: "btn--compact btn--primary", attrs: "data-approve", tipEnd: true })}`;
   }
 
+  // Send a review decision, then close the drawer and reload the list and sidebar badge.
+  function decide(dlg, button, path, body, done) {
+    var error = dlg.querySelector("[data-error]");
+    button.setAttribute("aria-busy", "true");
+    error.hidden = true;
+    SRCA.api.post(API + "/" + path, body).then(function () {
+      invalidate();
+      dlg.close();
+      A.toast(done);
+      A.reloadShell();
+    }, function (err) {
+      button.removeAttribute("aria-busy");
+      error.textContent = err.message;
+      error.hidden = false;
+      // Someone else reviewed it first: refresh so the list shows the real state.
+      if (err.status === 409) invalidate();
+    });
+  }
+
   function openDrawer(e, tab) {
     A.openDialog({
       drawer: true,
-      title: D.subject(e) + " · " + D.entryType(e.type),
+      title: e.project + " · " + e.type,
       body: drawerBody(e),
       foot: drawerFoot(e),
       onClose: function () {
@@ -154,10 +229,9 @@
         var send = dlg.querySelector("[data-reject-send]");
         dlg.addEventListener("click", function (ev) {
           var t = ev.target.closest("button");
-          if (!t || t.getAttribute("aria-disabled") === "true") return;
+          if (!t || t.getAttribute("aria-disabled") === "true" || t.getAttribute("aria-busy") === "true") return;
           if (t.hasAttribute("data-approve")) {
-            t.setAttribute("aria-busy", "true");
-            setTimeout(function () { dlg.close(); A.toast(e.id + " approved. Prototype: not saved, so the counts don't change."); }, 900);
+            decide(dlg, t, e.id + "/approve", {}, "Approved. It now counts toward the published results.");
           } else if (t.hasAttribute("data-reject")) {
             box.hidden = false;
             dlg.querySelector("[data-reject-start]").hidden = true;
@@ -170,8 +244,7 @@
             send.setAttribute("aria-disabled", "true");
             dlg.querySelector("[data-reject]").focus();
           } else if (t.hasAttribute("data-reject-send")) {
-            t.setAttribute("aria-busy", "true");
-            setTimeout(function () { dlg.close(); A.toast(e.id + " rejected with your reason. Prototype: nothing was sent.", "xCircle"); }, 900);
+            decide(dlg, t, e.id + "/reject", { reason: reason.value.trim() }, "Rejected. Your reason was saved for " + e.recordedBy + ".");
           }
         });
         // "Confirm Reject" only becomes active once a reason is typed.
@@ -182,14 +255,30 @@
     });
   }
 
+  function exportCsv(button) {
+    if (button.getAttribute("aria-busy") === "true") return;
+    button.setAttribute("aria-busy", "true");
+    SRCA.api.download(API + "/export.csv").then(function () {
+      A.toast("Field entries downloaded. The export was recorded in the audit log.", "download");
+    }, function (err) { A.toast(err.message, "warning"); })
+      .then(function () { button.removeAttribute("aria-busy"); });
+  }
+
+  function loadingState() {
+    if (loadError) return html`<div class="card empty">${icon("warning", { size: 28 })}<p><b>Couldn't load field entries.</b> ${loadError}</p>
+      <button type="button" class="btn btn--compact btn--outline" data-retry>Try Again</button></div>`;
+    return html`<div class="card empty" aria-busy="true">${icon("clock", { size: 28 })}<p>Loading field entries…</p></div>`;
+  }
+
   /* ---------- List (+ drawer) ---------- */
   A.register("field-review", {
-    title: function (ctx) { return ctx.params.id ? ctx.params.id + " · Field Review" : "Field Review"; },
+    title: function (ctx) { return ctx.params.id ? "Entry " + shortId(ctx.params.id) + " · Field Review" : "Field Review"; },
     render: function (ctx) {
       var tab = ctx.query.get("tab") || "pending";
       var current = TABS.filter(function (t) { return t.key === tab; })[0] || TABS[0];
-      var list = M.fieldEntries.filter(function (e) { return e.status && current.test(e); })
-        .sort(function (a, b) { return a.status === "conflict" ? -1 : b.status === "conflict" ? 1 : a.date < b.date ? 1 : -1; });
+      var entries = cache || [];
+      // Conflicts first (they block approval), then newest first (the server's order).
+      var list = entries.filter(current.test).sort(function (a, b) { return hasConflict(b) - hasConflict(a); });
       return html`
         <div class="page-head">
           <div><h1 class="page-title">Field Review</h1>
@@ -199,19 +288,25 @@
         <nav class="tabs" aria-label="Review status">
           ${TABS.map(function (t) {
             return html`<a href="#/field-review${t.key === "pending" ? "" : "?tab=" + t.key}" ${t.key === current.key ? ui.raw('aria-current="page"') : ""}>
-              ${t.label} <span class="count">${M.fieldEntries.filter(function (e) { return e.status && t.test(e); }).length}</span></a>`;
+              ${t.label} <span class="count">${cache ? entries.filter(t.test).length : "–"}</span></a>`;
           })}
         </nav>
-        ${list.length ? html`<div class="entries">${list.map(function (e) { return entryCard(e, current.key); })}</div>`
-          : html`<div class="card empty">${icon("checkCircle", { size: 28 })}<p><b>Nothing here.</b> All caught up.</p></div>`}`;
+        ${!cache ? loadingState()
+          : list.length ? html`<div class="entries">${list.map(function (e) { return entryCard(e, current.key); })}</div>`
+          : html`<div class="card empty">${icon("checkCircle", { size: 28 })}<p><b>Nothing here.</b> ${current.key === "pending" ? "All caught up." : "No entries yet."}</p></div>`}`;
     },
     mount: function (page, ctx) {
       var tab = ctx.query.get("tab") || "pending";
+      load();
       var exp = page.querySelector("[data-export]");
-      if (exp) exp.addEventListener("click", function () { A.fakeBusy(exp, "Prototype: the entries CSV would download here. Nothing was exported."); });
+      if (exp) exp.addEventListener("click", function () { exportCsv(exp); });
+      var retry = page.querySelector("[data-retry]");
+      if (retry) retry.addEventListener("click", function () { loadError = null; invalidate(); A.refresh(); });
+      if (!cache) return;
       if (ctx.params.id) {
-        var e = D.entry(ctx.params.id);
-        if (e && e.status) openDrawer(e, tab);
+        var e = find(ctx.params.id);
+        if (e) openDrawer(e, tab);
+        else A.toast("That entry wasn't found. It may have been removed.", "warning");
       } else if (returnFocusTo) {
         var back = page.querySelector('[data-open="' + returnFocusTo + '"]');
         returnFocusTo = null;
@@ -220,58 +315,96 @@
     },
   });
 
-  /* ---------- Sync conflict ---------- */
+  /* ---------- Sync conflict ----------
+     The server kept one version (the "current" row) and saved the phone's competing edit
+     whole in field_entry_revisions. Staff compare them here and keep one; nothing is lost,
+     because the version not kept is written to the audit log. */
+  function versionRows(e, revision) {
+    var p = revision.proposed || {};
+    var rows = [];
+    var proposedMetrics = p.metrics || {};
+    var names = e.metrics.map(function (m) { return m.name; });
+    Object.keys(proposedMetrics).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    names.forEach(function (n) {
+      var cur = e.metrics.filter(function (m) { return m.name === n; })[0];
+      var hasNew = Object.prototype.hasOwnProperty.call(proposedMetrics, n);
+      var unit = cur ? cur.unit : "";
+      rows.push({
+        label: n,
+        a: cur ? metricValue(cur) : "Not recorded",
+        b: hasNew ? metricValue({ value: proposedMetrics[n], unit: unit }) : (cur ? metricValue(cur) : "Not recorded"),
+      });
+    });
+    rows.push({ label: "Date", a: ui.date(e.date), b: p.entry_date ? ui.date(p.entry_date) : ui.date(e.date) });
+    rows.push({ label: "Note", a: e.notes || "No note.", b: p.notes != null ? p.notes : (e.notes || "No note.") });
+    return rows;
+  }
+
   A.register("field-conflict", {
     title: "Resolve conflict",
     render: function (ctx) {
-      var e = D.entry(ctx.params.id);
-      if (!e || !e.versions) return html`${A.backLink("#/field-review", "Field Review")}<h1 class="page-title">No Conflict Here</h1><p class="page-sub">This entry has only one version.</p>`;
-      var mine = e.versions.mine, theirs = e.versions.theirs;
-      var rows = [
-        { label: "Employees", a: mine.metrics.employees, b: theirs.metrics.employees },
-        { label: "Hours worked", a: ui.number(mine.metrics.hours), b: ui.number(theirs.metrics.hours) },
-        { label: "Monthly revenue", a: ui.sbd(mine.metrics.revenue), b: ui.sbd(theirs.metrics.revenue) },
-        { label: "Note", a: mine.note, b: theirs.note },
-      ];
+      var back = A.backLink("#/field-review", "Field Review");
+      if (!cache) return html`${back}<h1 class="page-title">Two Versions of This Entry</h1>${loadingState()}`;
+      var e = find(ctx.params.id);
+      if (!e || !hasConflict(e)) return html`${back}<h1 class="page-title">No Conflict Here</h1><p class="page-sub">This entry has only one version, or someone already chose.</p>`;
+      var revision = e.revisions[0];
+      var rows = versionRows(e, revision);
       var changed = rows.filter(function (r) { return String(r.a) !== String(r.b); }).length;
 
-      function version(v, side, title) {
-        var who = D.person(v.by);
+      function version(side, title, who) {
         return html`<section class="card version" aria-labelledby="v-${side}">
           <div class="card__head"><div>
             <h2 class="card__title" id="v-${side}">${title}</h2>
-            <p class="small muted">${who.name} · ${ui.when(v.at, M.meta.today)} · ${side === "field" ? "edited on the phone, offline" : "edited in the admin site"}</p>
+            <p class="small muted">${who}</p>
           </div></div>
           <dl class="compare">
             ${rows.map(function (r) {
               var diff = String(r.a) !== String(r.b);
               return html`<div class="compare__row ${diff ? "is-changed" : ""}">
                 <dt>${r.label}${diff ? html` <span class="changed-tag">${icon("conflict", { size: 14 })}Different</span>` : ""}</dt>
-                <dd>${side === "field" ? r.a : r.b}</dd>
+                <dd>${side === "current" ? r.a : r.b}</dd>
               </div>`;
             })}
           </dl>
-          ${A.gatedButton("approve", { label: "Keep This Version", icon: "check", cls: "btn--compact " + (side === "field" ? "btn--forest" : "btn--outline"), attrs: 'data-keep="' + side + '"' })}
+          ${A.gatedButton("approve", { label: "Keep This Version", icon: "check", cls: "btn--compact " + (side === "proposed" ? "btn--forest" : "btn--outline"), attrs: 'data-keep="' + side + '"' })}
         </section>`;
       }
 
       return html`
         <div class="page-head"><div>
-          ${A.backLink("#/field-review", "Field Review")}
+          ${back}
           <h1 class="page-title">Two Versions of This Entry</h1>
-          <p class="page-sub">${e.id} · ${D.subject(e)} · ${D.entryType(e.type)}, ${ui.date(e.date)}</p>
+          <p class="page-sub">Entry ${shortId(e.id)} · ${e.project} · ${e.type}, ${ui.date(e.date)}</p>
         </div></div>
-        <div class="notice notice--warning conflict-note">${icon("conflict")}<span><b>${D.staff(e.recordedBy).name} edited this entry on the phone while offline, and ${D.user(theirs.by).name} changed it here before the phone synced.</b>
-          ${ui.plural(changed, "field differs", "fields differ")}, marked "Different". Nothing is deleted until you choose; the version you don't keep stays in the audit log.</span></div>
+        <div class="notice notice--warning conflict-note">${icon("conflict")}<span><b>${revision.submittedBy} edited this entry on a phone while offline, but it had already been changed by the time the phone synced.</b>
+          ${ui.plural(changed, "field differs", "fields differ")}, marked "Different". Nothing is deleted until you choose, and the version you don't keep is saved in the audit log.</span></div>
+        <p class="small" role="alert" data-error hidden></p>
         <div class="versions">
-          ${version(mine, "field", "Field Version")}
-          ${version(theirs, "office", "Office Version")}
+          ${version("current", "Saved Version", "Version " + e.version + " · recorded by " + e.recordedBy + " · the one counted now")}
+          ${version("proposed", "Phone Version", revision.submittedBy + " · " + ui.date(revision.submittedAt.slice(0, 10)) + " · edited offline from version " + revision.baseVersion)}
         </div>`;
     },
-    mount: function (page) {
+    mount: function (page, ctx) {
+      load();
+      var e = find(ctx.params.id);
+      var error = page.querySelector("[data-error]");
       page.querySelectorAll("[data-keep]").forEach(function (b) {
         b.addEventListener("click", function () {
-          A.fakeBusy(b, "Kept the " + (b.dataset.keep === "field" ? "field" : "office") + " version. Prototype: not saved.");
+          if (b.getAttribute("aria-disabled") === "true" || b.getAttribute("aria-busy") === "true" || !e) return;
+          b.setAttribute("aria-busy", "true");
+          error.hidden = true;
+          var keep = b.dataset.keep;
+          SRCA.api.post(API + "/" + e.id + "/revisions/" + e.revisions[0].id + "/resolve", { keep: keep }).then(function () {
+            invalidate();
+            A.toast((keep === "proposed" ? "Kept the phone version." : "Kept the saved version.") + " The entry is ready to review.");
+            location.hash = "#/field-review/" + e.id;
+            A.reloadShell();
+          }, function (err) {
+            b.removeAttribute("aria-busy");
+            error.textContent = err.message;
+            error.hidden = false;
+            if (err.status === 409) invalidate();
+          });
         });
       });
     },

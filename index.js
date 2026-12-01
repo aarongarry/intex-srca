@@ -70,6 +70,8 @@ app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin/users", require("./routes/admin-users"));
 app.use("/api/admin/crm", require("./routes/admin-crm"));
 app.use("/api/admin/projects", require("./routes/admin-projects"));
+app.use("/api/admin/field-entries", require("./routes/admin-field-review"));
+app.use("/api/admin/audit", require("./routes/admin-audit"));
 
 
 app.use("/api/admin", require("./routes/admin-dashboard"));
