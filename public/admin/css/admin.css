@@ -500,6 +500,65 @@
 .segmented--links a[aria-current="page"] { background: var(--forest); color: var(--paper); }
 .toolbar__search { flex: 1 1 220px; }
 .crm-card { margin-top: 18px; }
+
+/* Keep each submission scannable while leaving the full message one click away. */
+.website-inbox__header, .website-inquiry__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.website-inbox__header h2, .crm-sample-title { font-size: 1.25rem; }
+.website-inbox__list:not(:empty), .website-inbox [data-inquiry-older],
+.website-inbox__status:not(:empty) { margin-top: 12px; }
+.crm-sample-title { margin: 24px 0 8px; }
+
+.website-inquiry { border-top: 1px solid var(--line); }
+.website-inquiry > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 8px;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 8px;
+}
+.website-inquiry > summary::-webkit-details-marker { display: none; }
+.website-inquiry > summary:hover, .website-inquiry[open] > summary { background: var(--paper); }
+.website-inquiry > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--forest);
+  border-bottom: 2px solid var(--forest);
+  transform: rotate(45deg);
+}
+.website-inquiry[open] > summary::after { transform: rotate(225deg); }
+.website-inquiry__identity, .website-inquiry__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.website-inquiry__identity .avatar { flex: 0 0 auto; }
+.website-inquiry__sender { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.website-inquiry__preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.website-inquiry__detail { padding: 14px 12px 18px; }
+.website-inquiry__message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.website-inquiry__footer { margin-top: 12px; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .website-inquiry > summary { grid-template-columns: minmax(0, 1fr) 8px; gap: 6px 12px; }
+  .website-inquiry > summary::after { grid-column: 2; grid-row: 1; }
+  .website-inquiry__meta { grid-column: 1; flex-wrap: wrap; }
+}
 .table--crm { font-size: 0.875rem; }
 .table--crm td { padding: 10px 8px; }
 .table--crm th { padding: 10px 8px; }

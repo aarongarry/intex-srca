@@ -102,10 +102,27 @@
     try {
       var page = await SRCA.api.get("/api/admin/inquiries" + (before ? "?before=" + before : ""));
       var records = page.inquiries.map(function (item) {
-        return html`<details>
-          <summary><strong>${item.name.trim()}</strong> · ${item.type} · ${ui.shortDate(item.received)}</summary>
-          <p><a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">${item.email}</a> · ${item.status}</p>
-          <p style="white-space: pre-wrap; overflow-wrap: anywhere">${item.message}</p>
+        return html`<details class="website-inquiry">
+          <summary>
+            <span class="website-inquiry__identity">
+              <span class="avatar" aria-hidden="true">${ui.initials(item.name)}</span>
+              <span class="website-inquiry__sender">
+                <strong>${item.name.trim()}</strong>
+                <span class="small muted website-inquiry__preview">${item.message}</span>
+              </span>
+            </span>
+            <span class="website-inquiry__meta">
+              <span class="badge badge--outline">${item.type}</span>
+              <span class="small muted website-inquiry__date">${ui.date(item.received)}</span>
+            </span>
+          </summary>
+          <div class="website-inquiry__detail">
+            <p class="website-inquiry__message">${item.message}</p>
+            <div class="website-inquiry__footer">
+              <a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">${item.email}</a>
+              <span class="small muted">Status: ${item.status}</span>
+            </div>
+          </div>
         </details>`;
       }).join("");
       if (before) results.insertAdjacentHTML("beforeend", records);
@@ -141,17 +158,17 @@
           </div>
         </div>
 
-        <section class="card crm-card" data-website-inquiries aria-labelledby="website-inquiries-title">
-          <div class="page-head">
+        <section class="card crm-card website-inbox" data-website-inquiries aria-labelledby="website-inquiries-title">
+          <div class="website-inbox__header">
             <h2 id="website-inquiries-title">Website Inquiries</h2>
             <button type="button" class="btn btn--compact btn--outline" data-inquiry-refresh>Refresh</button>
           </div>
-          <p role="status" data-inquiry-load-status></p>
-          <div data-inquiry-results></div>
+          <p class="small muted website-inbox__status" role="status" data-inquiry-load-status></p>
+          <div class="website-inbox__list" data-inquiry-results></div>
           <button type="button" class="btn btn--compact btn--outline" data-inquiry-older hidden>Load Older Inquiries</button>
         </section>
 
-        <h2>Sample CRM Records</h2>
+        <h2 class="crm-sample-title">Sample CRM Records</h2>
         <nav class="tabs" aria-label="Record types">
           ${TABS.map(function (t) {
             var n = M.crm.filter(t.test).length;
