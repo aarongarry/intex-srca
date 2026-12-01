@@ -313,6 +313,9 @@ button.btn { border: 0; cursor: pointer; }
   background: var(--sand);
   font-size: 0.9375rem;
 }
+/* `.notice` sets display:flex, which would override the HTML hidden attribute and leave an
+   empty box on screen (e.g. the sign-in error box before any error). Keep hidden notices hidden. */
+.notice[hidden] { display: none; }
 .notice .icon { flex: none; margin-top: 2px; }
 .notice--warning { background: var(--warning-tint); }
 .notice--danger { background: var(--danger-tint); color: var(--danger); }
