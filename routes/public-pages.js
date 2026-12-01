@@ -4,13 +4,12 @@ const data = require("../public/js/data");
 const router = express.Router();
 
 // Keep old prototype links and bookmarks working as their pages move to stable URLs.
-router.get(["/coming-soon", "/coming-soon.html"], (req, res, next) => {
+router.get(["/coming-soon", "/coming-soon.html"], (req, res) => {
   const key = req.query.page;
-  if (typeof key !== "string") return next();
-
-  const destination = Object.hasOwn(data.pageLinks, key) ? data.pageLinks[key] : null;
-  if (destination) return res.redirect(destination);
-  if (Object.hasOwn(data.pages, key)) return res.redirect("/" + key);
+  if (typeof key === "string") {
+    if (Object.hasOwn(data.pageLinks, key)) return res.redirect(data.pageLinks[key]);
+    if (Object.hasOwn(data.pages, key)) return res.redirect("/" + key);
+  }
 
   res.status(404).render("public-page", { data, key: "", page: data.notFound });
 });

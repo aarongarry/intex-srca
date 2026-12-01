@@ -938,7 +938,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   background: var(--sand);
 }
 
-.map-panel .btn { margin-right: 12px; }
+.map-panel .btn { margin-bottom: 12px; }
 .map-panel > a { display: inline-block; margin-top: 10px; }
 .map-layout .map-locations { margin-top: 18px; }
 .map-locations li { border-top: 1px solid var(--sand); padding-block: 14px; }
