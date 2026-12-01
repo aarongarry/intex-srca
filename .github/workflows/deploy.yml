@@ -1,0 +1,80 @@
+# Deploys the app to AWS Elastic Beanstalk every time code is merged into main.
+#
+# How it stays secure: GitHub proves its identity to AWS with a short-lived OIDC
+# token, so there are NO AWS keys stored in this repository or in GitHub secrets.
+# The AWS role below only trusts this repo's main branch and can only deploy
+# the srca-prod environment (see the IS 404 handoff documentation).
+
+name: Deploy to AWS Elastic Beanstalk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # also lets the team run it by hand from the Actions tab
+
+permissions:
+  id-token: write # needed to request the OIDC token for AWS
+  contents: read
+
+# If two merges land close together, finish the first deploy before starting the next.
+concurrency:
+  group: deploy-srca-prod
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2 # Sydney: closest full AWS region to the Solomon Islands
+  EB_APPLICATION: srca
+  EB_ENVIRONMENT: srca-prod
+  DEPLOY_ROLE_ARN: arn:aws:iam::840514731488:role/srca-github-deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Sign in to AWS (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build the deployment bundle
+        # Only code the server needs. Beanstalk runs npm install itself, so
+        # node_modules, git history, secrets files and large doc folders stay out.
+        run: |
+          zip -qr deploy.zip . \
+            -x '.git/*' '.github/*' 'node_modules/*' '.env' '.env.*' \
+               'graphify-out/*' 'docs/*' 'CLAUDE.md' 'AGENTS.md'
+          ls -lh deploy.zip
+
+      - name: Upload bundle and register a new application version
+        id: version
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          BUCKET="elasticbeanstalk-${AWS_REGION}-${ACCOUNT_ID}"
+          LABEL="gh-${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}"
+          KEY="${EB_APPLICATION}/${LABEL}.zip"
+          aws s3 cp deploy.zip "s3://${BUCKET}/${KEY}" --only-show-errors
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APPLICATION" \
+            --version-label "$LABEL" \
+            --description "Deployed from GitHub commit ${GITHUB_SHA}" \
+            --source-bundle "S3Bucket=${BUCKET},S3Key=${KEY}" >/dev/null
+          echo "label=${LABEL}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy the new version to the environment
+        run: |
+          aws elasticbeanstalk update-environment \
+            --environment-name "$EB_ENVIRONMENT" \
+            --version-label "${{ steps.version.outputs.label }}" >/dev/null
+
+      - name: Wait for the environment to finish updating
+        run: |
+          aws elasticbeanstalk wait environment-updated \
+            --application-name "$EB_APPLICATION" \
+            --environment-names "$EB_ENVIRONMENT"
+          aws elasticbeanstalk describe-environments \
+            --environment-names "$EB_ENVIRONMENT" \
+            --query 'Environments[0].[VersionLabel,Status,Health]' --output text
