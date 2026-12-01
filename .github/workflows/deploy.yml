@@ -34,6 +34,17 @@ jobs:
       - name: Check out main
         uses: actions/checkout@v4
 
+      # TEMPORARY: prints the OIDC token's claims (not the token itself) so the AWS role's
+      # trust policy can be set to this repo + branch's exact "sub". Remove once sign-in works.
+      - name: Show OIDC subject (debug)
+        run: |
+          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_RUNTIME_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          # JWT parts drop base64's "=" padding; add it back so base64 -d decodes the whole payload.
+          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+')
+          while [ $(( ${#PAYLOAD} % 4 )) -ne 0 ]; do PAYLOAD="${PAYLOAD}="; done
+          echo "$PAYLOAD" | base64 -d | jq '{sub, aud, iss, repository, ref}'
+
       - name: Sign in to AWS (OIDC, no stored keys)
         uses: aws-actions/configure-aws-credentials@v4
         with:
