@@ -17,6 +17,8 @@ carry exact GPS locations, some of them at families' homes.
 - Web copies use `<name>.webp` and `<name>-800.webp`. Photos flagged as showing identifiable children are
   in `docs/materials/photo-review/`, outside Express’s public directory. The remaining web copies
   are under `public/assets/img/srca/`.
+- **Exception:** `education-classroom` shows children but was moved to `public/assets/img/srca/`
+  for the home page's Education card (team decision, Dec 2026). Confirm SR&C's consent for it.
 - Turned upright, given descriptive names, and **stripped of all metadata** (camera, date, GPS).
 - `photos.json` has, for each photo: the program it fits, a draft `alt` text, sizes, orientation,
   whether identifiable children appear, a suggested use, notes, and the original file name.
