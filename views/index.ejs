@@ -10,14 +10,7 @@
   <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 
   <!-- Fonts: Young Serif (headlines) + Figtree (text). Preconnect saves a round trip. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- Young Serif sets the hero headline (the largest text on screen), so fetch its file early to avoid a late font swap. -->
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/youngserif/v2/3qTpojO2nS2VtkB3KtkQZ1t93kY6ah7E.woff2">
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Young+Serif&display=swap" rel="stylesheet">
-
-  <!-- The first hero photo is the largest thing on screen: start downloading it right away. -->
-  <link rel="preload" as="image" href="assets/img/gizo-beach.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/img/srca/stilt-village-wharf.webp" fetchpriority="high">
 
   <link rel="stylesheet" href="css/styles.css">
 
@@ -95,19 +88,16 @@
       </div>
     </section>
 
-    <!-- 4. FEATURED STORY -->
-    <section class="section story" aria-label="A story from the field">
+    <section class="section story" aria-labelledby="story-title">
       <div class="container story__inner">
         <div class="story__photo reveal">
-          <img data-story-image alt="" width="1600" height="1200" loading="lazy" decoding="async">
+          <img data-story-image alt="" width="600" height="800" loading="lazy" decoding="async">
         </div>
-        <figure class="story__quote reveal">
-          <blockquote><p data-text="story.quote"></p></blockquote>
-          <figcaption>
-            <span class="story__name" data-text="story.name"></span>
-            <span class="story__role" data-text="story.role"></span>
-          </figcaption>
-        </figure>
+        <div class="story__quote reveal">
+          <h2 id="story-title" class="section-title" data-text="story.heading"></h2>
+          <p class="section-intro" data-text="story.body"></p>
+          <a class="btn btn--outline" href="/our-work/basic-needs">Explore Our Water &amp; Sanitation Work</a>
+        </div>
       </div>
     </section>
 

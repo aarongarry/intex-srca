@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F1E5">
+  <meta name="description" content="<%= page.intro %>">
+  <title><%= page.title %> | <%= data.org.shortName %></title>
+  <link rel="icon" href="/assets/logo/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/assets/logo/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/data.js" defer></script>
+  <script src="/js/main.js" defer></script>
+  <% if (page.partial) { %>
+    <script src="/js/public-page.js" defer></script>
+  <% } %>
+</head>
+<body data-public-page="<%= page.navKey || key %>">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" data-site-header></header>
+  <main id="main" tabindex="-1" class="info-page">
+    <div class="info-hero">
+      <div class="container info-hero__inner<%= page.image ? " info-hero__inner--photo" : "" %>">
+        <div>
+          <h1><%= page.title %></h1>
+          <p><%= page.intro %></p>
+        </div>
+        <% if (page.image) { %>
+          <img src="/assets/img/srca/<%= page.image.id %>-800.webp" width="800" height="600"
+            alt="<%= page.image.alt %>" decoding="async">
+        <% } %>
+      </div>
+    </div>
+
+    <div class="container info-page__body">
+      <% if (page.sections) { %>
+        <div class="info-grid">
+          <% for (const section of page.sections) { %>
+            <section class="info-card"<% if (section.id) { %> id="<%= section.id %>"<% } %>>
+              <% if (section.status) { %><p class="info-card__status"><%= section.status %></p><% } %>
+              <h2><%= section.title %></h2>
+              <% for (const paragraph of section.paragraphs) { %>
+                <p><%= paragraph %></p>
+              <% } %>
+              <% if (section.projects) { %>
+                <ul class="project-list">
+                  <% for (const project of section.projects) { %><li><%= project %></li><% } %>
+                </ul>
+              <% } %>
+              <% if (section.link) { %>
+                <a href="<%= section.link.href %>"><%= section.link.label %></a>
+              <% } %>
+            </section>
+          <% } %>
+        </div>
+      <% } %>
+
+      <% if (page.partial) { %>
+        <%- include("partials/" + page.partial) %>
+      <% } %>
+
+      <% if (page.link) { %>
+        <a class="btn btn--primary" href="<%= page.link.href %>"><%= page.link.label %></a>
+      <% } %>
+    </div>
+  </main>
+  <footer class="site-footer" data-site-footer></footer>
+</body>
+</html>

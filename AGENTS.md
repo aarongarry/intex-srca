@@ -28,8 +28,8 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 | Path | What it is |
 |---|---|
 | `index.js` | Express server: serves `views/*.ejs` and everything in `public/` |
-| `views/index.ejs`, `views/coming-soon.ejs` | The two public pages (plain HTML, no EJS tags) |
-| `public/js/data.js` | **All public site text and numbers** (`window.SRCA_DATA`). Change copy here, not in HTML |
+| `views/index.ejs`, `views/public-page.ejs` | Public homepage and shared information page template |
+| `public/js/data.js` | Public page content and homepage data (`window.SRCA_DATA`) |
 | `public/js/main.js` | Public site rendering, menu, slideshow, scroll effects |
 | `public/css/styles.css` | Design tokens (colours, fonts) + all public styles; the apps reuse it |
 | `public/admin/` | Admin site prototype (`/admin/`), opened by the **Staff Login** button |
@@ -42,10 +42,8 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 
 - **Name:** the short name is **SR&C** (write `SR&amp;C` inside HTML markup). Code names keep
   `SRCA` (`window.SRCA`, `SRCA_DATA`, `SRCA_MOCK`, file names like `srca-turtle.png`): don't rename them.
-- **Content:** much of the public content is still sample data, marked `sample: true` in
-  `data.js`. The real facts are in `docs/`. Don't invent facts about SR&C.
-- **Photos:** 15 of SR&C's photos show identifiable children. Check consent (see
-  `docs/materials/README.md`) before putting any photo on a public page.
+- **Content:** use verified public facts from `docs/` and the real baseline rows identified in `db/02_seed_sample.sql`. Don't publish demo activity or invent facts about SR&C.
+- **Photos:** 15 of SR&C's photos show identifiable children. Their web copies are kept outside the public directory. Check consent before putting any photo on a public page.
 - **Comments:** the class requires comments that explain *why*. Keep existing ones and add them.
 - **Secrets:** never print or commit `.env`. `node_modules/` and the raw
   `Solomon Rises materials…/` folder are git-ignored on purpose.

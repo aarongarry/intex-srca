@@ -1,0 +1,21 @@
+<section class="map-layout" aria-labelledby="communities-title" data-impact-map>
+  <div class="map-panel">
+    <button type="button" class="btn btn--primary" data-load-map hidden>Load Interactive Map</button>
+    <iframe hidden title="Map of SR&amp;C project communities in the Solomon Islands"
+      data-src="https://www.openstreetmap.org/export/embed.html?bbox=155.3%2C-12.8%2C169.9%2C-5.1&amp;layer=mapnik"
+      loading="lazy"></iframe>
+    <a href="https://www.openstreetmap.org/#map=6/-9.10/162.60">Open in OpenStreetMap</a>
+  </div>
+  <div>
+    <h2 class="section-title" id="communities-title">Project Communities</h2>
+    <ul class="map-locations" role="list">
+      <% for (const place of data.impactLocations) { %>
+        <li>
+          <h3><a data-map-location data-lat="<%= place.center[0] %>" data-lng="<%= place.center[1] %>"
+            href="https://www.openstreetmap.org/?mlat=<%= place.center[0] %>&amp;mlon=<%= place.center[1] %>#map=12/<%= place.center.join('/') %>"><%= place.name %></a></h3>
+          <p><%= place.projects.join(" · ") %></p>
+        </li>
+      <% } %>
+    </ul>
+  </div>
+</section>

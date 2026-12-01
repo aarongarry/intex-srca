@@ -1,0 +1,13 @@
+<section class="info-card">
+  <h2>Honiara Office</h2>
+  <address>
+    <p><%= data.contact.address %></p>
+    <p><%= data.contact.postalAddress %></p>
+    <p><a href="mailto:<%= data.contact.email %>"><%= data.contact.email %></a></p>
+    <% for (const phone of data.contact.phones) { %>
+      <p><a href="tel:<%= phone.number %>"><%= phone.label %></a></p>
+    <% } %>
+  </address>
+</section>
+
+<%- include("inquiry") %>

@@ -1,3 +1,20 @@
+/* Use the same locally hosted fonts as the staff tools so pages work on slower links. */
+@font-face {
+  font-family: Figtree;
+  src: url("/shared/fonts/figtree-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Young Serif";
+  src: url("/shared/fonts/young-serif-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* =====================================================================
    SR&C — site styles
    Palette A "Sand & Forest" + Young Serif / Figtree (chosen 2026-11-30).
@@ -9,7 +26,7 @@
    4. Header + menu – shared by every page (markup built by main.js).
    5. Home sections – hero, pillars, results, story, help, partners.
    6. Footer        – shared by every page.
-   7. Coming soon   – the shared placeholder page.
+   7. Public pages  – information pages, inquiry form and impact map.
    8. Motion        – only switched on when JS adds .motion-ok (i.e. the
                       visitor has NOT asked for reduced motion).
 
@@ -678,27 +695,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   background: var(--sand);
 }
 .story__photo img { width: 100%; height: 100%; object-fit: cover; }
-.story__quote blockquote { margin: 0; }
-.story__quote blockquote p {
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 1.1rem + 1.9vw, 2.85rem);
-  line-height: 1.18;
-  color: var(--forest);
-  text-wrap: pretty;
-}
-/* A short ochre bar above the quote: marks it as someone's words without a giant quotation-mark graphic. */
-.story__quote blockquote::before {
-  content: "";
-  display: block;
-  width: 48px;
-  height: 4px;
-  margin-bottom: 28px;
-  border-radius: 2px;
-  background: var(--ochre);
-}
-.story__quote figcaption { margin-top: 28px; display: grid; gap: 2px; }
-.story__name { font-weight: 700; font-size: var(--step-1); }
-.story__role { color: var(--ink-soft); }
+.story__quote .btn { margin-top: 24px; }
 
 @media (max-width: 899px) {
   .story__inner { grid-template-columns: 1fr; }
@@ -867,29 +864,138 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   .footer__bottom { flex-direction: column; }
 }
 
-/* ---------- 7. Coming soon page ---------- */
-.soon { padding-block: clamp(24px, 4vw, 56px) clamp(72px, 9vw, 128px); }
-.soon__inner {
+/* ---------- 7. Public pages ---------- */
+.info-hero {
+  background: var(--forest);
+  color: var(--paper);
+  padding-block: clamp(48px, 8vw, 112px);
+}
+
+.info-hero__inner--photo {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: clamp(28px, 4vw, 72px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
   align-items: center;
-  min-height: min(calc(100svh - var(--header-h) - 120px), 720px);
+  gap: clamp(24px, 6vw, 80px);
 }
-.soon__title {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(2.5rem, 1.4rem + 3.6vw, 5rem);
-  line-height: 1.02;
+
+.info-hero h1 {
+  font: 400 clamp(2.8rem, 7vw, 5.5rem)/1.06 var(--font-display);
+}
+
+.info-hero p {
+  margin-top: 20px;
+  max-width: 50ch;
+  font-size: var(--step-1);
+  color: var(--paper-soft);
+}
+
+.info-hero img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
+
+.info-page__body {
+  display: grid;
+  justify-items: start;
+  gap: 32px;
+  padding-block: clamp(36px, 6vw, 80px);
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 20px;
+  width: 100%;
+}
+
+.info-card {
+  width: 100%;
+  padding: clamp(22px, 4vw, 42px);
+  background: var(--sand);
+  border-radius: var(--radius-md);
+}
+
+.info-card h2 {
   color: var(--forest);
-  text-wrap: balance;
-  margin-bottom: 20px;
+  font: 400 var(--step-2)/1.2 var(--font-display);
 }
-.soon__line { font-size: var(--step-1); max-width: 34ch; margin-bottom: 32px; }
-.soon .hero__visual { width: 100%; }
-@media (max-width: 899px) {
-  .soon__inner { grid-template-columns: 1fr; min-height: 0; }
-  .soon .hero__visual { order: -1; aspect-ratio: 1.4 / 1; }
+
+.info-card p, .info-card address { margin-top: 14px; }
+.info-card address { font-style: normal; }
+.info-card address p + p { margin-top: 8px; }
+.info-card p { max-width: 68ch; }
+.info-card > a { display: inline-block; margin-top: 18px; font-weight: 700; }
+.info-card .info-card__status { margin: 0 0 8px; font-weight: 700; color: var(--forest); }
+
+.info-page .btn, .story__quote .btn {
+  white-space: normal;
+  line-height: 1.25;
+  text-align: center;
+  padding-block: 10px;
+}
+
+.map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 28px;
+  width: 100%;
+}
+
+.map-panel iframe:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 50vw, 540px);
+  border: 1px solid var(--sand);
+  border-radius: var(--radius-md);
+  background: var(--sand);
+}
+
+.map-panel .btn { margin-right: 12px; }
+.map-panel > a { display: inline-block; margin-top: 10px; }
+.map-layout .map-locations { margin-top: 18px; }
+.map-locations li { border-top: 1px solid var(--sand); padding-block: 14px; }
+.map-locations a[aria-current] { color: var(--forest); font-weight: 800; }
+
+.inquiry { max-width: 760px; }
+.inquiry form:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.inquiry label { display: grid; gap: 6px; font-weight: 700; }
+.inquiry :is(input, select, textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--moss);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+.inquiry .inquiry__consent {
+  display: flex;
+  align-items: start;
+}
+.inquiry input[type="checkbox"] {
+  width: 1.25rem;
+  min-height: 0;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  accent-color: var(--forest);
+}
+.project-list { padding-inline-start: 22px; }
+
+.inquiry textarea { resize: vertical; }
+.inquiry__wide { grid-column: 1 / -1; }
+.inquiry button { justify-self: start; }
+
+@media (max-width: 700px) {
+  .info-hero__inner--photo, .map-layout, .inquiry form:not([hidden]) { grid-template-columns: 1fr; }
 }
 
 /* ---------- 8. Motion ----------
