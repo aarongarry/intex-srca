@@ -38,7 +38,7 @@ jobs:
       # trust policy can be set to this repo + branch's exact "sub". Remove once sign-in works.
       - name: Show OIDC subject (debug)
         run: |
-          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_RUNTIME_TOKEN" \
+          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
           # JWT parts drop base64's "=" padding; add it back so base64 -d decodes the whole payload.
           PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+')
