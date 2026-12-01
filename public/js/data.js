@@ -64,11 +64,14 @@ const siteData = {
         title: "Education",
         line: "Tuition, school essentials and mentoring for students.",
         linkText: "Our Education Work",
+        // SR&C's own classroom photo, so the card shows the education work itself, not scenery.
+        // It shows children: moved to public/ by team decision; confirm SR&C consent before launch.
+        // Full-size file because the 4:5 card crops away the sides of this landscape shot.
         image: {
-          src: "assets/img/hillside-coast-800.webp",
-          width: 800,
+          src: "assets/img/srca/education-classroom.webp",
+          width: 1600,
           height: 1200,
-          alt: "Homes scattered across a green hillside above a calm blue sea",
+          alt: "Primary school students in green uniforms at their desks while a visitor helps with their work",
         },
       },
       {
@@ -88,11 +91,14 @@ const siteData = {
         title: "Job Creation",
         line: "Planned business pilots that help people build skills and earn a living.",
         linkText: "Our Job Programs",
+        // SR&C's own photo of a small-business class: shows the job-skills work itself, not
+        // scenery. Full-size file because the 4:5 card crops away the sides of this landscape shot.
+        // No children in it, so it's cleared for public use (see docs/materials/README.md).
         image: {
-          src: "assets/img/plain-guadalcanal-800.webp",
-          width: 800,
-          height: 1067,
-          alt: "Open grassland and forest on the Guadalcanal plains, with a footpath running through",
+          src: "assets/img/srca/small-business-class.webp",
+          width: 1600,
+          height: 1200,
+          alt: "A group of women around a table with workbooks and phones during an SR&C small business class",
         },
       },
     ],
