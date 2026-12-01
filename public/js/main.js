@@ -1,0 +1,642 @@
+/*
+  SRCA — page behaviour.
+
+  1. Render: builds the shared header/footer and fills every section from
+     window.SRCA_DATA (js/data.js). Text is always set with textContent, never
+     innerHTML, so content coming from a future database can't inject markup.
+  2. Interact: phone menu, sticky-header shadow.
+  3. Animate: hero photo slideshow (with pause button) and word reveal, hero pinned behind the scrolling page (fades to
+     dark, near black-and-white), scroll reveals, result count-up. All of it is
+     skipped when the visitor prefers reduced motion; then everything simply shows.
+
+  No framework and no build step, on purpose (see CLAUDE.md): any teammate can
+  open this file and follow it top to bottom.
+*/
+(function () {
+  "use strict";
+
+  var D = window.SRCA_DATA;
+  if (!D) return; // data.js failed to load: leave the static page as it is rather than throw
+
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Animations in CSS are opt-in through this class, so no-JS and reduced-motion visitors see a still page.
+  if (!reduceMotion) document.documentElement.classList.add("motion-ok");
+
+  /* ---------------------------------------------------------------
+     Small helpers
+  --------------------------------------------------------------- */
+
+  // Reads "pillars.intro" style paths out of the data object.
+  function get(path) {
+    return path.split(".").reduce(function (obj, key) {
+      return obj == null ? undefined : obj[key];
+    }, D);
+  }
+
+  // Every page that isn't built yet goes to one shared placeholder; the key tells it which name to show.
+  function pageUrl(key) {
+    return "coming-soon.html?page=" + encodeURIComponent(key);
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  // Intl formatters are built once and reused (the count-up calls formatNumber every frame).
+  // Dates are stored as YYYY-MM-DD and read as UTC, so US time zones don't show the day before.
+  var dateFormat = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  var numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+  function formatDate(iso) {
+    return dateFormat.format(new Date(iso + "T00:00:00Z"));
+  }
+
+  function formatNumber(n) {
+    return numberFormat.format(Math.round(n));
+  }
+
+  // Empty state: if a list has no items (e.g. no partners yet), hide its whole section
+  // instead of showing a heading with nothing under it. Returns true when there is content.
+  function hasItems(list, items) {
+    if (items && items.length) return true;
+    var section = list.closest("section");
+    if (section) section.hidden = true;
+    return false;
+  }
+
+  function setImage(img, data, sizes) {
+    if (!img || !data) return;
+    img.src = data.src;
+    if (data.srcSmall) {
+      // Phones download the small file; the browser picks using the layout width in `sizes`.
+      var smallW = parseInt(data.srcSmall.match(/-(\d+)\.webp$/)[1], 10);
+      img.srcset = data.srcSmall + " " + smallW + "w, " + data.src + " " + data.width + "w";
+      if (sizes) img.sizes = sizes;
+    }
+    img.width = data.width;
+    img.height = data.height;
+    img.alt = data.alt || "";
+  }
+
+  // The SRCA mark (sun rising over a wave), inline so it can take the colour of its surroundings.
+  var MARK_SVG =
+    '<svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">' +
+    '<circle cx="16" cy="13" r="6.5" fill="currentColor"/>' +
+    '<path d="M2.5 23.2c4.5-3.4 9-3.4 13.5 0s9 3.4 13.5 0v3.6c-4.5 3.4-9 3.4-13.5 0s-9-3.4-13.5 0z" fill="currentColor"/>' +
+    "</svg>";
+
+  // Simple line icons for the "How you can help" cards. Drawn for this site; stroke uses currentColor.
+  var ICONS = {
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    book: '<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>',
+    store: '<path d="M4 9.5 5.5 5h13L20 9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5S9.3 10.9 9.3 9.5c0 1.4 1.2 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.1 2.5 2.6 2.5S20 10.9 20 9.5"/><path d="M5.5 12v7h13v-7"/><path d="M10 19v-4h4v4"/>',
+  };
+  function icon(name) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      (ICONS[name] || "") + "</svg>";
+  }
+
+  /* ---------------------------------------------------------------
+     1. Render: shared header + footer (every page)
+  --------------------------------------------------------------- */
+
+  var currentKey = new URLSearchParams(location.search).get("page");
+
+  function brandLink() {
+    var a = el("a", "brand");
+    a.href = "index.html";
+    a.setAttribute("translate", "no"); // keep auto-translate from mangling the organisation's name
+    a.innerHTML = MARK_SVG; // static markup, not data
+    a.appendChild(el("span", "brand__short", D.org.shortName));
+    a.appendChild(el("span", "brand__full", D.org.name));
+    // Screen readers hear one clear name instead of "SRCA Solomon Rise…".
+    a.setAttribute("aria-label", D.org.name + ", home");
+    return a;
+  }
+
+  function navList(className) {
+    var ul = el("ul", className);
+    ul.setAttribute("role", "list");
+    D.nav.forEach(function (item) {
+      var li = el("li");
+      var a = el("a", null, item.label);
+      a.href = pageUrl(item.key);
+      if (item.key === currentKey) a.setAttribute("aria-current", "page");
+      li.appendChild(a);
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function donateLink(extraClass) {
+    var a = el("a", "btn btn--primary " + (extraClass || ""), D.donate.label);
+    a.href = pageUrl(D.donate.key);
+    return a;
+  }
+
+  function renderHeader() {
+    var header = document.querySelector("[data-site-header]");
+    if (!header) return;
+
+    var inner = el("div", "container site-header__inner");
+    inner.appendChild(brandLink());
+
+    var nav = el("nav", "site-nav");
+    nav.setAttribute("aria-label", "Main");
+    nav.appendChild(navList());
+    inner.appendChild(nav);
+
+    inner.appendChild(donateLink("btn--small"));
+
+    var toggle = el("button", "menu-toggle");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", "mobile-menu");
+    toggle.innerHTML = '<span class="menu-toggle__icon" aria-hidden="true"></span>';
+    toggle.appendChild(el("span", "menu-toggle__label", "Menu"));
+    inner.appendChild(toggle);
+
+    // The phone menu lives outside .site-header__inner so it can cover the page below the bar.
+    var menu = el("div", "mobile-menu");
+    menu.id = "mobile-menu";
+    menu.hidden = true;
+    var mnav = el("nav");
+    mnav.setAttribute("aria-label", "Main");
+    mnav.appendChild(navList());
+    menu.appendChild(mnav);
+    menu.appendChild(donateLink());
+
+    header.appendChild(inner);
+    header.appendChild(menu);
+    setUpMenu(toggle, menu);
+  }
+
+  function renderFooter() {
+    var footer = document.querySelector("[data-site-footer]");
+    if (!footer) return;
+
+    var wrap = el("div", "container");
+    var grid = el("div", "footer__grid");
+
+    var brand = el("div", "footer__brand");
+    brand.appendChild(brandLink());
+    brand.appendChild(el("p", "footer__mission", D.footer.mission));
+    grid.appendChild(brand);
+
+    var c = D.contact;
+    var contact = el("div", "footer__contact");
+    contact.appendChild(el("h2", "footer__heading", c.heading));
+    contact.appendChild(el("p", "footer__contact-name", c.name));
+    contact.appendChild(el("p", "footer__contact-title", c.title));
+    var mail = el("a", null, c.email);
+    mail.href = "mailto:" + c.email;
+    contact.appendChild(mail);
+    grid.appendChild(contact);
+
+    var nav = el("nav", "footer__nav");
+    nav.setAttribute("aria-label", "Footer");
+    nav.appendChild(el("h2", "footer__heading", "Explore"));
+    var list = navList();
+    var li = el("li");
+    var don = el("a", null, D.donate.label);
+    don.href = pageUrl(D.donate.key);
+    li.appendChild(don);
+    list.appendChild(li);
+    nav.appendChild(list);
+    grid.appendChild(nav);
+
+    wrap.appendChild(grid);
+
+    var bottom = el("div", "footer__bottom");
+    bottom.appendChild(el("p", null, D.org.legal));
+    bottom.appendChild(el("p", null, D.footer.photoCredit));
+    // Honesty note: shown whenever the page is still using fictional sample content.
+    if (hasSample(D)) bottom.appendChild(el("p", null, D.footer.sampleNote));
+    wrap.appendChild(bottom);
+
+    footer.appendChild(wrap);
+  }
+
+  function hasSample(obj) {
+    if (!obj || typeof obj !== "object") return false;
+    if (obj.sample === true) return true;
+    return Object.keys(obj).some(function (k) { return hasSample(obj[k]); });
+  }
+
+  /* ---------------------------------------------------------------
+     1b. Render: home page sections
+  --------------------------------------------------------------- */
+
+  function fillTextBindings() {
+    // <p data-text="pillars.intro"> gets the text at that path. Keeps simple copy out of the HTML.
+    document.querySelectorAll("[data-text]").forEach(function (node) {
+      var value = get(node.getAttribute("data-text"));
+      if (value != null) node.textContent = value;
+    });
+  }
+
+  function renderHero() {
+    var title = document.querySelector("[data-hero-title]");
+    if (title) {
+      // Screen readers get the sentence once (hidden span); sighted visitors see the
+      // word-by-word version, which is hidden from assistive tech to avoid stutter.
+      title.appendChild(el("span", "visually-hidden", D.hero.headline));
+      var visual = el("span");
+      visual.setAttribute("aria-hidden", "true");
+      D.hero.headline.split(/\s+/).forEach(function (word, i) {
+        var w = el("span", "hero__word", word);
+        w.style.setProperty("--i", i);
+        visual.appendChild(w);
+        visual.appendChild(document.createTextNode(" "));
+      });
+      title.appendChild(visual);
+    }
+
+    // Slideshow photos. Only the first loads at full priority; the rest come in quietly behind it.
+    var media = document.querySelector("[data-hero-slides]");
+    if (media && D.hero.slides) {
+      D.hero.slides.forEach(function (slide, i) {
+        var img = el("img", "hero__slide");
+        img.src = slide.src;
+        img.width = slide.width;
+        img.height = slide.height;
+        img.alt = slide.alt || "";
+        img.decoding = "async";
+        if (slide.position) img.style.objectPosition = slide.position;
+        if (i === 0) {
+          img.fetchPriority = "high";
+        } else {
+          img.fetchPriority = "low";
+          img.setAttribute("aria-hidden", "true"); // only the photo on screen is announced
+        }
+        media.appendChild(img);
+      });
+    }
+  }
+
+  function renderPillars() {
+    var list = document.querySelector("[data-pillars]");
+    var tpl = document.getElementById("tpl-pillar");
+    if (!list || !tpl || !hasItems(list, D.pillars.items)) return;
+    D.pillars.items.forEach(function (p, i) {
+      var li = tpl.content.firstElementChild.cloneNode(true);
+      li.style.setProperty("--i", i);
+      li.querySelector("a").href = pageUrl(p.key);
+      setImage(li.querySelector("img"), p.image);
+      li.querySelector(".pillar__title").textContent = p.title;
+      li.querySelector(".pillar__line").textContent = p.line;
+      li.querySelector(".pillar__more").textContent = p.linkText; // specific label, e.g. "Our Education Work"
+      list.appendChild(li);
+    });
+  }
+
+  function renderResults() {
+    var list = document.querySelector("[data-results]");
+    var tpl = document.getElementById("tpl-result");
+    if (!list || !tpl || !hasItems(list, D.results.items)) return;
+    D.results.items.forEach(function (r, i) {
+      var li = tpl.content.firstElementChild.cloneNode(true);
+      li.style.setProperty("--i", i);
+      li.dataset.value = r.value;
+      li.querySelector(".result__final").textContent = formatNumber(r.value);
+      li.querySelector(".result__count").textContent = "0";
+      li.querySelector(".result__label").textContent = r.label;
+      li.querySelector(".result__asof").textContent = "As of " + formatDate(r.asOf);
+      list.appendChild(li);
+    });
+  }
+
+  function renderStory() {
+    setImage(document.querySelector("[data-story-image]"), D.story.image, "(max-width: 899px) 92vw, 56vw");
+  }
+
+  function renderHelp() {
+    var list = document.querySelector("[data-help]");
+    var tpl = document.getElementById("tpl-help");
+    if (!list || !tpl || !hasItems(list, D.help.items)) return;
+    D.help.items.forEach(function (h, i) {
+      var li = tpl.content.firstElementChild.cloneNode(true);
+      li.style.setProperty("--i", i);
+      if (h.featured) li.classList.add("help-card--featured");
+      li.querySelector("a").href = pageUrl(h.key);
+      li.querySelector(".help-card__icon").innerHTML = icon(h.icon); // icon markup comes from ICONS above, not from data
+      li.querySelector(".help-card__title").textContent = h.title;
+      li.querySelector(".help-card__line").textContent = h.line;
+      li.querySelector(".help-card__more").textContent = h.linkText;
+      list.appendChild(li);
+    });
+  }
+
+  function renderPartners() {
+    var list = document.querySelector("[data-partners]");
+    if (!list || !hasItems(list, D.partners.items)) return;
+    D.partners.items.forEach(function (p) {
+      list.appendChild(el("li", "partner", p.name));
+    });
+  }
+
+  /* ---------------------------------------------------------------
+     1c. Render: coming-soon page
+  --------------------------------------------------------------- */
+
+  function renderComingSoon() {
+    var title = document.querySelector("[data-soon-title]");
+    if (!title) return;
+    // Only names from our own nav are shown, so a hand-edited URL can't put arbitrary words on the page.
+    var all = D.nav.concat([D.donate], D.pillars.items.map(function (p) { return { key: p.key, label: p.title }; }),
+      D.help.items.map(function (h) { return { key: h.key, label: h.title }; }));
+    var match = all.filter(function (item) { return item.key === currentKey; })[0];
+    var name = match ? match.label : D.comingSoon.fallbackPage;
+    title.textContent = name + " " + D.comingSoon.title;
+    document.title = name + " – coming soon | " + D.org.shortName;
+    setImage(document.querySelector("[data-soon-image]"), D.comingSoon.image);
+  }
+
+  /* ---------------------------------------------------------------
+     2. Interact
+  --------------------------------------------------------------- */
+
+  function setUpMenu(toggle, menu) {
+    var label = toggle.querySelector(".menu-toggle__label");
+
+    function focusables() {
+      return [toggle].concat(Array.prototype.slice.call(menu.querySelectorAll("a")));
+    }
+
+    function open() {
+      menu.hidden = false;
+      // Next frame, so the browser sees the closed state first and the fade actually plays.
+      requestAnimationFrame(function () { menu.classList.add("is-open"); });
+      toggle.setAttribute("aria-expanded", "true"); // announced as "expanded" by screen readers
+      label.textContent = "Close";
+      document.body.classList.add("menu-open");
+      var first = menu.querySelector("a");
+      if (first) first.focus();
+    }
+
+    function close(returnFocus) {
+      menu.classList.remove("is-open");
+      toggle.setAttribute("aria-expanded", "false");
+      label.textContent = "Menu";
+      document.body.classList.remove("menu-open");
+      // Wait for the fade-out before hiding (instantly if reduced motion).
+      setTimeout(function () { if (toggle.getAttribute("aria-expanded") === "false") menu.hidden = true; }, reduceMotion ? 0 : 300);
+      if (returnFocus) toggle.focus();
+    }
+
+    function isOpen() { return toggle.getAttribute("aria-expanded") === "true"; }
+
+    toggle.addEventListener("click", function () { isOpen() ? close(false) : open(); });
+
+    menu.addEventListener("click", function (e) {
+      if (e.target.closest("a")) close(false);
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (!isOpen()) return;
+      if (e.key === "Escape") { close(true); return; }
+      // Keep Tab inside the open menu (button + links), like a dialog.
+      if (e.key === "Tab") {
+        var items = focusables();
+        var firstEl = items[0];
+        var lastEl = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+        else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+      }
+    });
+
+    // If the window grows past the phone layout while open, close so the page isn't left locked.
+    window.matchMedia("(min-width: 1200px)").addEventListener("change", function (mq) {
+      if (mq.matches && isOpen()) close(false);
+    });
+  }
+
+  // Adds .is-scrolled (paper background + shadow) to the header. On most pages that's as soon
+  // as you scroll. On the home page the header floats over the photo hero, so it only turns
+  // solid when the page content (.page-over) reaches it; until then it stays see-through.
+  function setUpHeaderShadow() {
+    var header = document.querySelector(".site-header");
+    if (!header) return;
+    var sheet = document.querySelector(".page-over");
+    var threshold = 8;
+    function measure() {
+      threshold = sheet ? sheet.getBoundingClientRect().top + window.scrollY - header.offsetHeight - 1 : 8;
+      update();
+    }
+    function update() { header.classList.toggle("is-scrolled", window.scrollY > threshold); }
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", measure);
+    window.addEventListener("load", measure);
+    measure();
+  }
+
+  // Hero 1 "Slow tide": crossfades through the photos with a slow zoom.
+  // A pause button is required (WCAG 2.2.2: motion over 5 seconds must be stoppable).
+  // Timing is tracked so that pausing and resuming carries on where it left off, in step
+  // with the zoom and the progress dash (which CSS pauses at the same moment).
+  function setUpSlideshow() {
+    var hero = document.querySelector(".hero");
+    var slides = hero ? hero.querySelectorAll(".hero__slide") : [];
+    if (!slides.length) return;
+
+    var interval = D.hero.interval || 6000;
+    var controls = hero.querySelector("[data-hero-controls]");
+    var dotsWrap = hero.querySelector(".hero__dots");
+    var button = hero.querySelector("[data-hero-pause]");
+    var label = hero.querySelector("[data-hero-pause-label]");
+    var dots = [];
+    var current = 0;
+    var timer = null;
+    var startedAt = 0;  // when the current photo's time started counting
+    var elapsed = 0;    // time already spent on the current photo before a pause
+    var playing = false;
+
+    hero.style.setProperty("--slide-interval", interval + "ms");
+
+    function show(n) {
+      var prev = slides[current];
+      if (n !== current) {
+        prev.classList.remove("is-active");
+        prev.classList.add("is-leaving"); // keeps zooming while it fades out
+        prev.setAttribute("aria-hidden", "true");
+        setTimeout(function () { prev.classList.remove("is-leaving"); }, 2000);
+      }
+      current = n;
+      slides[n].classList.add("is-active");
+      slides[n].removeAttribute("aria-hidden");
+      dots.forEach(function (d, i) { d.classList.toggle("is-active", i === n); });
+      startedAt = performance.now();
+      elapsed = 0;
+    }
+
+    function next() {
+      show((current + 1) % slides.length);
+      schedule(interval);
+    }
+    function schedule(ms) {
+      clearTimeout(timer);
+      timer = setTimeout(next, Math.max(0, ms));
+    }
+
+    function pause() {
+      if (!playing) return;
+      playing = false;
+      clearTimeout(timer);
+      elapsed += performance.now() - startedAt;
+      hero.classList.add("is-paused");
+      label.textContent = D.hero.playLabel;
+    }
+    function play() {
+      if (playing) return;
+      playing = true;
+      startedAt = performance.now();
+      hero.classList.remove("is-paused");
+      label.textContent = D.hero.pauseLabel;
+      schedule(interval - elapsed);
+    }
+
+    // Reduced motion or a single photo: show the first photo, still, with no controls.
+    if (reduceMotion || slides.length < 2) {
+      slides[0].classList.add("is-active");
+      slides[0].removeAttribute("aria-hidden");
+      return;
+    }
+
+    slides.forEach(function () { dots.push(dotsWrap.appendChild(el("span", "hero__dot"))); });
+    controls.hidden = false;
+    button.addEventListener("click", function () { playing ? pause() : play(); });
+
+    // Don't run the timer in a background tab: resume (if it was playing) when the visitor comes back.
+    var pausedByTab = false;
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && playing) { pause(); pausedByTab = true; }
+      else if (!document.hidden && pausedByTab) { pausedByTab = false; play(); }
+    });
+
+    // Next frame, so the first photo fades in from the dark background instead of popping in.
+    requestAnimationFrame(function () {
+      show(0);
+      play();
+    });
+  }
+
+  /* ---------------------------------------------------------------
+     3. Animate
+  --------------------------------------------------------------- */
+
+  function setUpReveals() {
+    var items = document.querySelectorAll(".reveal");
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      items.forEach(function (n) { n.classList.add("is-visible"); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target); // reveal once; re-hiding on scroll-up feels fidgety
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+    items.forEach(function (n) { io.observe(n); });
+  }
+
+  // Hero pinned behind a sliding sheet: works out how far the sheet (.page-over) has covered
+  // the hero and writes it to --p (0 to 1). CSS turns --p into the fade, shrink and dark,
+  // almost black-and-white shade. Layout is measured only on load/resize, never while scrolling;
+  // each scroll frame does a little arithmetic and sets one custom property.
+  function setUpHeroScroll() {
+    var hero = document.querySelector(".hero");
+    var sheet = document.querySelector(".page-over");
+    var header = document.querySelector(".site-header");
+    if (!hero || !sheet || reduceMotion) return; // reduced motion: the hero just scrolls away
+
+    var sheetTop = 0;  // the sheet's distance from the top of the document
+    var headerH = 0;
+    var viewH = 0;
+    var ticking = false;
+
+    function measure() {
+      viewH = document.documentElement.clientHeight;
+      headerH = header ? header.offsetHeight : 0;
+      // The hero pins at the very top (the header floats over it). If it's ever taller than
+      // the screen, it pins by its bottom edge instead (negative top), so the Donate /
+      // Get Involved buttons are always seen before the sheet covers them.
+      hero.style.setProperty("--hero-top", Math.min(0, viewH - hero.offsetHeight) + "px");
+      sheetTop = sheet.getBoundingClientRect().top + window.scrollY;
+      update();
+    }
+
+    function update() {
+      ticking = false;
+      // 0 when the sheet's top edge is at the bottom of the screen, 1 when it reaches the header.
+      var top = sheetTop - window.scrollY;
+      var p = (viewH - top) / Math.max(1, viewH - headerH);
+      p = Math.min(1, Math.max(0, p));
+      hero.style.setProperty("--p", p.toFixed(3));
+      hero.classList.toggle("is-covered", p >= 1); // fully hidden: CSS freezes the photo zoom to save work
+    }
+
+    window.addEventListener("scroll", function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); } // at most one update per frame
+    }, { passive: true });
+    window.addEventListener("resize", measure);
+    window.addEventListener("load", measure); // fonts and images can change the hero's height
+    if ("ResizeObserver" in window) new ResizeObserver(measure).observe(hero);
+    measure();
+  }
+
+  // The results "standout moment": numbers count from 0 when the section scrolls into view.
+  function setUpCountUp() {
+    var list = document.querySelector("[data-results]");
+    if (!list || reduceMotion || !("IntersectionObserver" in window)) return; // numbers already show their final value
+
+    var results = list.querySelectorAll(".result");
+    results.forEach(function (r) { r.classList.add("is-counting"); });
+
+    var io = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      io.disconnect();
+      results.forEach(function (r, i) {
+        var target = Number(r.dataset.value);
+        var out = r.querySelector(".result__count");
+        var duration = 1800;
+        var delay = i * 120; // a small cascade across the four numbers
+        var start = null;
+        function frame(t) {
+          if (start === null) start = t + delay;
+          var p = Math.min(Math.max((t - start) / duration, 0), 1);
+          var eased = 1 - Math.pow(1 - p, 3); // ease-out: fast start, gentle landing on the real number
+          out.textContent = formatNumber(target * eased);
+          if (p < 1) requestAnimationFrame(frame);
+          else r.classList.remove("is-counting");
+        }
+        requestAnimationFrame(frame);
+      });
+    }, { threshold: 0.35 });
+    io.observe(list);
+  }
+
+  /* ---------------------------------------------------------------
+     Run
+  --------------------------------------------------------------- */
+  renderHeader();
+  renderFooter();
+  fillTextBindings();
+  renderHero();
+  renderPillars();
+  renderResults();
+  renderStory();
+  renderHelp();
+  renderPartners();
+  renderComingSoon();
+
+  setUpHeaderShadow();
+  setUpSlideshow();
+  setUpHeroScroll();
+  setUpReveals();
+  setUpCountUp();
+})();
