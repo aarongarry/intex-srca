@@ -104,19 +104,9 @@ const siteData = {
     ],
   },
 
-  // Confirmed November 2026 baseline in db/02_seed_sample.sql. The same
-  // seed contains fictional field activity, so use only its real baseline rows.
   results: {
     title: "What We’ve Done So Far",
-    intro: "Reported by SR&C in its November 2026 program baseline.",
-    items: [
-      // `pillar` lets each Our Work page show its own baseline figures, like the database
-      // view vw_public_metrics_by_pillar. The home page ignores it.
-      { value: 977, label: "students supported", asOf: "2026-11-30", pillar: "education" },
-      { value: 105, label: "water, sanitation and hygiene stations completed", asOf: "2026-11-30", pillar: "basic-needs" },
-      { value: 450, label: "people with access to clean water", asOf: "2026-11-30", pillar: "basic-needs" },
-      { value: 65, label: "people who received food support", asOf: "2026-11-30", pillar: "basic-needs" },
-    ],
+    intro: "Results from approved SR&C field reports.",
   },
 
   story: {
@@ -200,7 +190,7 @@ const siteData = {
   Our Work: one page per pillar (INTEX brief: "goals, projects, photos, success stories, and results").
   Sources, all real: goals from docs/company-profile.md (Program Areas, Future Planning);
   project names, towns and statuses from db/02_seed_sample.sql (its real rows only; the HER
-  Project is not public, so it's left out); results are siteData.results filtered by `pillar`.
+  Project is not public, so it's left out); results are loaded from PostgreSQL by pillar.
   Funders not yet approved as public partners in the database are not named.
   Photos: only SR&C photos without identifiable children (the rest wait in
   docs/materials/photo-review/ until a guardian's consent is recorded). Ids match

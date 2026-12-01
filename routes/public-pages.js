@@ -1,4 +1,5 @@
 const express = require("express");
+const { loadImpact } = require("../lib/public-impact");
 const data = require("../public/js/data");
 
 const router = express.Router();
@@ -15,8 +16,9 @@ router.get(["/coming-soon", "/coming-soon.html"], (req, res) => {
 });
 
 for (const [key, page] of Object.entries(data.pages)) {
-  router.get("/" + key, (req, res) => {
-    res.render("public-page", { data, key, page });
+  router.get("/" + key, async (req, res) => {
+    const impact = page.partial === "our-work" || page.partial === "pillar" ? await loadImpact(true) : null;
+    res.render("public-page", { data, key, page, impact });
   });
 }
 
