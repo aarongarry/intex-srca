@@ -917,6 +917,14 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 
 .kpi__action { align-self: flex-start; margin-top: auto; }
 
+/* Voice notes in Field Review (field-review.js voiceSection). */
+.entry__voice { display: flex; align-items: center; gap: 6px; color: var(--forest); margin-top: 4px; }
+.voice-notes { display: grid; gap: 14px; }
+.voice-note { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.voice-note__head { display: flex; align-items: center; gap: 8px; }
+.voice-note__head .muted { margin-left: auto; }
+.voice-note audio { width: 100%; }
+.voice-note__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* ---------- Photos on the Content page (js/photo-picker.js, screens/content.js) ----------
    A photo field shows the photo in that spot now; the picker is a wide dialog with a grid of
    photos, and an upload form that asks about people and consent before anything is sent. */

@@ -79,7 +79,7 @@ async function loadEntries() {
   if (!entries.length) return [];
   const ids = entries.map((e) => e.id);
 
-  const [metrics, photos, consents, revisions] = await Promise.all([
+  const [metrics, photos, consents, revisions, voice] = await Promise.all([
     db("field_entry_metrics as fm")
       .join("metric_types as mt", "mt.metric_type_id", "fm.metric_type_id")
       .whereIn("fm.entry_id", ids)
@@ -115,6 +115,21 @@ async function loadEntries() {
         "fr.proposed_payload as proposed",
         ts("fr.submitted_at").wrap("(", ') as "submittedAt"'),
         name("s").wrap("(", ') as "submittedBy"')),
+
+    // Voice notes recorded on the phone (field app Check and Save step). Only finished
+    // uploads: a half-sent note would just fail to play. The audio itself streams from
+    // /media/voice/:id (staff only); here we send what the drawer needs to list them and
+    // the transcript staff typed. Staff-only, like the consent names above: a story's
+    // voice note can name beneficiaries, so it never goes to an AI service.
+    db("voice_notes as v")
+      .leftJoin("users as t", "t.user_id", "v.transcribed_by")
+      .whereIn("v.entry_id", ids)
+      .where("v.upload_complete", true)
+      .orderBy("v.created_at")
+      .select("v.voice_note_id as id", "v.entry_id", db.raw("v.duration_seconds::float as seconds"),
+        "v.transcript",
+        ts("v.transcribed_at").wrap("(", ') as "transcribedAt"'),
+        db.raw(`case when t.user_id is null then null else t.first_name || ' ' || t.last_name end as "transcribedBy"`)),
   ]);
 
   const byEntry = (rows) => {
@@ -125,7 +140,7 @@ async function loadEntries() {
     }
     return map;
   };
-  const m = byEntry(metrics), p = byEntry(photos), k = byEntry(consents), v = byEntry(revisions);
+  const m = byEntry(metrics), p = byEntry(photos), k = byEntry(consents), v = byEntry(revisions), a = byEntry(voice);
   return entries.map((e) => ({
     ...e,
     status: e.status.toLowerCase(), // Pending/Approved/Rejected → pending/approved/rejected
@@ -133,6 +148,7 @@ async function loadEntries() {
     photos: p.get(e.id) || [],
     people: k.get(e.id) || [],
     revisions: v.get(e.id) || [],
+    voice: a.get(e.id) || [],
   }));
 }
 
