@@ -55,11 +55,8 @@
       drawer: true,
       body: html`<form id="project-form" method="post" class="live-crm__form">
         ${textField("project_name", "Name", {max: 150})}
-        ${textField("slug", "URL slug", {max: 150})}
         ${selectField("pillar_id", "Pillar", options.pillars.map(p => [p.pillar_id, p.pillar_name]))}
         ${selectField("community_id", "Community", options.communities.map(c => [c.community_id, c.community_name + " · " + c.province_name]))}
-        ${textField("latitude", "Latitude", {type: "number", step: "any"})}
-        ${textField("longitude", "Longitude", {type: "number", step: "any"})}
         ${textField("start_date", "Start date", {type: "date"})}
         ${textField("end_date", "End date", {type: "date", required: false})}
         ${selectField("status", "Status", options.statuses.map(status => [status, status]))}
@@ -83,18 +80,11 @@
         const form = dlg.querySelector("form");
         const notice = form.querySelector("[role=status]");
         const fields = form.querySelector("[data-business-fields]");
-        const { business, project_name, slug, is_public } = form.elements;
+        const { business, is_public } = form.elements;
         const path = project ? endpoint + "/" + project.project_id : endpoint;
         const updateFields = () => { fields.hidden = fields.disabled = !business.checked; };
         business.addEventListener("change", updateFields);
         updateFields();
-        if (!project) {
-          slug.addEventListener("input", () => { slug.dataset.edited = "true"; });
-          project_name.addEventListener("input", () => {
-            if (!slug.dataset.edited) slug.value = project_name.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-          });
-        }
-
         async function save(operation) {
           const buttons = [...dlg.querySelectorAll("[type=submit], [data-delete-project]")];
           if (buttons.some(button => button.disabled)) return;

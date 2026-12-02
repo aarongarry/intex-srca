@@ -126,9 +126,6 @@
   backdrop-filter: blur(8px);
 }
 .topbar__menu { display: none; }
-.topbar__search { position: relative; flex: 1 1 280px; max-width: 420px; }
-.topbar__search .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-soft); pointer-events: none; }
-.topbar__search .input { padding-left: 42px; border-radius: 999px; min-height: 42px; }
 .topbar__spacer { flex: 1; }
 
 /* Role preview: a demo-only segmented control. Real radios underneath (arrow keys work). */
@@ -367,7 +364,6 @@
 }
 @media (max-width: 860px) {
   .topbar { flex-wrap: wrap; gap: 10px; }
-  .topbar__search { order: 5; flex-basis: 100%; max-width: none; }
   .me__text { display: none; }
   /* Hide the "Preview as" words visually but keep them for screen readers (the group's name). */
   .role-preview legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

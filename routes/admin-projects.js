@@ -3,6 +3,8 @@ const { db } = require("../lib/db");
 const { requireLogin, requireRole } = require("../middleware/auth");
 const { logAudit } = require("../lib/audit");
 
+const { impactLocations } = require("../public/js/data");
+
 const router = express.Router();
 const statuses = ["Planned", "Active", "Completed", "On hold", "Cancelled"];
 const edit = requireRole("admin", "editor");
@@ -45,15 +47,10 @@ async function save(req, res) {
   const description = field("description");
   const start = field("start_date");
   const end = field("end_date");
-  const latitude = field("latitude");
-  const longitude = field("longitude");
-  const slug = field("slug");
   if (!name || name.length > 150 || !description || description.length > 5000 ||
-      (name + description).includes("\0") || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 150 ||
-      !validId(input.pillar_id) || !validId(input.community_id) ||
-      !latitude || !longitude || !(Math.abs(Number(latitude)) <= 90) || !(Math.abs(Number(longitude)) <= 180) ||
+      (name + description).includes("\0") || !validId(input.pillar_id) || !validId(input.community_id) ||
       !validDate(start) || (end && (!validDate(end) || end < start)) || !statuses.includes(input.status)) {
-    return res.status(400).json({ error: "Check the project name, URL slug, pillar, community, description, coordinates, dates, and status." });
+    return res.status(400).json({ error: "Check the project name, pillar, community, description, dates, and status." });
   }
 
   const business = input.business === true ? {
@@ -68,9 +65,38 @@ async function save(req, res) {
   }
 
   const id = await db.transaction(async trx => {
-    const values = { project_name: name, slug, description, pillar_id: input.pillar_id,
-      community_id: input.community_id, latitude: Number(latitude), longitude: Number(longitude),
-      start_date: start, end_date: end || null, status: input.status, is_public: input.is_public === true };
+    const existing = req.params.id
+      ? await trx("projects").where("project_id", req.params.id).forUpdate().first("community_id")
+      : null;
+    if (req.params.id && !existing) return null;
+    const values = { project_name: name, description, pillar_id: input.pillar_id,
+      community_id: input.community_id, start_date: start, end_date: end || null,
+      status: input.status, is_public: input.is_public === true };
+
+    if (!existing || existing.community_id !== Number(input.community_id)) {
+      const community = await trx("communities").where("community_id", input.community_id).first("community_name");
+      if (!community) return "missing-community";
+      const center = impactLocations.find(place => place.name === community.community_name)?.center;
+      // For communities without a configured map pin, use the oldest project's known location.
+      const reference = center ? null : await trx("projects").where("community_id", input.community_id)
+        .orderBy("project_id").first("latitude", "longitude");
+      if (!center && !reference) return "missing-location";
+      values.latitude = center ? center[0] : reference.latitude;
+      values.longitude = center ? center[1] : reference.longitude;
+    }
+
+    if (!existing) {
+      const base = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 135).replace(/-+$/g, "") || "project";
+      // Serialize slug allocation so simultaneous creates can safely use the same name.
+      await trx.raw("select pg_advisory_xact_lock(hashtextextended(?, 0))", ["project-slug-allocation"]);
+      values.slug = base;
+      let suffix = 2;
+      while (await trx("projects").where({ slug: values.slug }).first("project_id")) {
+        values.slug = base + "-" + suffix++;
+      }
+    }
+
     const [row] = await (req.params.id
       ? trx("projects").where("project_id", req.params.id).update(values)
       : trx("projects").insert(values)).returning("project_id");
@@ -80,6 +106,8 @@ async function save(req, res) {
     await logAudit(trx, { userId: req.user.id, action: req.params.id ? "update" : "create", table: "projects", record: row.project_id });
     return row.project_id;
   });
+  if (id === "missing-community") return res.status(400).json({ error: "Choose an existing community." });
+  if (id === "missing-location") return res.status(400).json({ error: "This community has no saved map location. Ask an administrator to configure one." });
   if (!id) return res.status(404).json({ error: "Project not found." });
   res.status(req.params.id ? 200 : 201).json({ id });
 }
@@ -106,7 +134,7 @@ router.delete("/:id", requireRole("admin"), async (req, res) => {
 });
 
 router.use((error, req, res, next) => {
-  if (error.code === "23505") return res.status(409).json({ error: "A project already uses that URL slug." });
+  if (error.code === "23505") return res.status(409).json({ error: "The project conflicts with an existing record. Please try again." });
   if (error.code === "23503") return res.status(400).json({ error: "Check the project’s linked records, pillar, and community." });
   next(error);
 });

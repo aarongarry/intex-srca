@@ -163,17 +163,11 @@
   }
 
   /* ---------- Shell: top bar ---------- */
-  function renderTopbar(path) {
+  function renderTopbar() {
     var overdue = shell.overdue; // live from /api/admin/shell
     var el = document.querySelector("[data-topbar]");
     el.innerHTML = String(html`
       <button type="button" class="btn btn--ghost btn--icon topbar__menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" data-menu>${icon("menu")}</button>
-
-      ${path !== "crm" ? html`<form class="topbar__search" role="search" data-search>
-        <label class="visually-hidden" for="admin-search">Search website inquiries</label>
-        ${icon("search", { size: 18 })}
-        <input class="input" id="admin-search" type="search" name="q" placeholder="Search inquiries…" maxlength="255" autocomplete="off">
-      </form>` : ""}
 
       <div class="topbar__spacer"></div>
 
@@ -240,7 +234,7 @@
 
     var ctx = { params: match.params, query: loc.query, role: role, can: can };
     app.classList.toggle("is-auth", !!route.auth);
-    if (!route.auth) { renderSidebar(route.nav); renderTopbar(loc.path); }
+    if (!route.auth) { renderSidebar(route.nav); renderTopbar(); }
 
     var roleNotice = role === "viewer" && !route.auth
       ? html`<div class="notice notice--info role-notice">${icon("eye")}<span><b>Viewer access.</b> You can see everything, but editing, publishing and exporting are switched off.</span></div>`
@@ -451,14 +445,6 @@
     toast("Your session ended. Please sign in again.", "lock");
     location.hash = "#/login";
     render();
-  });
-
-  // Open the live inquiry inbox with the submitted search.
-  document.addEventListener("submit", function (e) {
-    if (!e.target.matches("[data-search]")) return;
-    e.preventDefault();
-    var q = e.target.q.value.trim();
-    location.hash = "#/crm" + (q ? "?inquiry=" + encodeURIComponent(q) : "");
   });
 
   window.addEventListener("hashchange", render);
