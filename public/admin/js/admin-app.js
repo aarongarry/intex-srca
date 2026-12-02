@@ -135,16 +135,16 @@
   /* ---------- Navigation ---------- */
   var NAV = [
     { key: "dashboard", label: "Dashboard", icon: "grid" },
-    { key: "crm", label: "CRM", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
+    { key: "crm", label: "Website Inquiries", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
     { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: shell.awaitingReview, label: "awaiting review" }; } },
     { key: "content", label: "Content", icon: "file" },
-    { key: "stories", label: "Stories & Photos", icon: "image" },
+    { key: "stories", demo: true, label: "Stories & Photos", icon: "image" },
     { key: "projects", label: "Projects & Businesses", icon: "briefcase" },
-    { key: "university", label: "University Board", icon: "cap" },
-    { key: "donor-updates", label: "Donor Updates", icon: "mail" },
+    { key: "university", demo: true, label: "University Board", icon: "cap" },
+    { key: "donor-updates", demo: true, label: "Donor Updates", icon: "mail" },
     { key: "users", label: "Users & Roles", icon: "shield", adminOnly: true },
     { key: "audit", label: "Audit Log", icon: "list" },
-    { key: "system", label: "System", icon: "server" },
+    { key: "system", demo: true, label: "System", icon: "server" },
   ];
 
   // Every route in the app. Screens not built yet fall back to a "next in the build" card.
@@ -180,6 +180,13 @@
   /* ---------- Shell: sidebar ---------- */
   function renderSidebar(activeNav) {
     var items = NAV.filter(function (n) { return !n.adminOnly || can("users"); }); // Users & roles: Admins only
+    function navItem(n) {
+      var c = n.count ? n.count() : null;
+      return html`<li><a href="#/${n.key}" ${n.key === activeNav ? ui.raw('aria-current="page"') : ""}>
+        ${icon(n.icon)}<span>${n.label}</span>
+        ${c && c.n ? html`<span class="nav-count ${c.warn ? "nav-count--warning" : ""}"><span aria-hidden="true">${c.n}</span><span class="visually-hidden">(${c.n} ${c.label})</span></span>` : ""}
+      </a></li>`;
+    }
     var el = document.querySelector("[data-sidebar]");
     el.innerHTML = String(html`
       <a class="sidebar__brand" href="#/dashboard" aria-label="SR&amp;C admin, dashboard">
@@ -187,13 +194,11 @@
       </a>
       <nav class="side-nav" aria-label="Admin">
         <ul role="list">
-          ${items.map(function (n) {
-            var c = n.count ? n.count() : null;
-            return html`<li><a href="#/${n.key}" ${n.key === activeNav ? ui.raw('aria-current="page"') : ""}>
-              ${icon(n.icon)}<span>${n.label}</span>
-              ${c && c.n ? html`<span class="nav-count ${c.warn ? "nav-count--warning" : ""}"><span aria-hidden="true">${c.n}</span><span class="visually-hidden">(${c.n} ${c.label})</span></span>` : ""}
-            </a></li>`;
-          })}
+          ${items.filter(n => !n.demo).map(navItem)}
+          <li><details class="side-nav__previews" ${items.some(n => n.demo && n.key === activeNav) ? ui.raw("open") : ""}>
+            <summary>Demo previews</summary>
+            <ul role="list">${items.filter(n => n.demo).map(navItem)}</ul>
+          </details></li>
         </ul>
       </nav>
       <div class="sidebar__foot">

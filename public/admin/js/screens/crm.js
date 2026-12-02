@@ -122,6 +122,7 @@
               <span class="avatar" aria-hidden="true">${ui.initials(item.name)}</span>
               <span class="website-inquiry__sender">
                 <strong>${item.name.trim()}</strong>
+                <span class="small muted" data-inquiry-owner>${item.ownerName || "Unassigned"}</span>
                 <span class="small muted website-inquiry__preview">${item.message}</span>
               </span>
             </span>
@@ -134,7 +135,8 @@
           <div class="website-inquiry__detail">
             <p class="website-inquiry__message">${item.message}</p>
             <div class="website-inquiry__footer">
-              <a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">${item.email}</a>
+              <a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
+              <span class="small muted">${item.email}</span>
               <span class="small muted">Status: <span data-crm-inquiry-status>${item.status}</span></span>
             </div>
             <div class="live-crm__follow-up" data-crm-follow-up="${item.accountId}">
@@ -151,7 +153,7 @@
       older.hidden = !page.next;
       results.querySelectorAll(".website-inquiry:not([data-follow-up-bound])").forEach(function (record) {
         record.setAttribute("data-follow-up-bound", "");
-        SRCA.crmLive.mountFollowUp(record, canEdit, function (newStatus, ownerId) {
+        SRCA.crmLive.mountFollowUp(record, canEdit, function (newStatus, ownerId, ownerName) {
           if ((params.has("status") && params.get("status") !== newStatus) ||
               (params.has("mine") && String(A.me()?.id) !== String(ownerId))) {
             loadWebsiteInquiries(panel, canEdit);
@@ -159,6 +161,7 @@
           }
           results.querySelectorAll(".website-inquiry").forEach(function (related) {
             if (related.dataset.accountId === record.dataset.accountId) {
+              related.querySelector("[data-inquiry-owner]").textContent = ownerName || "Unassigned";
               related.querySelectorAll("[data-crm-inquiry-status]").forEach(node => { node.textContent = newStatus; });
             }
           });
@@ -206,7 +209,7 @@
               <span class="field__label">Status</span>
               <select class="select" name="status">
                 <option value="">All statuses</option>
-                ${["New", "Contacted", "In conversation", "Partner/Donor", "Closed"].map(status => html`<option value="${status}">${status}</option>`)}
+                ${["New", "Contacted", "In conversation", "Partner/Donor", "Closed"].map(status => html`<option value="${status}" ${q.get("inboxStatus") === status ? ui.raw("selected") : ""}>${status}</option>`)}
               </select>
             </label>
             <label class="website-inbox__mine"><input type="checkbox" name="mine" value="1"> My inquiries</label>
@@ -224,9 +227,10 @@
 
         <details class="card crm-card live-crm" ${anyFilter || activeTab !== "all" ? ui.raw("open") : ""}>
           <summary><strong>Sample CRM records</strong></summary>
+          <p class="small muted">Demo records with sample triage and reply drafts. Use Website Inquiries above for real follow-up.</p>
           <div class="page-actions">
             ${viewSwitch("table")}
-            ${A.gatedButton("export", { label: "Export CSV", icon: "download", cls: "btn--compact btn--outline", attrs: "data-export", tipEnd: true })}
+            ${A.gatedButton("export", { label: "Preview CSV export", icon: "download", cls: "btn--compact btn--outline", attrs: "data-export", tipEnd: true })}
           </div>
 
         <nav class="tabs" aria-label="Record types">
@@ -360,7 +364,7 @@
       return html`
         <div class="page-head">
           <div>${A.backLink("#/crm", "CRM")}<h1 class="page-title">CRM Board</h1>
-            <p class="page-sub">The same records, grouped by where each conversation stands.</p></div>
+            <p class="page-sub">Demo board showing sample records grouped by status.</p></div>
           <div class="page-actions">${viewSwitch("board")}</div>
         </div>
         <div class="board">
@@ -433,7 +437,7 @@
     ];
     return html`<section class="card ai-card" aria-labelledby="triage-title">
       <div class="card__head">
-        <h2 class="card__title" id="triage-title">AI Triage</h2>
+        <h2 class="card__title" id="triage-title">Sample AI triage</h2>
         <span class="ai-label">${icon("sparkle", { size: 16 })}Suggestions, not decisions</span>
       </div>
       <ul class="triage" role="list">
@@ -462,7 +466,7 @@
 
   function draftPanel(r, st, ctx) {
     var head = html`<div class="card__head">
-        <h2 class="card__title" id="draft-title">Draft Reply</h2>
+        <h2 class="card__title" id="draft-title">Sample reply draft</h2>
         <label class="switch small"><input type="checkbox" id="ai-down" data-ai-down ${st.aiDown ? ui.raw("checked") : ""}><span class="switch__track"></span>Show "AI unavailable" (demo)</label>
       </div>`;
     if (st.aiDown) {
@@ -472,7 +476,7 @@
           <label class="field__label" for="reply-text">Reply to ${firstName(r)}</label>
           <textarea class="textarea" id="reply-text" rows="8" placeholder="Hi ${firstName(r)},"></textarea>
         </div>
-        <div class="btn-row" style="margin-top:14px">${A.gatedButton("edit", { label: "Send Reply", icon: "mail", cls: "btn--compact btn--primary", attrs: "data-send" })}</div>
+        <div class="btn-row" style="margin-top:14px">${A.gatedButton("edit", { label: "Simulate sending", icon: "mail", cls: "btn--compact btn--primary", attrs: "data-send" })}</div>
       </section>`;
     }
     return html`<section class="card ai-card" aria-labelledby="draft-title">${head}
@@ -484,7 +488,7 @@
       <p class="notice notice--info" style="margin-top:14px">${icon("lock")}<span>Nothing is sent until a staff member approves it.</span></p>
       <div class="btn-row" style="margin-top:14px">
         ${A.gatedButton("edit", { label: "Regenerate", icon: "refresh", cls: "btn--compact btn--outline", attrs: "data-regenerate" })}
-        ${A.gatedButton("edit", { label: "Approve & Send", icon: "check", cls: "btn--compact btn--primary", attrs: "data-send" })}
+        ${A.gatedButton("edit", { label: "Simulate sending", icon: "check", cls: "btn--compact btn--primary", attrs: "data-send" })}
       </div>
     </section>`;
   }

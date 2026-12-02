@@ -303,17 +303,16 @@
       var S = M.system, acc = S.aiAccuracy;
       var tot = acc.byField.reduce(function (t, f) { return { a: t.a + f.accepted, o: t.o + f.overridden }; }, { a: 0, o: 0 });
       var pct = Math.round((tot.a / (tot.a + tot.o)) * 100);
-      var restoreDays = ui.daysBetween(S.backups.lastRestoreTest, M.meta.today);
       return html`
         <div class="page-head"><div>
           <h1 class="page-title">System</h1>
-          <p class="page-sub">How the site runs: AI, backups, email and costs. Useful for handover.</p>
+          <p class="page-sub">Sample operational information. Confirm production backups, email and costs in the infrastructure handoff.</p>
         </div></div>
 
         <div class="sys-grid">
           <section class="card" aria-labelledby="ai-title">
-            <div class="card__head"><h2 class="card__title" id="ai-title">AI Service</h2>
-              ${aiDown ? html`<span class="badge badge--danger">${icon("xCircle", { size: 15 })}Unavailable</span>` : html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}Available</span>`}</div>
+            <div class="card__head"><h2 class="card__title" id="ai-title">AI service preview</h2>
+              ${aiDown ? html`<span class="badge badge--danger">${icon("xCircle", { size: 15 })}Unavailable</span>` : html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}Simulated</span>`}</div>
             <dl class="dl dl--stack">
               <dt>Provider</dt><dd>${S.ai.provider}</dd>
               <dt>Estimated cost</dt><dd>${S.ai.monthlyCost}</dd>
@@ -332,16 +331,12 @@
               return html`<li><span class="acc-list__top"><span>${f.field}</span><span class="small"><b>${p}%</b> accepted · ${f.overridden} overridden</span></span>
                 <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${f.field}: ${p}% accepted"><div class="progress__bar" style="--value:${p / 100}"></div></div></li>`;
             })}</ul>
-            <p class="small muted">Every Override in the CRM counts here. A low score (like likely value) shows where staff should keep a closer eye.</p>
+            <p class="small muted">Example acceptance rates for a future AI integration.</p>
           </section>
 
           <section class="card" aria-labelledby="bk-title">
-            <div class="card__head"><h2 class="card__title" id="bk-title">Backups</h2><span class="badge badge--success">${icon("checkCircle", { size: 15 })}Healthy</span></div>
-            <dl class="dl dl--stack">
-              <dt>Last daily backup</dt><dd>${ui.when(S.backups.last, M.meta.today)} · kept for ${S.backups.keepDays} days</dd>
-              <dt>Last tested restore</dt><dd>${ui.date(S.backups.lastRestoreTest.slice(0, 10))} (${restoreDays} days ago). Test monthly.</dd>
-            </dl>
-            ${A.gatedButton("export", { label: "Run Restore Test", icon: "refresh", cls: "btn--compact btn--outline", attrs: "data-restore-test" })}
+            <div class="card__head"><h2 class="card__title" id="bk-title">Backups</h2></div>
+            <p>Check the infrastructure handoff for production backup settings and restore-test evidence.</p>
           </section>
 
           <section class="card" aria-labelledby="em-title">
@@ -368,8 +363,6 @@
     mount: function (page) {
       var sw = page.querySelector("[data-ai-switch]");
       sw.addEventListener("change", function () { aiDown = sw.checked; A.refresh(); });
-      var rt = page.querySelector("[data-restore-test]");
-      if (rt) rt.addEventListener("click", function () { A.fakeBusy(rt, "Prototype: a restore test would run on a copy of the database. Nothing was changed."); });
     },
   });
 })();

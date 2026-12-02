@@ -63,11 +63,12 @@ router.get("/inquiries", async (req, res) => {
   const pageSize = 25;
   const query = db("vw_inquiry_overview as v")
     .join("inquiries as i", "i.inquiry_id", "v.inquiry_id")
+    .leftJoin("users as owner", "owner.user_id", "v.owner_user_id")
     .where("v.is_spam", false)
     .orderBy("v.inquiry_id", "desc")
     .limit(pageSize + 1)
     .select("v.inquiry_id as id", "v.account_id as accountId", "v.contact_name as name", "v.email", "v.inquiry_type as type",
-      "v.account_status as status", "i.message", ts("v.submitted_at").wrap("(", ") as received"));
+      "v.account_status as status", db.raw("concat_ws(' ', owner.first_name, owner.last_name) as \"ownerName\""), "i.message", ts("v.submitted_at").wrap("(", ") as received"));
   if (status !== undefined) query.where("v.account_status", status);
   if (mine === "1") query.where("v.owner_user_id", req.user.id);
   if (q?.trim()) {

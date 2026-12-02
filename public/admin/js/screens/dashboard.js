@@ -102,7 +102,7 @@
           <article class="card kpi">
             <h2 class="kpi__label">${icon("mail", { size: 18 })}New inquiries this week</h2>
             <p class="kpi__value">${ui.number(k.newThisWeek)}</p>
-            <a class="card__link kpi__link" href="#/crm">Open website inbox</a>
+            <a class="btn btn--compact btn--primary kpi__action" href="#/crm?inboxStatus=New">Review new inquiries</a>
           </article>
           <article class="card kpi ${k.overdue ? "kpi--warning" : ""}">
             <h2 class="kpi__label">${icon("warning", { size: 18 })}Overdue inquiries</h2>
@@ -112,7 +112,7 @@
           <article class="card kpi">
             <h2 class="kpi__label">${icon("clipboard", { size: 18 })}Field reports to review</h2>
             <p class="kpi__value">${ui.number(toReview)}</p>
-            <a class="card__link kpi__link" href="#/field-review">Open review queue</a>
+            <a class="btn btn--compact btn--primary kpi__action" href="#/field-review">Review field reports</a>
           </article>
         </section>
 

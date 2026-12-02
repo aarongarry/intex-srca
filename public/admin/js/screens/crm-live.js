@@ -136,14 +136,14 @@
       ${canEdit ? html`
         <form class="live-crm__form" data-crm-follow-up-form>
           ${select("status", "Status", statuses.map(status => option(status, status, organization.status)))}
-          <label class="field"><span class="field__label">Owner</span>
+          <label class="field"><span class="field__label">Assigned to</span>
             <select class="select" name="ownerId">
               ${option("", "Unassigned", organization.ownerId === null ? "" : organization.ownerId)}
               ${organization.ownerId && !currentOwner ? option(organization.ownerId, organization.ownerName + " (current owner)", organization.ownerId) : ""}
               ${owners.map(owner => option(owner.id, owner.name, organization.ownerId))}
             </select>
           </label>
-          <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save follow-up</button></div>
+          <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save changes</button></div>
         </form>` : html`<p>${organization.status} · ${organization.ownerName || "Unassigned"}</p>`}
       <h4>Staff notes</h4>
       ${notes.length ? notes.map(note => html`<div class="live-crm__note">
@@ -167,7 +167,7 @@
       const data = await api.get(path + "/follow-up");
       content.innerHTML = followUp(canEdit, data);
       status.textContent = message || "";
-      onStatus(data.organization.status, data.organization.ownerId);
+      onStatus(data.organization.status, data.organization.ownerId, data.organization.ownerName);
     }
 
     panel.addEventListener("submit", event => {
@@ -182,7 +182,9 @@
           form.reset();
         } else {
           await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null });
-          onStatus(values.status, values.ownerId);
+          const ownerName = form.elements.ownerId.selectedOptions[0]?.textContent;
+          onStatus(values.status, values.ownerId, values.ownerId ? ownerName : "");
+          SRCA.admin.toast("Inquiry changes saved.", "checkCircle");
         }
         try {
           await load(isNote ? "Note added." : "Follow-up saved.");
