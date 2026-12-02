@@ -64,6 +64,13 @@
         ${organizations.map(org => html`<details class="live-crm__record">
           <summary><strong>${org.name}</strong> <span class="small muted">${org.type}</span></summary>
           ${canEdit ? organizationForm(org) : html`<p>${org.type} · ${org.country}</p>`}
+          <details class="live-crm__record" data-relationship>
+            <summary>Relationship history</summary>
+            <div class="live-crm__follow-up" data-crm-follow-up="${org.id}">
+              <p class="small muted" role="status"></p>
+              <div data-crm-follow-up-content></div>
+            </div>
+          </details>
         </details>`)}
         ${organizations.length ? "" : html`<p class="small muted">No organizations yet.</p>`}
       </section>
@@ -86,10 +93,13 @@
     async function load(message) {
       content.innerHTML = directory(canEdit, canDelete, await api.get(base + "/directory"));
       status.textContent = message || "";
+      content.querySelectorAll("[data-relationship]").forEach(record => {
+        mountFollowUp(record, canEdit, () => {}, "organizations");
+      });
     }
     function bind(event, remove) {
       const form = event.target.closest("[data-crm-directory-content] form");
-      if (!form || !canEdit) return;
+      if (!form || !form.hasAttribute("data-crm-path") || !canEdit) return;
       if (remove && (!event.target.closest("[data-crm-delete]") || !canDelete)) return;
       event.preventDefault();
       if (remove && !window.confirm("Delete this CRM record?")) return;
@@ -130,21 +140,27 @@
     }
   }
 
-  function followUp(canEdit, { organization, owners, notes, statuses }) {
-    const currentOwner = owners.some(owner => owner.id === organization.ownerId);
-    return html`<p class="small muted">Follow-up for ${organization.name}. Inquiries linked to this organization share this status, owner, and notes.</p>
-      ${canEdit ? html`
+  function followUp(canEdit, { inquiry, organization, owners, notes, statuses, pillars = [], selectedPillars = [] }) {
+    const record = inquiry || organization;
+    const currentOwner = owners.some(owner => owner.id === record.ownerId);
+    return html`${canEdit ? html`
         <form class="live-crm__form" data-crm-follow-up-form>
-          ${select("status", "Status", statuses.map(status => option(status, status, organization.status)))}
+          ${select("status", inquiry ? "Inquiry status" : "Relationship status", statuses.map(status => option(status, status, record.status)))}
           <label class="field"><span class="field__label">Assigned to</span>
             <select class="select" name="ownerId">
-              ${option("", "Unassigned", organization.ownerId === null ? "" : organization.ownerId)}
-              ${organization.ownerId && !currentOwner ? option(organization.ownerId, organization.ownerName + " (current owner)", organization.ownerId) : ""}
-              ${owners.map(owner => option(owner.id, owner.name, organization.ownerId))}
+              ${option("", "Unassigned", record.ownerId ?? "")}
+              ${record.ownerId && !currentOwner ? option(record.ownerId, record.ownerName + " (current owner)", record.ownerId) : ""}
+              ${owners.map(owner => option(owner.id, owner.name, record.ownerId))}
             </select>
           </label>
+          ${inquiry ? html`
+            <p class="small muted live-crm__actions">After sending your reply by email, set the status to Contacted.</p>
+            <fieldset class="live-crm__actions inbox-pillars"><legend>Pillars</legend>
+              ${pillars.map(pillar => html`<label><input name="pillarIds" type="checkbox" value="${pillar.id}" ${selectedPillars.includes(pillar.id) ? raw("checked") : ""}> ${pillar.name}</label>`)}
+            </fieldset>` : ""}
           <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save changes</button></div>
-        </form>` : html`<p>${organization.status} · ${organization.ownerName || "Unassigned"}</p>`}
+        </form>` : html`<p>${record.status} · ${record.ownerName || "Unassigned"}</p>
+          ${selectedPillars.length ? html`<p class="small muted">${pillars.filter(p => selectedPillars.includes(p.id)).map(p => p.name).join(" · ")}</p>` : ""}`}
       <h4>Staff notes</h4>
       ${notes.length ? notes.map(note => html`<div class="live-crm__note">
         <p class="small muted">${note.author} · ${date(note.created)}</p>
@@ -158,39 +174,38 @@
       </form>` : ""}`;
   }
 
-  async function mountFollowUp(inquiry, canEdit, onStatus) {
+  async function mountFollowUp(inquiry, canEdit, onSave, recordType = "inquiries") {
     const panel = inquiry.querySelector("[data-crm-follow-up]");
     const status = panel.querySelector("[role=status]");
     const content = panel.querySelector("[data-crm-follow-up-content]");
-    const path = base + "/organizations/" + panel.dataset.crmFollowUp;
+    const path = base + "/" + recordType + "/" + panel.dataset.crmFollowUp;
     async function load(message) {
       const data = await api.get(path + "/follow-up");
       content.innerHTML = followUp(canEdit, data);
       status.textContent = message || "";
-      onStatus(data.organization.status, data.organization.ownerId, data.organization.ownerName);
     }
 
     panel.addEventListener("submit", event => {
       event.preventDefault();
       if (!canEdit) return;
       const form = event.target;
-      const values = Object.fromEntries(new FormData(form));
+      const data = new FormData(form);
+      const values = Object.fromEntries(data);
       const isNote = form.hasAttribute("data-crm-note-form");
       save(form, status, async () => {
         if (isNote) {
           await api.post(path + "/notes", values);
           form.reset();
         } else {
-          await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null });
-          const ownerName = form.elements.ownerId.selectedOptions[0]?.textContent;
-          onStatus(values.status, values.ownerId, values.ownerId ? ownerName : "");
-          SRCA.admin.toast("Inquiry changes saved.", "checkCircle");
+          await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null, pillarIds: data.getAll("pillarIds") });
+          SRCA.admin.toast("Changes saved.", "checkCircle");
         }
         try {
           await load(isNote ? "Note added." : "Follow-up saved.");
         } catch {
-          status.textContent = "Change saved. Close and reopen the inquiry to refresh.";
+          status.textContent = "Change saved. Reopen this record to refresh.";
         }
+        if (!isNote) onSave();
       });
     });
 

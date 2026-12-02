@@ -57,6 +57,7 @@
 
   var TABS = [
     { key: "pending", label: "Pending", test: function (e) { return e.status === "pending"; } },
+    { key: "conflict", label: "Sync conflicts", test: hasConflict },
     { key: "approved", label: "Approved", test: function (e) { return e.status === "approved"; } },
     { key: "rejected", label: "Rejected", test: function (e) { return e.status === "rejected"; } },
   ];
