@@ -339,3 +339,7 @@
 .saved { display: grid; justify-items: center; text-align: center; gap: 10px; padding-top: 20px; }
 .saved .btn { width: 100%; }
 .saved__icon { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: var(--success-tint); color: var(--forest); }
+
+/* Take a Photo / Choose from Gallery (screens/new.js): stacked full-width, so both are
+   big thumb targets and the camera button, the usual choice, comes first. */
+.photo-btns { display: grid; gap: 10px; }

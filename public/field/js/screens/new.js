@@ -577,8 +577,18 @@
           })}
         </ul>
         ${processing ? html`<p class="notice notice--info" role="status">${icon("refresh")}<span>Making the photo smaller…</span></p>` : ""}
-        ${d.photos.length < MAX_PHOTOS ? html`<label class="btn btn--outline f-btn f-btn--big file-btn">${icon("camera", { size: 24 })}${d.photos.length ? "Add Another Photo" : "Take or Choose a Photo"}
-            <input type="file" accept="image/*" data-file class="visually-hidden"></label>` : ""}
+        ${d.photos.length < MAX_PHOTOS ? html`
+          <!-- Two buttons, because with one the phone decides: newer Android phones skip the
+               camera and open the gallery. capture="environment" opens the back camera
+               straight away; the second button has no capture, so it opens the gallery
+               (or a file picker on a laptop, where capture is ignored). Both feed the same
+               [data-file] handler in mount(). -->
+          <div class="photo-btns">
+            <label class="btn btn--primary f-btn f-btn--big file-btn">${icon("camera", { size: 24 })}${d.photos.length ? "Take Another Photo" : "Take a Photo"}
+              <input type="file" accept="image/*" capture="environment" data-file class="visually-hidden"></label>
+            <label class="btn btn--outline f-btn f-btn--big file-btn">${icon("image", { size: 24 })}Choose from Gallery
+              <input type="file" accept="image/*" data-file class="visually-hidden"></label>
+          </div>` : ""}
         <button type="button" class="btn btn--primary f-btn f-btn--big f-section" data-next>${d.photos.length ? "Next" : "Skip Photos"} ${icon("arrowRight", { size: 22 })}</button>`;
     },
     mount: function (page, d) {
@@ -586,8 +596,8 @@
       page.querySelectorAll("[data-thumb]").forEach(function (img) {
         S.photos.get(img.getAttribute("data-thumb")).then(function (rec) { if (rec) img.src = URL.createObjectURL(rec.thumb); });
       });
-      var file = page.querySelector("[data-file]");
-      if (file) file.addEventListener("change", function () {
+      // Camera and gallery buttons both land here (see the two inputs in render).
+      page.querySelectorAll("[data-file]").forEach(function (file) { file.addEventListener("change", function () {
         var f = file.files[0];
         if (!f) return;
         processing++;
@@ -602,7 +612,7 @@
         }).catch(function (err) {
           F.toast(err.message || "That photo couldn't be added.", "warning");
         }).then(function () { processing--; F.refresh(); });
-      });
+      }); });
       page.querySelectorAll("[data-people]").forEach(function (r) {
         r.addEventListener("change", function () {
           var id = r.getAttribute("data-people");
