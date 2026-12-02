@@ -14,19 +14,19 @@ carry exact GPS locations, some of them at families' homes.
 
 ## The web copies
 
-- Web copies use `<name>.webp` and `<name>-800.webp`. Photos flagged as showing identifiable children are
-  in `docs/materials/photo-review/`, outside Express’s public directory. The remaining web copies
-  are under `public/assets/img/srca/`.
-- **Exception:** `education-classroom` shows children but was moved to `public/assets/img/srca/`
-  for the home page's Education card (team decision, Dec 2026). Confirm SR&C's consent for it.
+- Web copies use `<name>.webp` and `<name>-800.webp`, all under `public/assets/img/srca/`.
+- **Consent:** SR&C confirmed (Dec 2, 2026) that consent is on file for everyone in these photos,
+  including a parent's or guardian's for the 15 photos showing identifiable children
+  (`"consent": "on file"` in photos.json). Before that, the children's photos were kept in
+  `docs/materials/photo-review/`, outside the public directory.
 - Turned upright, given descriptive names, and **stripped of all metadata** (camera, date, GPS).
 - `photos.json` has, for each photo: the program it fits, a draft `alt` text, sizes, orientation,
   whether identifiable children appear, a suggested use, notes, and the original file name.
 
 ## Before publishing any of these
 
-- **Consent.** 15 photos show identifiable children (`children: true`). The site's own rule is
-  "real, consented content": check with SR&C which photos may go on a public website.
+- **Consent.** 15 photos show identifiable children (`children: true`). SR&C confirmed consent is
+  on file for all of them (Dec 2, 2026). Any new photo of people still needs consent first.
 - **Names.** Only the founders are named (by file name). Ask SR&C for the names and roles of the
   field officers, the office team and anyone in a photo used with a quote.
 - **Church branding.** Most water tanks read *"Donated by The Church of Jesus Christ of

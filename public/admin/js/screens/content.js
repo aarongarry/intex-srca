@@ -12,8 +12,12 @@
   newest version live on the public site. Old versions are kept and can be restored as a new
   draft, so nothing is ever overwritten.
 
-  Not editable here on purpose: results numbers (they come from approved field entries), link
-  addresses and photo files.
+  Photos: photo fields show the current photo with a "Change Photo" button, which opens the
+  photo picker (js/photo-picker.js): SR&C's built-in photos, photos staff uploaded, or upload a
+  new one (with the people/consent questions). The choice is saved with the text, as a draft.
+
+  Not editable here on purpose: results numbers (they come from approved field entries) and
+  link addresses.
 */
 (function () {
   "use strict";
@@ -109,6 +113,8 @@
     if (ed.loading || (!force && ed.key === key && ed.data)) return;
     if (ed.key !== key) { ed.key = key; ed.data = null; ed.values = null; ed.dirty = false; ed.error = null; }
     ed.loading = true;
+    // The photo library, so photo fields can show their current photo (redraws when it arrives).
+    SRCA.photoPicker.load().then(function () { if (ui.parseHash().path === "content/" + key) A.refresh(); }, function () {});
     SRCA.api.get(API + "/" + encodeURIComponent(key)).then(function (d) {
       ed.data = d; ed.error = null;
       if (force || !ed.values) { ed.values = startingValues(d); ed.dirty = false; }
@@ -137,7 +143,32 @@
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
   var fieldCount = 0;
+
+  // A photo field: the photo in this spot now, its name and description, and buttons to change it.
+  function photoFieldHtml(f, value, readonly) {
+    var id = "cf-" + (++fieldCount);
+    var changed = !same(value, f.value);
+    var p = value && value !== "none" ? SRCA.photoPicker.find(value) : null;
+    var title = value === "none" ? "No photo" : p ? p.title : value === "default" ? "The site's original photo" : "Loading…";
+    return html`<div class="field field--photo" role="group" aria-labelledby="${id}">
+      <span class="field__label" id="${id}">${f.label}${changed ? html` <span class="changed-tag">${icon("edit", { size: 13 })}Edited</span>` : ""}</span>
+      <div class="photo-field">
+        <span class="photo-field__thumb">${p ? html`<img src="${p.thumb}" alt="" loading="lazy" decoding="async">` : icon("image", { size: 28 })}</span>
+        <div class="photo-field__info">
+          <p class="photo-field__title">${title}</p>
+          ${p ? html`<p class="small muted">${p.alt}</p>` : ""}
+          ${readonly ? "" : html`<div class="btn-row">
+            <button type="button" class="btn btn--compact btn--outline" data-change-photo="${f.path}">${icon("image", { size: 16 })}Change Photo</button>
+            ${f.optional && value !== "none" ? html`<button type="button" class="btn btn--compact btn--ghost" data-no-photo="${f.path}">${icon("close", { size: 16 })}No Photo</button>` : ""}
+          </div>`}
+        </div>
+      </div>
+      ${f.hint ? html`<span class="field__hint">${f.hint}</span>` : ""}
+    </div>`;
+  }
+
   function fieldHtml(f, value, readonly) {
+    if (f.kind === "image") return photoFieldHtml(f, value, readonly);
     var id = "cf-" + (++fieldCount);
     var hintId = id + "-hint";
     var changed = !same(value, f.value);
@@ -217,6 +248,29 @@
 
       var form = pg.querySelector("[data-editor-form]");
       form.addEventListener("submit", function (e) { e.preventDefault(); });
+
+      // Photo fields: open the picker, then keep the choice like typed text (saved with the draft).
+      var fieldsByPath = {};
+      ed.data.sections.forEach(function (s) { s.fields.forEach(function (f) { fieldsByPath[f.path] = f; }); });
+      form.addEventListener("click", function (e) {
+        var change = e.target.closest("[data-change-photo]"), none = e.target.closest("[data-no-photo]");
+        if (none) { ed.values[none.dataset.noPhoto] = "none"; ed.dirty = true; A.refresh(); return; }
+        if (!change) return;
+        var f = fieldsByPath[change.dataset.changePhoto];
+        SRCA.photoPicker.open({
+          current: ed.values[f.path],
+          canUpload: ctx.can("edit"),
+          onPick: function (photo) {
+            ed.values[f.path] = photo.ref;
+            // The page's own description box for this photo (if it has one) takes the new
+            // photo's description, so screen readers don't describe the old photo.
+            if (f.altPath && Object.prototype.hasOwnProperty.call(ed.values, f.altPath)) ed.values[f.altPath] = photo.alt;
+            ed.dirty = true;
+            A.refresh();
+            A.toast("Photo chosen. Save a draft to see it in the preview.", "image");
+          },
+        });
+      });
       // Keep typed text in memory as it changes (survives redraws) and mark the page unsaved.
       form.addEventListener("input", function (e) {
         var box = e.target.closest("[data-path]");

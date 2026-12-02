@@ -63,9 +63,12 @@
   function setImage(img, data, sizes) {
     if (!img || !data) return;
     img.src = data.src;
-    if (data.srcSmall) {
-      // Phones download the small file; the browser picks using the layout width in `sizes`.
-      var smallW = parseInt(data.srcSmall.match(/-(\d+)\.webp$/)[1], 10);
+    // Phones download the small file; the browser picks using the layout width in `sizes`.
+    // Its width comes from the data (smallWidth: uploaded photos' addresses don't name a size)
+    // or from a built-in file name ("…-800.webp").
+    var m = data.srcSmall && /-(\d+)\.webp$/.exec(data.srcSmall);
+    var smallW = data.srcSmall && (data.smallWidth || (m && parseInt(m[1], 10)));
+    if (smallW) {
       img.srcset = data.srcSmall + " " + smallW + "w, " + data.src + " " + data.width + "w";
       if (sizes) img.sizes = sizes;
     }

@@ -11,7 +11,9 @@
   const next = pillars[(pillars.indexOf(pillar) + 1) % pillars.length];
   // Results come from recorded figures, never typed into the page (brief: "results from data").
   const results = impact.items.filter((r) => r.pillar === pillar.id);
-  const photo = (img) => `/assets/img/srca/${img.id}-800.webp`;
+  // A photo's 800px copy. Photos chosen on the admin Content page carry their own address
+  // (srcSmall, which also covers uploaded photos); data.js's defaults name a built-in photo by id.
+  const photo = (img) => img.srcSmall || `/assets/img/srca/${img.id}-800.webp`;
 %>
 <nav class="ow-switcher" aria-label="Our Work areas">
   <ul role="list">
