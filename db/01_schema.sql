@@ -425,7 +425,7 @@ CREATE TABLE content_items (
     created_at         TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (num_nonnulls(project_id, entry_id, pillar_id) <= 1),
     CHECK (is_withdrawn = (withdrawn_at IS NOT NULL)),
-    -- The last three were added by db/03_content_pages.sql (admin Content page).
+    -- The last three were added by db/04_content_pages.sql (admin Content page).
     CHECK (content_type IN ('Homepage', 'About page', 'Pillar page', 'Business profile', 'Story',
                             'News update', 'Accountability page', 'Get involved page', 'Contact page',
                             'Our Work page', 'Impact map page', 'Our businesses page'))

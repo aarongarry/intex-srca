@@ -1,5 +1,5 @@
 -- =============================================================================
--- 03_content_pages.sql: lets the admin Content page edit three more public pages.
+-- 04_content_pages.sql: lets the admin Content page edit three more public pages.
 --
 -- WHAT: adds 'Our Work page', 'Impact map page' and 'Our businesses page' to the
 -- page types content_items allows. Nothing else changes; no rows are added or removed.
@@ -11,7 +11,7 @@
 --
 -- WHERE: run ONCE on every database that was built from 01_schema.sql before this
 -- file existed: the AWS database and each teammate's local copy.
---   psql -h <host> -U <user> -d <database> -v ON_ERROR_STOP=1 -f db/03_content_pages.sql
+--   psql -h <host> -U <user> -d <database> -v ON_ERROR_STOP=1 -f db/04_content_pages.sql
 -- Safe to run again: it replaces the rule with the same rule.
 -- New databases built from the current 01_schema.sql already include this change.
 -- =============================================================================

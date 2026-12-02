@@ -91,7 +91,7 @@ async function lockItem(trx, page) {
     } catch (err) {
       // 23514 = CHECK violation: this database doesn't know the page type yet.
       if (err.code === "23514") {
-        throw problem(503, `This page needs a one-time database update before it can be edited (db/03_content_pages.sql). Ask whoever manages the database to run it.`);
+        throw problem(503, `This page needs a one-time database update before it can be edited (db/04_content_pages.sql). Ask whoever manages the database to run it.`);
       }
       throw err;
     }
