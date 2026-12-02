@@ -9,6 +9,7 @@ const express = require("express");
 const session = require("express-session");
 const PgSession = require("connect-pg-simple")(session);
 const { loadImpact } = require("./lib/public-impact");
+const { getSiteData } = require("./lib/site-content");
 const { connection } = require("./lib/db");
 
 const app = express();
@@ -85,6 +86,8 @@ app.use("/api/admin/projects", require("./routes/admin-projects"));
 app.use("/api/field", require("./routes/field"));
 app.use("/api/admin/field-entries", require("./routes/admin-field-review"));
 app.use("/api/admin/audit", require("./routes/admin-audit"));
+const content = require("./routes/admin-content");
+app.use("/api/admin/content", content.api);
 
 
 app.use("/api/admin", require("./routes/admin-dashboard"));
@@ -105,11 +108,15 @@ app.use("/media", require("./routes/media"));
 
 // Home page. "/index.html" is what the logo and "Back to Home" links point to.
 app.get(["/", "/index.html"], async (req, res) => {
-  const impact = await loadImpact();
-  res.render("index", { impact });
+  // Site text (with published edits) for the few messages drawn on the server; the rest of the
+  // home page is filled in by main.js from /js/site-data.js.
+  const [impact, data] = await Promise.all([loadImpact(), getSiteData()]);
+  res.render("index", { impact, data });
 });
 
-app.use(require("./routes/public-pages"));
+// Staff-only preview of unpublished page text (admin Content page).
+app.use("/preview", content.preview);
+app.use(require("./routes/public-pages").router);
 
 // Anything else: a mistyped page address (no file extension) goes home; a missing file
 // (CSS, image…) gets a real 404 so mistakes show up in the browser console instead of hiding.

@@ -76,7 +76,7 @@ if (impactMap) {
     frame.title = "Map of SR&C project communities in the Solomon Islands";
     for (const item of links) item.removeAttribute("aria-current");
     showMap(frame.dataset.src);
-    loadMap.textContent = "Map Overview";
+    loadMap.textContent = loadMap.dataset.overviewLabel; // text from data.js (editable)
   });
   loadMap.hidden = false;
 
@@ -97,7 +97,7 @@ if (impactMap) {
       });
       frame.title = "Map centered on " + link.textContent;
       showMap(url.href);
-      loadMap.textContent = "Map Overview";
+      loadMap.textContent = loadMap.dataset.overviewLabel; // text from data.js (editable)
       frame.scrollIntoView({ block: "nearest" });
       for (const item of links) item.removeAttribute("aria-current");
       link.setAttribute("aria-current", "location");

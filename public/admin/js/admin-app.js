@@ -109,6 +109,7 @@
     { key: "crm", label: "Website Inquiries", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
     { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: shell.awaitingReview, label: "awaiting review" }; } },
     { key: "projects", label: "Projects & Businesses", icon: "briefcase" },
+    { key: "content", label: "Website Content", icon: "file" },
     { key: "users", label: "Users & Roles", icon: "shield", adminOnly: true },
     { key: "audit", label: "Audit Log", icon: "list" },
   ];
@@ -123,6 +124,8 @@
     { path: "field-review/:id", screen: "field-review", nav: "field-review" },
     { path: "field-review/:id/conflict", screen: "field-conflict", nav: "field-review" },
     { path: "projects", screen: "projects", nav: "projects" },
+    { path: "content", screen: "content", nav: "content" },
+    { path: "content/:page", screen: "content-editor", nav: "content" },
     { path: "users", screen: "users", nav: "users" },
     { path: "audit", screen: "audit", nav: "audit" },
   ];

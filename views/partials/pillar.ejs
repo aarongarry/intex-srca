@@ -5,6 +5,7 @@
   Content: data.ourWork.pillars and approved impact records. Values use EJS's escaping output tag.
 %>
 <%
+  const L = data.ourWork.labels; // headings and link text, editable on the admin Content page
   const pillars = data.ourWork.pillars;
   const pillar = pillars.find((p) => p.id === page.pillarId);
   const next = pillars[(pillars.indexOf(pillar) + 1) % pillars.length];
@@ -14,7 +15,7 @@
 %>
 <nav class="ow-switcher" aria-label="Our Work areas">
   <ul role="list">
-    <li><a href="/our-work">All Our Work</a></li>
+    <li><a href="/our-work"><%= L.allOurWork %></a></li>
     <% for (const p of pillars) { %>
       <li><a href="<%= p.href %>"<% if (p.id === pillar.id) { %> aria-current="page"<% } %>><%= p.title %></a></li>
     <% } %>
@@ -22,7 +23,7 @@
 </nav>
 
 <section class="ow-results" aria-labelledby="ow-results-title">
-  <h2 class="ow-results__title" id="ow-results-title">Results So Far</h2>
+  <h2 class="ow-results__title" id="ow-results-title"><%= L.resultsHeading %></h2>
   <% if (results.length) { %>
     <ul class="ow-results__list" role="list">
       <% for (const r of results) { %>
@@ -34,12 +35,12 @@
       <% } %>
     </ul>
   <% } else { %>
-    <p class="ow-results__note"><%= impact.unavailable ? "Impact results are temporarily unavailable." : pillar.statusNote || "No approved results yet." %></p>
+    <p class="ow-results__note"><%= impact.unavailable ? L.resultsUnavailable : pillar.statusNote || L.noResults %></p>
   <% } %>
 </section>
 
 <section class="ow-section" aria-labelledby="ow-goals-title">
-  <h2 class="section-title" id="ow-goals-title">What We’re Working Toward</h2>
+  <h2 class="section-title" id="ow-goals-title"><%= L.goalsHeading %></h2>
   <div class="ow-goals">
     <% for (const group of pillar.goals) { %>
       <div class="ow-goals__group">
@@ -53,7 +54,7 @@
 </section>
 
 <section class="ow-section" aria-labelledby="ow-projects-title">
-  <h2 class="section-title" id="ow-projects-title">Projects</h2>
+  <h2 class="section-title" id="ow-projects-title"><%= L.projectsHeading %></h2>
   <ul class="ow-projects" role="list">
     <% for (const project of pillar.projects) { %>
       <li class="ow-project">
@@ -63,9 +64,9 @@
         <p class="ow-project__place"><%= project.place %></p>
         <p><%= project.line %></p>
         <% if (project.link) { %>
-          <a href="<%= project.link %>">View the pilot profile<span class="visually-hidden">: <%= project.name %></span></a>
+          <a href="<%= project.link %>"><%= L.pilotLink %><span class="visually-hidden">: <%= project.name %></span></a>
         <% } else { %>
-          <a href="/impact-map">See it on the impact map<span class="visually-hidden">: <%= project.name %></span></a>
+          <a href="/impact-map"><%= L.mapLink %><span class="visually-hidden">: <%= project.name %></span></a>
         <% } %>
       </li>
     <% } %>
@@ -74,7 +75,7 @@
 
 <% if (pillar.feature || pillar.photos.length) { %>
   <section class="ow-section" aria-labelledby="ow-field-title">
-    <h2 class="section-title" id="ow-field-title">From the Field</h2>
+    <h2 class="section-title" id="ow-field-title"><%= L.fieldHeading %></h2>
     <% if (pillar.feature) { %>
       <div class="ow-pair">
         <h3><%= pillar.feature.title %></h3>
@@ -107,7 +108,7 @@
 <% if (pillar.stories.length) { %>
   <%# Only approved stories with recorded consent are added to the data, so this stays hidden until there are some. %>
   <section class="ow-section" aria-labelledby="ow-stories-title">
-    <h2 class="section-title" id="ow-stories-title">Stories</h2>
+    <h2 class="section-title" id="ow-stories-title"><%= L.storiesHeading %></h2>
     <div class="ow-stories">
       <% for (const story of pillar.stories) { %>
         <article class="info-card">
@@ -122,10 +123,10 @@
 
 <div class="ow-band ow-cta">
   <% if (pillar.fundedBy) { %>
-    <p class="ow-funded"><strong>Supported by:</strong> <%= pillar.fundedBy %></p>
+    <p class="ow-funded"><strong><%= L.supportedBy %></strong> <%= pillar.fundedBy %></p>
   <% } %>
   <div class="ow-actions">
     <a class="btn btn--primary" href="<%= pillar.cta.href %>"><%= pillar.cta.label %></a>
-    <a class="btn btn--outline" href="<%= next.href %>">Next: <%= next.title %></a>
+    <a class="btn btn--outline" href="<%= next.href %>"><%= L.nextPrefix %> <%= next.title %></a>
   </div>
 </div>
