@@ -29,7 +29,6 @@
       var sent = all.filter(function (r) { return needs.indexOf(r) < 0 && waiting.indexOf(r) < 0; });
       return html`
         <h1 class="f-title">My Reports</h1>
-        <p class="f-sub">Your reports from the last 90 days.</p>
         ${all.length ? html`${group("Needs You", needs)}${group("Waiting to Send", waiting)}${group("Sent", sent)}`
           : html`<p class="f-section muted">No reports yet.</p><a class="btn btn--primary f-btn f-section" href="#/new">Record New Report</a>`}`;
     },
@@ -62,11 +61,11 @@
             <div><dt>Photos</dt><dd>${local.photos.length || "None"}${local.received && local.photosNeeded && local.photosNeeded.length ? " (" + local.photosNeeded.length + " still to send)" : ""}</dd></div>
             ${local.voiceNotes && local.voiceNotes.length ? html`<div><dt>Voice notes</dt><dd>${local.voiceNotes.length}</dd></div>` : ""}
             ${local.notes ? html`<div><dt>Note</dt><dd>${local.notes}</dd></div>` : ""}
-            <div><dt>Location</dt><dd>${local.locationSource === "GPS" ? "GPS (within " + Math.round(local.gpsAccuracy) + " m)" : "Project's location (no GPS)"}</dd></div>
-          </dl></div>` : r.photos ? html`<p class="f-section">${ui.plural(r.photos, "photo")}</p>` : ""}
+            <div><dt>Location</dt><dd>${local.locationSource === "GPS" ? "Found" : "Project's location"}</dd></div>
+          </dl></div>` : sentSummary(r)}
 
         ${canFix ? html`<a class="btn btn--outline f-btn f-section" href="#/entries/${r.id}/fix" data-fix>${icon("edit", { size: 22 })}${r.serverStatus === "Rejected" ? "Send a Correction" : "Fix a Mistake"}</a>
-          <p class="small muted center-note">You need signal to open the report for fixing.</p>` : ""}
+          ${navigator.onLine === false ? html`<p class="small muted center-note">You need signal to open the report for fixing.</p>` : ""}` : ""}
         ${canDelete ? html`<button type="button" class="btn btn--ghost f-btn f-section" data-delete>${confirmDelete ? "Tap again to delete it from this phone" : "Delete This Report"}</button>` : ""}`;
     },
     mount: function (page, ctx) {
@@ -80,6 +79,22 @@
       });
     },
   });
+
+  /* What a sent report said, so the worker can check it for mistakes. Built from the
+     copy of "my reports" the phone keeps (routes/field.js GET /entries), so it also
+     works with no signal. Same layout as the summary of a report still on the phone. */
+  function sentSummary(r) {
+    var nums = (r.metrics || []).map(function (m) {
+      return m.name + ": " + (m.unit === "SBD" ? "SBD " : "") + ui.number(m.value);
+    });
+    if (!nums.length && !r.photos && !r.voice && !r.notes) return "";
+    return html`<div class="f-card f-section"><dl class="summary">
+      ${nums.length ? html`<div><dt>Numbers</dt><dd>${nums.map(function (n) { return html`${n}<br>`; })}</dd></div>` : ""}
+      <div><dt>Photos</dt><dd>${r.photos || "None"}</dd></div>
+      ${r.voice ? html`<div><dt>Voice notes</dt><dd>${r.voice}</dd></div>` : ""}
+      ${r.notes ? html`<div><dt>Note</dt><dd class="summary__note">${r.notes}</dd></div>` : ""}
+    </dl></div>`;
+  }
 
   function metricName(id) {
     var s = S.setup.get(null);

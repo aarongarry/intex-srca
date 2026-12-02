@@ -107,7 +107,7 @@ SRCA.store = (function () {
 
   // Wipe everything (sign out). Callers check first that nothing is waiting to send.
   function clearAll() {
-    ["srca-field-me", "srca-field-setup", "srca-field-server", "srca-field-draft", "srca-field-recent", "srca-field-lastsync"]
+    ["srca-field-me", "srca-field-setup", "srca-field-server", "srca-field-draft", "srca-field-recent", "srca-field-lastsync", "srca-field-signedin"]
       .forEach(function (k) { localStorage.removeItem(k); });
     return openDb().then(function (db) {
       return new Promise(function (resolve) {
@@ -138,6 +138,7 @@ SRCA.store = (function () {
     draft: local("srca-field-draft"),         // the report being filled in right now
     recent: local("srca-field-recent"),       // recently used project IDs (shown first)
     lastSync: local("srca-field-lastsync"),
+    signedInAt: local("srca-field-signedin"), // when this phone signed in (Account: "signed in until")
     uuid: uuid,
     clearAll: clearAll,
     usage: usage,

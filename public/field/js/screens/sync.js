@@ -5,15 +5,15 @@
   - How many reports are still on this phone, and how much data they'll use to send?
   - Is it sending now? When did it last send?
   - What to do if it can't send (no signal, signed out).
-  Plus "Send Now", "Update Project List", and signing out (blocked while reports are
-  waiting, so nobody loses unsent work by signing out).
+  Plus "Send Now" and "Update Project List". Signing out lives on the Account screen
+  (tap your initials, top right), so this screen is only about sending.
 */
 (function () {
   "use strict";
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
   var F = SRCA.field, S = SRCA.store, Sync = SRCA.sync;
 
-  var bytesWaiting = null, storageUsed = null, confirmSignOut = false;
+  var bytesWaiting = null, storageUsed = null;
 
   function mb(bytes) { return bytes == null ? "…" : (bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1) + " MB"; }
 
@@ -38,7 +38,7 @@
   F.register("sync", {
     title: "Sync",
     render: function () {
-      var st = Sync.state, n = F.waitingCount(), c = F.connection(), me = F.me();
+      var st = Sync.state, n = F.waitingCount(), c = F.connection();
       var setup = S.setup.get(null);
       return html`
         <h1 class="f-title">Sync</h1>
@@ -60,15 +60,7 @@
 
         <button type="button" class="btn btn--primary f-btn f-btn--big f-section" data-send ${st.running ? ui.raw('aria-busy="true"') : ""}>
           ${icon("cloudUp", { size: 24 })}${st.running ? (st.progress ? st.progress.label : "Sending…") : "Send Now"}</button>
-        <p class="small muted center-note">Reports send by themselves when there's signal. Use this if you've just found signal and want them to go now.</p>
-        <button type="button" class="btn btn--outline f-btn f-section" data-setup>${icon("refresh", { size: 22 })}Update Project List</button>
-
-        <section class="f-section">
-          <h2 class="f-h2">Signed In</h2>
-          <p>${me.name}<br><span class="muted small">${me.email}</span></p>
-          <button type="button" class="btn btn--ghost f-btn" data-signout>${icon("logout", { size: 22 })}${confirmSignOut ? "Tap again to sign out" : "Sign Out"}</button>
-          <p class="small muted" data-signout-msg role="status"></p>
-        </section>`;
+        <button type="button" class="btn btn--outline f-btn f-section" data-setup>${icon("refresh", { size: 22 })}Update Project List</button>`;
     },
     mount: function (page) {
       if (bytesWaiting === null) measure().then(F.refresh);
@@ -87,19 +79,6 @@
         // Keep reports and photos; only forget the signed-in user so the sign-in screen shows.
         S.me.set(null);
         location.hash = "#/signin";
-      });
-      page.querySelector("[data-signout]").addEventListener("click", function () {
-        var msg = page.querySelector("[data-signout-msg]");
-        if (F.waitingCount()) {
-          msg.textContent = "You have reports that haven't been sent yet. Send them before signing out, or they'll be lost.";
-          return;
-        }
-        if (!confirmSignOut) { confirmSignOut = true; F.refresh(); return; }
-        confirmSignOut = false;
-        SRCA.api.post("/api/auth/logout").catch(function () {}).then(S.clearAll).then(function () {
-          location.hash = "#/signin";
-          F.refresh();
-        });
       });
     },
   });
