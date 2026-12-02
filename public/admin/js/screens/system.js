@@ -53,7 +53,7 @@
             <tbody>${users.map(u => html`<tr>
               <td><strong>${u.name}</strong><br><span class="small muted">${u.email}</span></td><td>${u.roleName}</td>
               <td>${u.pending ? html`Awaiting setup<br><button type="button" class="btn btn--compact btn--ghost" data-renew="${u.id}">New setup link</button>` : u.active ? "Active" : "Inactive"}</td>
-              <td>${u.mfa ? "On" : "Off"}</td><td>${u.lastLogin ? ui.date(u.lastLogin.slice(0, 10)) : "—"}</td>
+              <td>${u.mfa ? html`On<br><button type="button" class="btn btn--compact btn--ghost" data-mfa-reset="${u.id}" aria-label="Reset two-step sign-in for ${u.name}">Reset</button>` : "Off"}</td><td>${u.lastLogin ? ui.date(u.lastLogin.slice(0, 10)) : "—"}</td>
               <td>${u.role !== "admin" ? html`<button type="button" class="btn btn--compact btn--ghost" data-edit-role="${u.id}" aria-label="Edit role for ${u.name}">Edit role</button>` : ""}</td>
             </tr>`)}</tbody>
           </table>`;
@@ -68,6 +68,12 @@
         if (edit) {
           const user = staff.find(u => String(u.id) === edit.dataset.editRole);
           if (user) openRoleEditor(user, refresh);
+          return;
+        }
+        const reset = event.target.closest("[data-mfa-reset]");
+        if (reset) {
+          const user = staff.find(u => String(u.id) === reset.dataset.mfaReset);
+          if (user) openMfaReset(user, refresh);
           return;
         }
         const button = event.target.closest("[data-renew]");
@@ -85,6 +91,39 @@
       refresh();
     },
   });
+
+  /* Reset two-step sign-in (lost or new phone). A confirm step first, because it lowers
+     that account's protection to password-only until they set it up again. */
+  function openMfaReset(user, refresh) {
+    A.openDialog({
+      title: "Reset two-step sign-in?",
+      body: html`<p><b>${user.name}</b> will sign in with just their password until they set up two-step sign-in again from their account page.</p>
+        <p class="small muted">Do this when someone has lost or replaced their phone. Check it's really them first (call or ask in person), because this is what an attacker would ask for. It's recorded in the audit log.</p>
+        <p class="small" role="alert" data-error hidden></p>`,
+      foot: html`<button type="button" class="btn btn--compact btn--ghost" data-dlg-close>Cancel</button>
+        <button type="button" class="btn btn--compact btn--danger" data-confirm-reset>Reset</button>`,
+      mount: function (dlg) {
+        const button = dlg.querySelector("[data-confirm-reset]");
+        button.addEventListener("click", async () => {
+          if (button.disabled) return;
+          button.disabled = true;
+          try {
+            await SRCA.api.post("/api/admin/users/" + user.id + "/mfa-reset");
+            dlg.close();
+            A.toast("Two-step sign-in was reset for " + user.name + ".", "shield");
+            // Reset your own: update the top bar and your account page too.
+            if (user.id === A.me().id) await A.updateMe(Object.assign({}, A.me(), { mfaEnrolled: false }));
+            refresh();
+          } catch (error) {
+            const box = dlg.querySelector("[data-error]");
+            box.textContent = error.message;
+            box.hidden = false;
+            button.disabled = false;
+          }
+        });
+      },
+    });
+  }
 
   function openRoleEditor(user, refresh) {
     A.openDialog({

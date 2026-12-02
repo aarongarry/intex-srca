@@ -91,4 +91,23 @@ router.post("/:id/setup-link", async (req, res) => {
   res.json({ token });
 });
 
+/*
+  Reset someone's MFA (lost or replaced phone). Admin only (this whole router is).
+  Clears the secret and turns MFA off; next time they sign in with just their password
+  and can set it up again on the new phone. Audit-logged with who did it.
+*/
+router.post("/:id/mfa-reset", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: "Invalid user ID." });
+  const count = await db.transaction(async trx => {
+    const n = await trx("users").where({ user_id: id, mfa_enrolled: true })
+      .update({ mfa_secret: null, mfa_enrolled: false });
+    if (n) await logAudit(trx, { userId: req.user.id, action: "update", table: "users", record: id,
+      details: { mfaReset: true } });
+    return n;
+  });
+  if (!count) return res.status(409).json({ error: "Two-step sign-in is already off for this account." });
+  res.json({ ok: true });
+});
+
 module.exports = router;
