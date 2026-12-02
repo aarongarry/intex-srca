@@ -17,7 +17,7 @@ const router = express.Router();
 const { publicProblems } = require("./university");
 
 router.get("/university-projects", async (req, res) => {
-  const problems = await publicProblems();
+  const [data, problems] = await Promise.all([getSiteData(), publicProblems()]);
   const page = {
     title: "University Projects",
     intro: "Explore projects from Solomon Rise & Care and apply with your university team.",
