@@ -197,7 +197,7 @@
           <form class="website-inbox__search" role="search" aria-label="Website inquiries" data-inquiry-search>
             <label class="field">
               <span class="field__label">Search website inquiries</span>
-              <input class="input" name="q" type="search" maxlength="255" placeholder="Name, email, or organization">
+              <input class="input" name="q" type="search" maxlength="255" value="${(q.get("inquiry") || "").slice(0, 255)}" placeholder="Name, email, or organization">
             </label>
             <button class="btn btn--compact btn--primary" type="submit">Search</button>
           </form>
@@ -299,16 +299,22 @@
       var older = panel.querySelector("[data-inquiry-older]");
       var inquirySearch = panel.querySelector("[data-inquiry-search]");
       var inquiryTerm = inquirySearch.elements.namedItem("q");
-      inquirySearch.addEventListener("submit", function (event) {
-        event.preventDefault();
+      panel.dataset.search = inquiryTerm.value.trim();
+      var inquiryTimer;
+      function searchInquiries() {
+        clearTimeout(inquiryTimer);
+        if (!panel.isConnected) return;
         panel.dataset.search = inquiryTerm.value.trim();
         loadWebsiteInquiries(panel, canEdit);
+      }
+      inquirySearch.addEventListener("submit", function (event) {
+        event.preventDefault();
+        searchInquiries();
       });
       inquiryTerm.addEventListener("input", function () {
-        if (!inquiryTerm.value && panel.dataset.search) {
-          panel.dataset.search = "";
-          loadWebsiteInquiries(panel, canEdit);
-        }
+        clearTimeout(inquiryTimer);
+        if (inquiryTerm.value.trim()) inquiryTimer = setTimeout(searchInquiries, 350);
+        else searchInquiries();
       });
       var filters = panel.querySelector("[data-inquiry-filters]");
       filters.addEventListener("change", function () { loadWebsiteInquiries(panel, canEdit); });
