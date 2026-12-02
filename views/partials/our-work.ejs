@@ -21,7 +21,7 @@
             <p class="ow-row__stat">
               <span class="ow-row__number"><%= lead.value.toLocaleString("en-US") %></span>
               <span><%= lead.label %></span>
-              <span class="ow-asof">As of <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span>
+              <span class="ow-asof">Live total · Latest approved report date: <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span>
             </p>
           <% } %>
         </div>
@@ -30,7 +30,7 @@
           <p><%= pillar.summary %></p>
           <% if (pillar.image && lead) { %>
             <p class="ow-figure"><strong><%= lead.value.toLocaleString("en-US") %></strong> <%= lead.label %>
-              <span class="ow-asof">· as of <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span></p>
+              <span class="ow-asof">· Live total · Latest approved report date: <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span></p>
           <% } else if (!lead && pillar.statusShort) { %>
             <p class="ow-figure"><strong><%= pillar.statusShort %></strong></p>
           <% } %>

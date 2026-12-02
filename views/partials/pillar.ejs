@@ -30,7 +30,7 @@
         <li>
           <span class="ow-results__number"><%= r.value.toLocaleString("en-US") %></span>
           <span class="ow-results__label"><%= r.label %></span>
-          <p class="ow-asof">As of <time datetime="<%= r.asOf %>"><%= r.dateLabel %></time></p>
+          <p class="ow-asof">Live total · Latest approved report date: <time datetime="<%= r.asOf %>"><%= r.dateLabel %></time></p>
         </li>
       <% } %>
     </ul>
