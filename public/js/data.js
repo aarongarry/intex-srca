@@ -90,7 +90,7 @@ const siteData = {
         line: "Tuition, school essentials and mentoring for students.",
         linkText: "Our Education Work",
         // SR&C's own classroom photo, so the card shows the education work itself, not scenery.
-        // It shows children: moved to public/ by team decision; confirm SR&C consent before launch.
+        // It shows children; SR&C confirmed consent is on file (Dec 2, 2026, docs/materials/photos.json).
         // Full-size file because the 4:5 card crops away the sides of this landscape shot.
         image: {
           src: "assets/img/srca/education-classroom.webp",
@@ -229,10 +229,11 @@ const siteData = {
   project names, towns and statuses from db/02_seed_sample.sql (its real rows only; the HER
   Project is not public, so it's left out); results are loaded from PostgreSQL by pillar.
   Funders not yet approved as public partners in the database are not named.
-  Photos: only SR&C photos without identifiable children (the rest wait in
-  docs/materials/photo-review/ until a guardian's consent is recorded). Ids match
-  docs/materials/photos.json; width/height are the -800 web copy's size, so the page
-  reserves the right space and doesn't jump while images load.
+  Photos: SR&C's own photos. SR&C confirmed (Dec 2, 2026) that consent is on file for everyone
+  in them, including a guardian's for children; staff can swap any of them from the admin
+  Content page. Ids match docs/materials/photos.json and lib/photo-library.js; width/height
+  are the -800 web copy's size, so the page reserves the right space and doesn't jump while
+  images load.
 */
 siteData.ourWork = {
   intro: "SR&C helps families keep children in school, improve water and housing, and build opportunities to earn a living.",
@@ -275,9 +276,9 @@ siteData.ourWork = {
       title: "Education",
       summary: "Tuition, school essentials and mentoring for students from nursery through Form 7.",
       intro: "SR&C helps students from nursery through Form 7 with school fees. For families in need, it also helps with uniforms, books and other essentials.",
-      // No photo yet: both education photos show children and wait for a guardian's consent.
-      // When consent is recorded, move the web copy back to public/assets/img/srca/ and add
-      // it here as `image` (and in `photos`).
+      // No photo by default. Consent is now on file for the education photos (they show
+      // children), so staff can add one from the admin Content page ("Photo on the Our Work
+      // overview"), or a default can be set here as `image` (and in `photos`).
       image: null,
       goals: [
         {
@@ -492,7 +493,7 @@ siteData.pages = {
       {
         id: "universities", title: "Universities",
         paragraphs: ["Tell us about your program and what your students hope to learn or contribute through a partnership."],
-        link: { href: "/get-involved?topic=University#inquiry", label: "Ask About a University Partnership" },
+        link: { href: "/university-projects", label: "Browse University Projects" },
       },
       {
         id: "businesses", title: "Businesses",

@@ -357,7 +357,17 @@ router.get("/entries", async (req, res, next) => {
         db.raw(`(select count(*)::int from media m where m.entry_id = fe.entry_id and not m.upload_complete)
               + (select count(*)::int from voice_notes v where v.entry_id = fe.entry_id and not v.upload_complete) as "photosMissing"`),
         db.raw(`exists (select 1 from field_entry_revisions r where r.entry_id = fe.entry_id
-                         and r.resolution_status = 'Pending') as "fixWaiting"`)
+                         and r.resolution_status = 'Pending') as "fixWaiting"`),
+        // What was reported, so the worker can read it back on the phone (even offline,
+        // because sync.js keeps this list). Kept small for slow connections: the note is
+        // cut to 500 characters here (the full note is still in the database), and the
+        // numbers come as [{ name, value, unit }] in the same order as the report form.
+        db.raw("left(fe.notes, 500) as notes"),
+        db.raw(`(select count(*)::int from voice_notes v where v.entry_id = fe.entry_id) as voice`),
+        db.raw(`(select coalesce(json_agg(json_build_object('name', mt.metric_name,
+                    'value', fm.metric_value::float, 'unit', mt.unit) order by mt.metric_type_id), '[]'::json)
+                   from field_entry_metrics fm join metric_types mt on mt.metric_type_id = fm.metric_type_id
+                  where fm.entry_id = fe.entry_id) as metrics`)
       );
     res.set("Cache-Control", "no-store").json({ entries: rows });
   } catch (err) {

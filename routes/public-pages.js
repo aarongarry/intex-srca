@@ -14,6 +14,18 @@ const defaults = require("../public/js/data");
 const { getSiteData } = require("../lib/site-content");
 
 const router = express.Router();
+const { publicProblems } = require("./university");
+
+router.get("/university-projects", async (req, res) => {
+  const [data, problems] = await Promise.all([getSiteData(), publicProblems()]);
+  const page = {
+    title: "University Projects",
+    intro: "Explore projects from Solomon Rise & Care and apply with your university team.",
+    navKey: "get-involved",
+    partial: "university-projects",
+  };
+  res.render("public-page", { data, key: "university-projects", page, problems });
+});
 
 // JSON is valid JavaScript, so the text can be handed over as a tiny script. "<" is escaped so
 // no edited text can ever close a <script> tag, even if this is someday inlined into a page.

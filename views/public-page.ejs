@@ -49,7 +49,7 @@
                 </ul>
               <% } %>
               <% if (section.link) { %>
-                <a href="<%= section.link.href %>"><%= section.link.label %></a>
+                <a<% if (key === "get-involved" && section.id === "universities") { %> class="btn btn--primary"<% } %> href="<%= section.link.href %>"><%= section.link.label %></a>
               <% } %>
             </section>
           <% } %>

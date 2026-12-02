@@ -16,7 +16,7 @@
   Releasing a change: bump VERSION below. Phones pick up the new files the next time the
   app is opened with signal, and the old copy is deleted.
 */
-const VERSION = "srca-field-v5";
+const VERSION = "srca-field-v10";
 
 // Everything the app needs to open and work offline (paths relative to /field/).
 const SHELL = [
@@ -33,6 +33,7 @@ const SHELL = [
   "./js/screens/new.js",
   "./js/screens/entries.js",
   "./js/screens/sync.js",
+  "./js/screens/account.js",
   "./icons/icon-192.png",
   "../css/styles.css",
   "../shared/css/app.css",

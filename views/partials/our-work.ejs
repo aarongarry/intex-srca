@@ -13,7 +13,8 @@
         <div class="ow-row__visual">
           <% if (pillar.image) { %>
             <%# Only the first photo loads straight away; the rest wait until they are scrolled near (data costs). %>
-            <img src="/assets/img/srca/<%= pillar.image.id %>-800.webp" width="<%= pillar.image.width %>"
+            <%# srcSmall: the 800px copy (built-in photos and uploads both have one; id is the older form). %>
+            <img src="<%= pillar.image.srcSmall || `/assets/img/srca/${pillar.image.id}-800.webp` %>" width="<%= pillar.image.width %>"
               height="<%= pillar.image.height %>" alt="<%= pillar.image.alt %>" decoding="async"
               loading="<%= i === 0 ? "eager" : "lazy" %>">
           <% } else if (lead) { %>
@@ -21,7 +22,7 @@
             <p class="ow-row__stat">
               <span class="ow-row__number"><%= lead.value.toLocaleString("en-US") %></span>
               <span><%= lead.label %></span>
-              <span class="ow-asof">As of <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span>
+              <span class="ow-asof">Live total · Latest approved report date: <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span>
             </p>
           <% } %>
         </div>
@@ -30,7 +31,7 @@
           <p><%= pillar.summary %></p>
           <% if (pillar.image && lead) { %>
             <p class="ow-figure"><strong><%= lead.value.toLocaleString("en-US") %></strong> <%= lead.label %>
-              <span class="ow-asof">· as of <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span></p>
+              <span class="ow-asof">· Live total · Latest approved report date: <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span></p>
           <% } else if (!lead && pillar.statusShort) { %>
             <p class="ow-figure"><strong><%= pillar.statusShort %></strong></p>
           <% } %>

@@ -28,7 +28,7 @@ router.get("/voice/:id", requireLogin, async (req, res, next) => {
   try {
     if (!UUID.test(req.params.id)) return res.sendStatus(404);
     const row = await db("voice_notes").where({ voice_note_id: req.params.id, upload_complete: true }).first("storage_key", "mime_type");
-    const stream = row && storage.open(row.storage_key);
+    const stream = row && (await storage.open(row.storage_key)); // open() is async: S3 has to be asked
     if (!stream) return res.sendStatus(404);
     res.type(row.mime_type || AUDIO_TYPES[row.storage_key.split(".").pop()]);
     res.set("Cache-Control", "private, no-store");
@@ -48,7 +48,7 @@ router.get("/:id", async (req, res, next) => {
     if (!row || !row.upload_complete) return res.sendStatus(404);
 
     const key = req.query.size === "thumb" && row.thumbnail_key ? row.thumbnail_key : row.storage_key;
-    const stream = storage.open(key);
+    const stream = await storage.open(key);
     if (!stream) return res.sendStatus(404);
 
     res.type("image/jpeg");

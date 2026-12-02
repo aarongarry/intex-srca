@@ -2,11 +2,14 @@
   Field app: Home.
 
   What a field worker needs first, in order:
-  1. Is my work safe? (status card: saved on phone / sending / all sent, in plain words)
-  2. The one big action: Record New Report (works with no signal)
-  3. Anything that needs me (a report that couldn't send, or one the office sent back)
-  4. How much I've done today and this week, and my last three reports
-  5. "Add to home screen", only when the phone says the app can be installed
+  1. The one big action: Record New Report (works with no signal)
+  2. Anything that needs me (a report that couldn't send, or one the office sent back)
+  3. How much I've done today and this week, and my last three reports
+  4. "Add to home screen", only when the phone says the app can be installed
+
+  "Is my work safe / did it send?" is answered by the status bar at the top of every screen
+  (field-app.js connection()), which opens Sync. Home used to repeat it in a big card; that
+  was removed so Home is about reporting, and so there's one place to look, not two.
 */
 (function () {
   "use strict";
@@ -24,32 +27,6 @@
     return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   }
 
-  function statusCard() {
-    var c = F.connection(), n = F.waitingCount(), st = SRCA.sync.state;
-    var title, text, cls;
-    if (n && navigator.onLine === false) {
-      cls = "offline"; title = ui.plural(n, "report", "reports") + " saved on this phone";
-      text = "They're safe here and will send by themselves when you have signal.";
-    } else if (st.running) {
-      cls = "syncing"; title = c.text; text = "If the signal drops, it carries on later from where it stopped. Nothing is lost.";
-    } else if (st.needsSignIn) {
-      cls = "offline"; title = "Sign in to send your reports"; text = "Your reports are safe on this phone.";
-    } else if (n) {
-      cls = "offline"; title = ui.plural(n, "report", "reports") + " waiting to send";
-      text = st.lastError || "They'll send by themselves when the signal is good enough.";
-    } else {
-      cls = "online"; title = "Everything is sent"; text = "Last sent " + F.lastSyncText() + ".";
-    }
-    return html`<section class="f-card sync-card sync-card--${cls}" aria-labelledby="sync-title">
-      <span class="sync-card__icon" aria-hidden="true">${icon(cls === "online" ? "checkCircle" : cls === "syncing" ? "refresh" : n ? "phone" : "wifiOff", { size: 22 })}</span>
-      <div>
-        <h2 class="sync-card__title" id="sync-title">${title}</h2>
-        <p class="sync-card__text">${text}</p>
-        <a class="f-link" href="#/sync">${st.needsSignIn ? "Sign In" : "Sync"} ${icon("chevronRight", { size: 18 })}</a>
-      </div>
-    </section>`;
-  }
-
   F.register("home", {
     title: "Home",
     render: function () {
@@ -61,17 +38,16 @@
       var canInstall = !!F.installEvent();
 
       return html`
+        <!-- Just the greeting: the date and helper notes were removed to keep Home clean.
+             The phone already shows the date, and "works with no signal" is shown by the
+             status bar when it matters (it says "No signal · you can still record reports"). -->
         <h1 class="f-title">${greeting()}, ${me.firstName}</h1>
-        <p class="f-sub">${new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</p>
-
-        <div class="f-section">${statusCard()}</div>
 
         <div class="f-section">
           ${draft ? html`
             <a class="btn btn--primary f-btn f-btn--big" href="#/new/${draft.step || ""}">${icon("edit", { size: 24 })}Finish Your Report</a>
             <p class="small muted center-note">You started a report${draft.projectName ? " for " + draft.projectName : ""}. It's kept on the phone.</p>` : html`
-            <a class="btn btn--primary f-btn f-btn--big" href="#/new">${icon("plus", { size: 26 })}Record New Report</a>
-            <p class="small muted center-note">Works with no signal. Reports save on the phone first.</p>`}
+            <a class="btn btn--primary f-btn f-btn--big" href="#/new">${icon("plus", { size: 26 })}Record New Report</a>`}
         </div>
 
         ${attention.length ? html`

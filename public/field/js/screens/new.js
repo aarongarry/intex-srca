@@ -95,7 +95,7 @@
   }
   function gpsText() {
     var d = draft();
-    if (d && d.gps) return { ok: true, text: "Location found (within " + Math.round(d.gps.acc) + " m)" };
+    if (d && d.gps) return { ok: true, text: "Location found" };
     if (gpsStatus === "looking") return { ok: false, text: "Finding your location… you can keep going." };
     if (gpsStatus === "denied") return { ok: false, text: "Location is switched off for this app. The project's location will be used." };
     return { ok: false, text: "No GPS signal. The project's location will be used." };
@@ -151,6 +151,30 @@
     });
     other.addEventListener("change", function () { if (other.value) update(function (d) { d.entryDate = other.value; }); });
   }
+  /* Short, plain hints under each number on the report form. The database descriptions
+     (metric_types.description) are written for the office and the public data pages
+     ("…employed by an SRCA business", "in the period"), so the field app uses its own
+     words. Keyed by metric name; a metric not listed here simply shows no hint (the label
+     is enough), so a new metric added by the office never shows something wrong. */
+  var FIELD_HINTS = {
+    "Students supported": "Children whose school fees are paid now",
+    "WASH stations completed": "Finished water tanks, toilets, showers or sinks",
+    "People with clean water": "People who now have clean water",
+    "Food support recipients": "Widows and single mothers getting food now",
+    "People served": "People you helped on this visit",
+    "Employees": "Workers at this business",
+    "Monthly revenue": "Money that came in this month",
+    "Monthly expenses": "Money spent this month",
+  };
+  function fieldHint(m, business) {
+    // Hours depend on the report: a month for Business numbers, the day for a visit.
+    if (m.name === "Hours worked") return business ? "Total hours everyone worked this month" : "Total hours everyone worked";
+    return FIELD_HINTS[m.name] || "";
+  }
+
+  // "Honiara" is both a town and its own province: say it once (same as admin Field Review).
+  function place(p) { return !p.province || p.community === p.province ? p.community : p.community + ", " + p.province; }
+
   function micTip() {
     return html`<p class="small muted tip">${icon("info", { size: 16 })} Tip: tap the microphone on your keyboard to speak instead of typing (English).</p>`;
   }
@@ -235,7 +259,7 @@
     var recording = !!recorder;
     return html`<section class="voice" aria-labelledby="voice-title">
       <h2 class="field__label" id="voice-title">Voice note (optional)</h2>
-      <p class="small muted">Speak in Pijin, English or your own language. The office will listen to it.</p>
+      <p class="small muted">Speak in Pijin, English or your own language.</p>
       <ul role="list" class="voice__list">
         ${d.voice.map(function (v, i) {
           return html`<li class="voice__item"><audio controls preload="none" data-voice-audio="${v.id}"></audio>
@@ -388,7 +412,7 @@
           ${list.map(function (p) {
             return html`<li><button type="button" class="row row--button ${p.id === d.projectId ? "row--current" : ""}" data-project="${p.id}">
               <span class="row__icon" aria-hidden="true">${icon(p.isBusiness ? "store" : "mapPin", { size: 22 })}</span>
-              <span><span class="row__title">${p.name}</span><span class="row__meta">${p.community}, ${p.province}</span></span>
+              <span><span class="row__title">${p.name}</span><span class="row__meta">${place(p)}</span></span>
               <span class="row__chev" aria-hidden="true">${icon("chevronRight", { size: 22 })}</span></button></li>`;
           })}
         </ul>
@@ -446,7 +470,7 @@
             var money = m.unit === "SBD";
             return html`<div class="field metric">
               <label class="field__label" for="m-${m.id}">${m.name}${money ? " (SBD)" : ""}</label>
-              ${m.description ? html`<span class="field__hint">${m.description}</span>` : ""}
+              ${fieldHint(m, business) ? html`<span class="field__hint">${fieldHint(m, business)}</span>` : ""}
               <div class="stepper ${money ? "stepper--money" : ""}">
                 ${money ? "" : html`<button type="button" class="stepper__btn" data-step="-1" data-for="${m.id}" aria-label="One less ${m.name}">−</button>`}
                 <input class="input stepper__input" id="m-${m.id}" data-metric="${m.id}" type="number" inputmode="${money ? "decimal" : "numeric"}"
@@ -552,7 +576,7 @@
       return html`
         ${backLink(back)}${progress(d, "photos")}
         <h1 class="f-title">Photos</h1>
-        <p class="f-sub">Optional. Up to ${MAX_PHOTOS}. Photos are made small on the phone, so they send quickly.</p>
+        <p class="f-sub">Optional</p>
         ${errorBox()}
         <ul role="list" class="photo-list f-section">
           ${d.photos.map(function (ph, i) {
@@ -589,7 +613,9 @@
             <label class="btn btn--outline f-btn f-btn--big file-btn">${icon("image", { size: 24 })}Choose from Gallery
               <input type="file" accept="image/*" data-file class="visually-hidden"></label>
           </div>` : ""}
-        <button type="button" class="btn btn--primary f-btn f-btn--big f-section" data-next>${d.photos.length ? "Next" : "Skip Photos"} ${icon("arrowRight", { size: 22 })}</button>`;
+        <!-- With no photos yet, Take a Photo is the main action, so Skip is a plain outlined
+             button. After a photo is added, Next becomes the main (gold) button. -->
+        <button type="button" class="btn ${d.photos.length ? "btn--primary" : "btn--outline"} f-btn f-btn--big f-section" data-next>${d.photos.length ? "Next" : "Skip Photos"} ${icon("arrowRight", { size: 22 })}</button>`;
     },
     mount: function (page, d) {
       // Show each photo's small copy from the phone's storage.
@@ -701,11 +727,9 @@
         ${story ? "" : html`<div class="field f-section">
             <label class="field__label" for="notes">Anything else to add? (optional)</label>
             <textarea class="textarea" id="notes" rows="4" maxlength="4000" data-notes placeholder="e.g. The tank needs a new tap next visit.">${d.notes}</textarea>
-            ${micTip()}
           </div>
           ${voiceBlock(d)}`}
-        <button type="button" class="btn btn--primary f-btn f-btn--big f-section" data-save>${icon("checkCircle", { size: 24 })}Save Report</button>
-        <p class="small muted center-note">It saves on this phone and sends by itself when there's signal.</p>`;
+        <button type="button" class="btn btn--primary f-btn f-btn--big f-section" data-save>${icon("checkCircle", { size: 24 })}Save Report</button>`;
     },
     mount: function (page) {
       var notes = page.querySelector("[data-notes]");

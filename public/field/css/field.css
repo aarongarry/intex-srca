@@ -199,16 +199,6 @@
 .row__chev { color: var(--ink-soft); }
 
 /* ---------- Home ---------- */
-.sync-card { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
-.sync-card__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-.sync-card--offline { background: var(--warning-tint); border-color: rgb(214 162 74 / 0.6); }
-.sync-card--offline .sync-card__icon { background: var(--ochre); color: var(--ink); }
-.sync-card--syncing .sync-card__icon { background: var(--moss-tint); color: var(--forest); }
-.sync-card--syncing .sync-card__icon .icon { animation: spin 1.4s linear infinite; }
-.sync-card--online .sync-card__icon { background: var(--success-tint); color: var(--forest); }
-.sync-card__title { font-weight: 700; font-size: 1.0625rem; line-height: 1.3; }
-.sync-card__text { color: var(--ink-soft); font-size: 0.9375rem; margin-top: 2px; }
-.sync-card .f-link { margin-top: 2px; }
 .today { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .today__num { font-family: var(--font-display); font-size: 2.2rem; line-height: 1; color: var(--forest); }
 .today__label { font-size: 0.9375rem; color: var(--ink-soft); margin-top: 4px; }
@@ -343,3 +333,17 @@
 /* Take a Photo / Choose from Gallery (screens/new.js): stacked full-width, so both are
    big thumb targets and the camera button, the usual choice, comes first. */
 .photo-btns { display: grid; gap: 10px; }
+
+/* Initials in the top bar are now a link to Account: keep the round avatar look, and
+   show a ring on keyboard focus / tap so it's clear it can be pressed. */
+a.appbar__me { text-decoration: none; }
+a.appbar__me:focus-visible, a.appbar__me:active { outline: 2px solid var(--paper); outline-offset: 2px; }
+
+/* Account screen (screens/account.js) */
+.account-head { display: flex; gap: 14px; align-items: center; margin-top: 4px; }
+.account-head__avatar { width: 56px; height: 56px; font-size: 1.25rem; flex: none; }
+.account-head__name { margin: 0; }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* A sent report's note (entries.js sentSummary): keep the worker's line breaks. */
+.summary__note { white-space: pre-line; overflow-wrap: anywhere; }

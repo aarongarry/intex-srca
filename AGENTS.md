@@ -6,8 +6,8 @@ No framework, no build step.
 
 ## Start here: the knowledge graph
 
-`graphify-out/` holds a knowledge graph of this repo's code **and** its docs (705 nodes,
-55 communities). Use it before searching the codebase:
+`graphify-out/` holds a knowledge graph of this repo's code **and** its docs (755 nodes,
+60 communities). Use it before searching the codebase:
 
 1. Read **`graphify-out/GRAPH_REPORT.md`** first. It lists the communities (what each part of
    the code does), the most connected functions, cross-file links and open questions.
@@ -30,8 +30,9 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 | `index.js` | Express server: serves `views/*.ejs` and everything in `public/` |
 | `views/index.ejs`, `views/public-page.ejs` | Public homepage and shared information page template |
 | `public/js/data.js` | The public site's **default** text (`window.SRCA_DATA`). Our Work content is `siteData.ourWork`; results numbers are NOT here, they come from approved records (`lib/public-impact.js`). Built in two steps (`create` → staff edits applied → `finish`) so reused text stays in sync |
-| `lib/content-fields.js`, `lib/site-content.js` | Which public text staff can edit from the admin **Content** page, and the public site's text = data.js + published edits (served to browsers as `/js/site-data.js`) |
-| `routes/admin-*.js` | Staff API: content (CMS + `/preview`), field review, audit, CRM, projects, users, dashboard |
+| `lib/content-fields.js`, `lib/site-content.js` | Which public text **and photos** staff can edit from the admin **Content** page, and the public site's text = data.js + published edits (served to browsers as `/js/site-data.js`). Photo fields store a reference (`lib:<id>` built-in, `media:<uuid>` uploaded), never a file path |
+| `lib/photo-library.js`, `routes/admin-photos.js`, `public/admin/js/photo-picker.js` | The Content page's photo picker: SR&C's built-in photos (list generated from `docs/materials/photos.json`, which isn't deployed) plus photos staff upload (`/api/admin/photos`). Uploads ask about people and consent (verbal/written, optional photo of the signed form), are shrunk in the browser (`photo-prep.js`) and stored like field photos (`media` + `consents`, S3 in production) |
+| `routes/admin-*.js` | Staff API: content (CMS + `/preview`), photos, field review, audit, CRM, projects, users, dashboard |
 | `views/partials/our-work.ejs`, `views/partials/pillar.ejs` | Our Work hub (`/our-work`) and the shared pillar page (`/our-work/education`, `/basic-needs`, `/job-creation`) |
 | `public/js/main.js` | Public site rendering, menu, slideshow, scroll effects |
 | `public/css/styles.css` | Design tokens (colours, fonts) + all public styles; the apps reuse it |
@@ -48,7 +49,7 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
   `SRCA` (`window.SRCA`, `SRCA_DATA`, `SRCA_MOCK`, file names like `srca-turtle.png`): don't rename them.
 - **Public text must stay editable:** put any text shown on a public page in `public/js/data.js` (never typed into an `.ejs` template or `main.js`), and add/update its entry in `lib/content-fields.js` in the same change. A renamed path silently falls back to the default text.
 - **Content:** use verified public facts from `docs/` and the real baseline rows identified in `db/02_seed_sample.sql`. Don't publish demo activity or invent facts about SR&C.
-- **Photos:** 15 of SR&C's photos show identifiable children. Their web copies are kept outside the public directory. Check consent before putting any photo on a public page.
+- **Photos:** 15 of SR&C's photos show identifiable children. SR&C confirmed (Dec 2, 2026) that consent is on file for everyone in its photos, including a guardian's for children, so all 41 are in `public/assets/img/srca/` and marked `consentOnFile` in `lib/photo-library.js`. Any NEW photo of people needs consent before it goes on a public page: uploads through the Content page record it (the public site only shows uploads listed in `vw_public_media`), and a built-in photo of children without `consentOnFile` can't be chosen in the picker.
 - **Comments:** the class requires comments that explain *why*. Keep existing ones and add them.
 - **Secrets:** never print or commit `.env`. `node_modules/` and the raw
   `Solomon Rises materials…/` folder are git-ignored on purpose.
