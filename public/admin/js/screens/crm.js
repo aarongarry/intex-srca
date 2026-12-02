@@ -101,6 +101,7 @@
     var request = {};
     inquiryRequests.set(panel, request);
     var params = new URLSearchParams();
+    if (panel.dataset.search) params.set("q", panel.dataset.search);
     var selectedStatus = filters.querySelector('select[name="status"]').value;
     if (selectedStatus) params.set("status", selectedStatus);
     if (filters.querySelector('input[name="mine"]').checked) params.set("mine", "1");
@@ -185,10 +186,7 @@
             <h1 class="page-title">CRM</h1>
             <p class="page-sub">Partners, donors and everyone who used the inquiry form.</p>
           </div>
-          <div class="page-actions">
-            ${viewSwitch("table")}
-            ${A.gatedButton("export", { label: "Export CSV", icon: "download", cls: "btn--compact btn--outline", attrs: "data-export", tipEnd: true })}
-          </div>
+
         </div>
 
         <section class="card crm-card website-inbox" data-website-inquiries aria-labelledby="website-inquiries-title">
@@ -196,6 +194,13 @@
             <h2 id="website-inquiries-title">Website Inquiries</h2>
             <button type="button" class="btn btn--compact btn--outline" data-inquiry-refresh>Refresh</button>
           </div>
+          <form class="website-inbox__search" role="search" aria-label="Website inquiries" data-inquiry-search>
+            <label class="field">
+              <span class="field__label">Search website inquiries</span>
+              <input class="input" name="q" type="search" maxlength="255" placeholder="Name, email, or organization">
+            </label>
+            <button class="btn btn--compact btn--primary" type="submit">Search</button>
+          </form>
           <fieldset class="website-inbox__filters" aria-label="Website inquiry filters" data-inquiry-filters>
             <label class="field">
               <span class="field__label">Status</span>
@@ -217,7 +222,13 @@
           <div data-crm-directory-content></div>
         </details>
 
-        <h2 class="crm-sample-title">Sample CRM Records</h2>
+        <details class="card crm-card live-crm" ${anyFilter || activeTab !== "all" ? ui.raw("open") : ""}>
+          <summary><strong>Sample CRM records</strong></summary>
+          <div class="page-actions">
+            ${viewSwitch("table")}
+            ${A.gatedButton("export", { label: "Export CSV", icon: "download", cls: "btn--compact btn--outline", attrs: "data-export", tipEnd: true })}
+          </div>
+
         <nav class="tabs" aria-label="Record types">
           ${TABS.map(function (t) {
             var n = M.crm.filter(t.test).length;
@@ -278,13 +289,27 @@
           </div>` : html`
           <div class="empty">${icon("search", { size: 28 })}<p><b>No records match these filters.</b></p>
             <p><a class="card__link" href="${A.hrefWith({ view: null, type: null, status: null, pillar: null, owner: null, q: null })}">Clear Filters</a></p></div>`}
-        </section>`;
+        </section>
+        </details>`;
     },
     mount: function (view, ctx) {
       var panel = view.querySelector("[data-website-inquiries]");
       var canEdit = ctx.can("edit");
       var refresh = panel.querySelector("[data-inquiry-refresh]");
       var older = panel.querySelector("[data-inquiry-older]");
+      var inquirySearch = panel.querySelector("[data-inquiry-search]");
+      var inquiryTerm = inquirySearch.elements.namedItem("q");
+      inquirySearch.addEventListener("submit", function (event) {
+        event.preventDefault();
+        panel.dataset.search = inquiryTerm.value.trim();
+        loadWebsiteInquiries(panel, canEdit);
+      });
+      inquiryTerm.addEventListener("input", function () {
+        if (!inquiryTerm.value && panel.dataset.search) {
+          panel.dataset.search = "";
+          loadWebsiteInquiries(panel, canEdit);
+        }
+      });
       var filters = panel.querySelector("[data-inquiry-filters]");
       filters.addEventListener("change", function () { loadWebsiteInquiries(panel, canEdit); });
       refresh.addEventListener("click", function () { loadWebsiteInquiries(panel, canEdit); });

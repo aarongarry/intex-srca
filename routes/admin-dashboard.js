@@ -50,13 +50,14 @@ async function overdueInquiries() {
 
 // Read the same inquiry records as the dashboard, with messages available to staff only.
 router.get("/inquiries", async (req, res) => {
-  const { before, status, mine } = req.query;
+  const { before, status, mine, q } = req.query;
   if (before !== undefined &&
       (typeof before !== "string" || !/^\d{1,10}$/.test(before) || Number(before) > 2147483647)) {
     return res.status(400).json({ error: "Invalid inquiry page." });
   }
   if ((status !== undefined && (typeof status !== "string" || !status || status.length > 40 || status.includes("\0"))) ||
-      (mine !== undefined && mine !== "1")) {
+      (mine !== undefined && mine !== "1") ||
+      (q !== undefined && (typeof q !== "string" || q.length > 255 || q.includes("\0")))) {
     return res.status(400).json({ error: "Invalid inquiry filters." });
   }
   const pageSize = 25;
@@ -69,6 +70,14 @@ router.get("/inquiries", async (req, res) => {
       "v.account_status as status", "i.message", ts("v.submitted_at").wrap("(", ") as received"));
   if (status !== undefined) query.where("v.account_status", status);
   if (mine === "1") query.where("v.owner_user_id", req.user.id);
+  if (q?.trim()) {
+    const term = q.trim();
+    // Treat search as literal text, including percent signs and underscores.
+    query.whereRaw(
+      "(strpos(lower(v.contact_name), lower(?)) > 0 OR strpos(lower(v.email), lower(?)) > 0 OR strpos(lower(v.account_name), lower(?)) > 0)",
+      [term, term, term]
+    );
+  }
   if (before !== undefined) query.where("v.inquiry_id", "<", Number(before));
 
   const rows = await query;

@@ -509,10 +509,9 @@
   justify-content: space-between;
   gap: 8px 16px;
 }
-.website-inbox__header h2, .crm-sample-title { font-size: 1.25rem; }
+.website-inbox__header h2 { font-size: 1.25rem; }
 .website-inbox__list:not(:empty), .website-inbox [data-inquiry-older],
 .website-inbox__status:not(:empty) { margin-top: 12px; }
-.crm-sample-title { margin: 24px 0 8px; }
 
 .website-inquiry { border-top: 1px solid var(--line); }
 .website-inquiry > summary {
@@ -919,3 +918,13 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
   gap: 8px;
   min-height: 44px;
 }
+
+
+.website-inbox__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.website-inbox__search .field { flex: 1 1 220px; }
