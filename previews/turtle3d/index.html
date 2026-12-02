@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SR&amp;C · Low-poly turtle dive (preview)</title>
+<style>
+  /* Colours borrowed from the website's tokens so the preview reads as SR&C. */
+  :root { --paper: #F7F1E5; --forest: #1E4A34; --moss: #5E7F4C; --sand: #E9DCC4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #06202e; color: var(--paper); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  /* The page itself is only a tall scroll track: scroll position drives the dive. */
+  .track { height: 700vh; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .tag { position: fixed; top: 18px; left: 22px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; text-shadow: 0 1px 6px rgb(0 0 0 / .35); }
+  .caption { position: fixed; left: 40px; bottom: 44px; max-width: 420px; text-shadow: 0 2px 14px rgb(0 0 0 / .35); transition: opacity .5s; }
+  .caption h1 { font-family: ui-serif, Georgia, serif; font-weight: 600; font-size: clamp(28px, 3.4vw, 46px); margin: 0 0 6px; line-height: 1.05; }
+  .caption p { margin: 0; font-size: 16px; opacity: .85; }
+  .gauge { position: fixed; right: 34px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+  .gauge__bar { width: 3px; height: 38vh; background: rgb(247 241 229 / .25); border-radius: 2px; position: relative; }
+  .gauge__fill { position: absolute; left: 0; top: 0; width: 100%; background: var(--paper); border-radius: 2px; }
+  .gauge__num { font-size: 13px; letter-spacing: .06em; min-width: 52px; text-align: right; }
+  .controls { position: fixed; top: 12px; right: 18px; display: flex; gap: 8px; }
+  .controls button { font: inherit; font-size: 13px; color: var(--paper); background: rgb(30 74 52 / .55); border: 1px solid rgb(247 241 229 / .4); border-radius: 999px; padding: 7px 14px; cursor: pointer; backdrop-filter: blur(6px); }
+  .controls button[aria-pressed="true"] { background: var(--paper); color: var(--forest); }
+  .hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 13px; opacity: .8; animation: bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translate(-50%, 6px); } }
+  .err { position: fixed; inset: 0; display: grid; place-items: center; padding: 40px; text-align: center; background: #06202e; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div class="track"></div>
+<canvas id="scene"></canvas>
+<div class="tag">SR&amp;C · 3D preview, not part of the website</div>
+<div class="controls">
+  <button type="button" id="wire" aria-pressed="false">Show wireframe</button>
+</div>
+<div class="caption" id="caption"><h1>A low-poly sea turtle</h1><p>Drag to turn it · scroll to dive</p></div>
+<div class="gauge" aria-hidden="true"><span class="gauge__num" id="depth">0 m</span><div class="gauge__bar"><div class="gauge__fill" id="depthFill"></div></div></div>
+<div class="hint" id="hint">Scroll to dive ↓</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ------------------------------------------------------------------ helpers */
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+// Piecewise-smooth keyframes: [[p, value], ...] so each camera move is easy to tune.
+function keys(p, list) {
+  if (p <= list[0][0]) return list[0][1];
+  for (let i = 1; i < list.length; i++) {
+    if (p <= list[i][0]) return lerp(list[i - 1][1], list[i][1], smooth(list[i - 1][0], list[i][0], p));
+  }
+  return list[list.length - 1][1];
+}
+// Deterministic hash, so shared vertices get the same jitter and the mesh never cracks.
+const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+function noise2(x, z) { // smooth value noise for the seabed
+  const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  const a = hash(xi, 0, zi), b = hash(xi + 1, 0, zi), c = hash(xi, 0, zi + 1), d = hash(xi + 1, 0, zi + 1);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v) * 2 - 1;
+}
+
+/* ------------------------------------------------------------------ renderer */
+const canvas = document.getElementById('scene');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (e) {
+  document.body.insertAdjacentHTML('beforeend', '<div class="err">WebGL is not available in this browser, so the 3D preview cannot run.</div>');
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 600);
+scene.fog = new THREE.FogExp2(0xdfe9e4, 0.006);
+
+// Shared uniforms: one clock and one "how strong is the rippling light" value for every material.
+const U = { uTime: { value: 0 }, uCaust: { value: 0 } };
+
+/* ------------------------------------------------------------------ waves */
+// The same wave sum runs in the ocean shader and here in JS, so the floating turtle bobs on the real surface.
+const WAVES = [[1, .2, .35, 14, 1.1], [.3, 1, .22, 9, 1.4], [-.7, .6, .12, 5, 1.9], [.9, -.5, .07, 3, 2.4]].map(([x, z, a, l, s]) => {
+  const n = Math.hypot(x, z); return { x: x / n, z: z / n, a, k: Math.PI * 2 / l, s };
+});
+const waveH = (x, z, t) => WAVES.reduce((h, w) => h + w.a * Math.sin((w.x * x + w.z * z) * w.k + t * w.s), 0);
+const WAVE_GLSL = `
+  float waveH(vec2 p, float t) {
+    float h = 0.0;
+    ${WAVES.map(w => `h += ${w.a.toFixed(3)} * sin(dot(vec2(${w.x.toFixed(4)}, ${w.z.toFixed(4)}), p) * ${w.k.toFixed(4)} + t * ${w.s.toFixed(3)});`).join('\n    ')}
+    return h;
+  }`;
+
+// Classic tileable caustic pattern: the bright wobbling net of light seen on a sunny seabed.
+const CAUSTIC_GLSL = `
+  float caustic(vec2 uv, float t) {
+    vec2 p = mod(uv * 6.28318, 6.28318) - 250.0;
+    vec2 i = p; float c = 1.0; float inten = 0.005;
+    for (int n = 0; n < 4; n++) {
+      float tt = t * (1.0 - (3.5 / float(n + 1)));
+      i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
+      c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
+    }
+    c /= 4.0; c = 1.17 - pow(c, 1.4);
+    return pow(abs(c), 8.0);
+  }`;
+
+// Adds rippling light to any standard material: brightest on upward faces, fading with depth.
+function withCaustics(mat, strength = 1) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uCaust = U.uCaust;
+    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uTime; uniform float uCaust; varying vec3 vWPos;\n' + CAUSTIC_GLSL + '\n' +
+      sh.fragmentShader.replace('#include <opaque_fragment>', `
+        vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+        float cu = caustic(vWPos.xz * 0.085 + vWPos.y * 0.015, uTime * 0.45);
+        float under = smoothstep(0.1, -0.6, vWPos.y) * exp(vWPos.y * 0.028);
+        outgoingLight += vec3(0.78, 0.97, 1.0) * cu * uCaust * under * clamp(wN.y * 0.6 + 0.4, 0.0, 1.0) * ${strength.toFixed(2)};
+        #include <opaque_fragment>`);
+  };
+  return mat;
+}
+
+/* ------------------------------------------------------------------ the turtle */
+// Built from a few primitives with flat shading and slightly jittered vertices: the low-poly look.
+function jitter(geo, amt, keep = () => true) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (!keep(x, y, z)) continue;
+    const r = (hash(+x.toFixed(3), +y.toFixed(3), +z.toFixed(3)) - .5) * amt;
+    p.setXYZ(i, x * (1 + r), y * (1 + r * .6), z * (1 + r));
+  }
+  return geo;
+}
+// Colours each triangle on its own, so neighbouring facets read as separate shell plates.
+function faceColours(geo, pick) {
+  geo = geo.index ? geo.toNonIndexed() : geo;
+  const p = geo.attributes.position, cols = new Float32Array(p.count * 3), c = new THREE.Color(), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    v.set((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3);
+    pick(v, c);
+    for (let k = 0; k < 3; k++) c.toArray(cols, (i + k) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const matShell = withCaustics(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .62, metalness: 0 }));
+const matSkin = withCaustics(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .8 }));
+const matBelly = withCaustics(new THREE.MeshStandardMaterial({ color: 0xE9DCC4, flatShading: true, roughness: .9 }));
+const matEye = new THREE.MeshStandardMaterial({ color: 0x111511, roughness: .25 });
+const turtleMats = [matShell, matSkin, matBelly, matEye];
+
+const shellTones = ['#1E4A34', '#24563C', '#2E6444', '#3B6E47', '#4F7A47'].map(h => new THREE.Color(h));
+const skinTones = ['#5E7F4C', '#6B8B55', '#7A9862', '#557446', '#C9B98F'].map(h => new THREE.Color(h));
+
+function buildTurtle() {
+  const turtle = new THREE.Group();   // moved and pointed along the swim path
+  const body = new THREE.Group();     // bobs inside it with each stroke
+  turtle.add(body);
+
+  // Shell: the top half of a coarse sphere, flattened and stretched, with plate-like colour patches.
+  let shell = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  jitter(shell, .12, (x, y) => y > .05);
+  shell.scale(1.05, .5, 1.32);
+  shell = faceColours(shell, (v, c) => {
+    const rim = v.y < .14;                                   // the marginal plates along the edge
+    const ring = Math.floor(Math.atan2(v.x, v.z) / (Math.PI / 3) + 6);
+    const band = Math.floor(v.y * 7);
+    const pick = rim ? 4 : (ring + band) % 4;
+    c.copy(shellTones[pick]).offsetHSL(0, 0, (hash(v.x, v.y, v.z) - .5) * .05);
+  });
+  const shellMesh = new THREE.Mesh(shell, matShell);
+  shellMesh.position.y = .02;
+  body.add(shellMesh);
+
+  // Belly plate (plastron): a flatter, sand-coloured bowl underneath.
+  const belly = new THREE.SphereGeometry(1, 10, 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+  belly.scale(.92, .2, 1.2);
+  body.add(new THREE.Mesh(belly, matBelly));
+
+  const skin = g => faceColours(g, (v, c) => c.copy(skinTones[Math.floor(hash(v.x, v.y, v.z) * 4.6)]));
+
+  // Neck and head.
+  const neck = new THREE.CylinderGeometry(.24, .32, .6, 7, 1);
+  neck.rotateX(Math.PI / 2 - .25);
+  const neckMesh = new THREE.Mesh(skin(neck), matSkin);
+  neckMesh.position.set(0, .02, 1.3);
+  body.add(neckMesh);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, .08, 1.55);
+  body.add(headPivot);
+  const head = jitter(new THREE.IcosahedronGeometry(.36, 1), .1);
+  head.scale(.85, .72, 1.18);
+  const headMesh = new THREE.Mesh(skin(head), matSkin);
+  headMesh.position.set(0, .03, .22);
+  headPivot.add(headMesh);
+  const eyeGeo = new THREE.IcosahedronGeometry(.055, 0);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, matEye);
+    eye.position.set(s * .23, .12, .36);
+    headPivot.add(eye);
+  }
+
+  // Tail.
+  const tail = new THREE.ConeGeometry(.12, .45, 5);
+  tail.rotateX(-Math.PI / 2);
+  const tailMesh = new THREE.Mesh(skin(tail), matSkin);
+  tailMesh.position.set(0, -.02, -1.45);
+  body.add(tailMesh);
+
+  // Flippers: flat extruded outlines, swept back. Each hangs from a shoulder pivot the animation rotates.
+  function flipperGeo(side, front) {
+    const s = new THREE.Shape(), x = v => v * side;
+    if (front) {
+      s.moveTo(0, -.22); s.quadraticCurveTo(x(1.05), -.5, x(2.05), .9); s.quadraticCurveTo(x(1.15), .36, 0, .26);
+    } else {
+      s.moveTo(0, -.16); s.quadraticCurveTo(x(.5), -.08, x(.8), .5); s.quadraticCurveTo(x(.36), .46, 0, .2);
+    }
+    const g = new THREE.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelThickness: .035, bevelSize: .03, bevelSegments: 1, curveSegments: 4 });
+    g.translate(0, 0, -.035);
+    g.rotateX(-Math.PI / 2);                 // lay the outline flat: shape y becomes "backwards"
+    return skin(g);
+  }
+  const flippers = [];
+  for (const [side, front, pos, yaw] of [
+    [-1, true, [-.78, -.02, .72], 0], [1, true, [.78, -.02, .72], 0],
+    [-1, false, [-.62, -.05, -.95], .5], [1, false, [.62, -.05, -.95], -.5],
+  ]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(...pos);
+    pivot.rotation.y = yaw;
+    const inner = new THREE.Group();         // inner group is what flaps, so the rest yaw stays put
+    inner.add(new THREE.Mesh(flipperGeo(side, front), matSkin));
+    pivot.add(inner);
+    body.add(pivot);
+    flippers.push({ inner, side, front });
+  }
+
+  turtle.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return { turtle, body, headPivot, flippers };
+}
+const T = buildTurtle();
+scene.add(T.turtle);
+
+/* ------------------------------------------------------------------ sky */
+const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color('#7FB4C4') }, horizon: { value: new THREE.Color('#F3E9D6') } },
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 top; uniform vec3 horizon; varying vec3 vDir;
+    void main(){ float h = clamp(vDir.y, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.55)), 1.0);
+    #include <colorspace_fragment>
+    }`,
+}));
+scene.add(sky);
+
+/* ------------------------------------------------------------------ ocean surface */
+const OCEAN = 300, OCEAN_SEG = 150, CELL = OCEAN / OCEAN_SEG;
+const oceanGeo = new THREE.PlaneGeometry(OCEAN, OCEAN, OCEAN_SEG, OCEAN_SEG);
+oceanGeo.rotateX(-Math.PI / 2);
+const oceanMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide, transparent: true, fog: false,
+  uniforms: {
+    uTime: U.uTime,
+    uSun: { value: new THREE.Vector3(.35, .8, -.5).normalize() },
+    uDeep: { value: new THREE.Color('#0F4E5A') }, uShallow: { value: new THREE.Color('#2C8A88') },
+    uSky: { value: new THREE.Color('#D9E8E2') }, uUnder: { value: new THREE.Color('#1D6F7C') },
+    uFogColor: { value: new THREE.Color() }, uFogDensity: { value: 0 },
+  },
+  vertexShader: WAVE_GLSL + `
+    uniform float uTime; varying vec3 vW; varying float vH;
+    void main() {
+      vec4 w = modelMatrix * vec4(position, 1.0);
+      vH = waveH(w.xz, uTime);
+      w.y += vH;
+      vW = w.xyz;
+      gl_Position = projectionMatrix * viewMatrix * w;
+    }`,
+  fragmentShader: `
+    uniform vec3 uSun, uDeep, uShallow, uSky, uUnder, uFogColor; uniform float uFogDensity, uTime;
+    varying vec3 vW; varying float vH;
+    void main() {
+      // Normal from screen-space derivatives: one flat normal per triangle, the low-poly facet look.
+      vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+      if (n.y < 0.0) n = -n;
+      vec3 v = normalize(cameraPosition - vW);
+      vec3 col; float alpha;
+      if (gl_FrontFacing) {
+        float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+        col = mix(uDeep, uShallow, clamp(0.5 + vH * 0.9, 0.0, 1.0));
+        col = mix(col, uSky, fres * 0.75);
+        col += vec3(1.0, 0.96, 0.86) * pow(max(dot(reflect(-v, n), uSun), 0.0), 70.0) * 0.9;
+        col += vec3(0.92) * smoothstep(0.42, 0.7, vH) * 0.35;        // pale crests
+        alpha = mix(0.62, 0.96, fres);
+      } else {
+        // From below: a bright "window" straight up, mirror-dark at shallow angles (Snell's window).
+        float up = -v.y;
+        float window = smoothstep(0.55, 0.8, up);
+        float shimmer = 0.5 + 0.5 * sin((n.x + n.z) * 40.0 + uTime * 2.0);
+        col = mix(uUnder * 0.55, vec3(0.78, 0.95, 0.96), window) + shimmer * 0.08 * window;
+        alpha = 1.0;
+      }
+      float d = length(cameraPosition - vW);
+      float f = 1.0 - exp(-uFogDensity * uFogDensity * d * d);
+      gl_FragColor = vec4(mix(col, uFogColor, f), alpha);
+      #include <colorspace_fragment>
+    }`,
+});
+const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+ocean.renderOrder = 2;
+scene.add(ocean);
+
+/* ------------------------------------------------------------------ seabed */
+const REST = new THREE.Vector3(0, 0, -64);   // where the turtle settles
+const bedH = (x, z) => {
+  const calm = smooth(3, 11, Math.hypot(x - REST.x, z - REST.z));
+  return -41 + (noise2(x * .08, z * .08) * 1.8 + noise2(x * .25, z * .25) * .6) * (.25 + .75 * calm) + Math.max(0, Math.abs(x) - 30) * .15;
+};
+REST.y = bedH(REST.x, REST.z) + .55;
+
+const bedGeo = new THREE.PlaneGeometry(220, 220, 90, 90);
+bedGeo.rotateX(-Math.PI / 2);
+bedGeo.translate(0, 0, -50);
+{
+  const p = bedGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, bedH(p.getX(i), p.getZ(i)));
+}
+const sandTones = ['#C9B98F', '#BDAE84', '#D3C49B', '#B3A77F'].map(h => new THREE.Color(h));
+const bed = new THREE.Mesh(faceColours(bedGeo, (v, c) => c.copy(sandTones[Math.floor(hash(v.x, 0, v.z) * 3.99)])),
+  withCaustics(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }), 1.6));
+scene.add(bed);
+
+// Rocks, a little coral in brand-ish warm colours, and swaying seagrass around the resting spot.
+const seabedThings = new THREE.Group();
+scene.add(seabedThings);
+const rockMat = withCaustics(new THREE.MeshStandardMaterial({ color: 0x6E7A6B, flatShading: true, roughness: 1 }), 1.2);
+for (let i = 0; i < 46; i++) {
+  const a = hash(i, 1, 2) * Math.PI * 2, r = 11 + hash(i, 3, 4) * 42;  // keep the resting spot clear
+  const x = REST.x + Math.cos(a) * r, z = REST.z + 8 + Math.sin(a) * r;
+  const s = .5 + hash(i, 5, 6) * 2.2;
+  const g = jitter(new THREE.DodecahedronGeometry(1, 0), .35);
+  const m = new THREE.Mesh(g, rockMat);
+  m.scale.set(s * 1.3, s * .7, s);
+  m.rotation.set(hash(i, 7, 8) * 3, hash(i, 9, 1) * 3, 0);
+  m.position.set(x, bedH(x, z) + s * .2, z);
+  seabedThings.add(m);
+}
+const coralCols = [0xD8A74A, 0xD9735C, 0xE8C27A, 0x9C5F7A];
+for (let i = 0; i < 22; i++) {
+  const a = hash(i, 11, 2) * Math.PI * 2, r = 6 + hash(i, 13, 4) * 22;
+  const x = REST.x + Math.cos(a) * r, z = REST.z + Math.sin(a) * r;
+  const cluster = new THREE.Group();
+  const mat = withCaustics(new THREE.MeshStandardMaterial({ color: coralCols[i % 4], flatShading: true, roughness: .8 }), 1.2);
+  for (let k = 0; k < 4; k++) {
+    const g = new THREE.IcosahedronGeometry(.35 + hash(i, k, 3) * .4, 0);
+    const m = new THREE.Mesh(g, mat);
+    m.position.set((hash(i, k, 5) - .5) * 1.1, hash(i, k, 6) * .7, (hash(i, k, 7) - .5) * 1.1);
+    cluster.add(m);
+  }
+  cluster.position.set(x, bedH(x, z), z);
+  seabedThings.add(cluster);
+}
+const GRASS = 420;
+const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(.13, 1.1, 2).translate(0, .55, 0),
+  withCaustics(new THREE.MeshStandardMaterial({ color: 0x7FA266, flatShading: true, roughness: .8, side: THREE.DoubleSide }), .8), GRASS);
+const grassBase = [];
+for (let i = 0; i < GRASS; i++) {
+  const a = hash(i, 21, 2) * Math.PI * 2, r = 2.5 + Math.pow(hash(i, 23, 4), .7) * 26;
+  const x = REST.x + Math.cos(a) * r, z = REST.z + Math.sin(a) * r;
+  grassBase.push({ x, z, y: bedH(x, z) - .05, s: .45 + hash(i, 25, 6) * .8, ph: hash(i, 27, 8) * 6.28 });
+}
+seabedThings.add(grass);
+const dummy = new THREE.Object3D();
+function swayGrass(t) {
+  for (let i = 0; i < GRASS; i++) {
+    const g = grassBase[i];
+    dummy.position.set(g.x, g.y, g.z);
+    dummy.rotation.set(Math.sin(t * .9 + g.ph) * .25, 0, Math.cos(t * .7 + g.ph) * .2);
+    dummy.scale.setScalar(g.s);
+    dummy.updateMatrix();
+    grass.setMatrixAt(i, dummy.matrix);
+  }
+  grass.instanceMatrix.needsUpdate = true;
+}
+
+/* ------------------------------------------------------------------ light rays */
+const rayMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+  uniforms: { uTime: U.uTime, uRays: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform float uTime, uRays; varying vec2 vUv;
+    void main(){
+      float edge = pow(sin(vUv.x * 3.14159), 2.0);
+      float fall = pow(vUv.y, 1.6);
+      float flick = 0.55 + 0.45 * sin(uTime * 0.7 + vUv.x * 5.0 + gl_FragCoord.x * 0.0005);
+      gl_FragColor = vec4(vec3(0.7, 0.93, 0.95) * edge * fall * flick * uRays * 0.3, 1.0);
+    }`,
+});
+const rays = new THREE.Group();
+scene.add(rays);
+for (let i = 0; i < 14; i++) {
+  const w = 1.5 + hash(i, 31, 1) * 3.5;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 55).translate(0, -27.5, 0), rayMat);
+  m.userData = { ox: (hash(i, 33, 2) - .5) * 44, oz: (hash(i, 35, 3) - .5) * 44, tilt: (hash(i, 37, 4) - .5) * .35 };
+  rays.add(m);
+}
+
+/* ------------------------------------------------------------------ marine snow + bubbles */
+const SNOW = 2200, snowPos = new Float32Array(SNOW * 3);
+for (let i = 0; i < SNOW; i++) {
+  snowPos[i * 3] = (hash(i, 41, 1) - .5) * 70;
+  snowPos[i * 3 + 1] = -hash(i, 43, 2) * 44;
+  snowPos[i * 3 + 2] = 10 - hash(i, 45, 3) * 90;
+}
+const snow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(snowPos, 3)),
+  new THREE.PointsMaterial({ color: 0xD8F0EC, size: .07, transparent: true, opacity: .55, depthWrite: false }));
+scene.add(snow);
+
+const BUB = 160;
+const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
+  new THREE.MeshStandardMaterial({ color: 0xDFF6F4, emissive: 0x6FB7B5, emissiveIntensity: .35, transparent: true, opacity: .55, roughness: .15, flatShading: true }), BUB);
+bubbles.frustumCulled = false;
+scene.add(bubbles);
+const bub = Array.from({ length: BUB }, () => ({ live: false, p: new THREE.Vector3(), v: new THREE.Vector3(), r: .05, age: 0, ph: 0 }));
+let bubNext = 0;
+function spawnBubble(at, spread, up, r) {
+  const b = bub[bubNext = (bubNext + 1) % BUB];
+  b.live = true; b.age = 0; b.r = r; b.ph = Math.random() * 6.28;
+  b.p.copy(at).add(new THREE.Vector3((Math.random() - .5) * spread, (Math.random() - .5) * spread, (Math.random() - .5) * spread));
+  b.v.set((Math.random() - .5) * .4, up, (Math.random() - .5) * .4);
+}
+
+/* ------------------------------------------------------------------ lights */
+const hemi = new THREE.HemisphereLight(0xEAF4EE, 0x2B5B4A, 1.4);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xFFF4DE, 2.2);
+sun.position.set(20, 40, -25);
+scene.add(sun);
+// Soft fill that travels with the camera: keeps the turtle readable as the water darkens.
+const fill = new THREE.PointLight(0xBFEFEA, 0, 30, 1.2);
+scene.add(fill);
+
+/* ------------------------------------------------------------------ the swim path */
+// Floats at the surface, dives forward and down, swings in a gentle S, settles on the seabed.
+const path = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, .15, 0), new THREE.Vector3(0, .05, -3), new THREE.Vector3(0, -2.6, -7.5),
+  new THREE.Vector3(2.2, -8, -13), new THREE.Vector3(6, -15, -21), new THREE.Vector3(2, -23, -31),
+  new THREE.Vector3(-4, -30, -41), new THREE.Vector3(-2.5, -36, -52), new THREE.Vector3(REST.x, REST.y + 1.2, REST.z + 4),
+  REST.clone(),
+], false, 'centripetal');
+
+/* ------------------------------------------------------------------ scroll, drag, captions */
+let pTarget = 0, pNow = 0;
+const readScroll = () => { const max = document.documentElement.scrollHeight - innerHeight; pTarget = max > 0 ? clamp(scrollY / max) : 0; };
+addEventListener('scroll', readScroll, { passive: true });
+readScroll(); pNow = pTarget;
+
+let dragYaw = 0, dragH = 0, dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.classList.add('dragging'); canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  dragYaw -= (e.clientX - lastX) * .008;
+  dragH = clamp(dragH + (e.clientY - lastY) * .02, -2, 4);
+  lastX = e.clientX; lastY = e.clientY;
+});
+const endDrag = () => { dragging = false; canvas.classList.remove('dragging'); };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+// Wheel over the canvas still scrolls the page (the canvas is fixed, so pass it through).
+canvas.addEventListener('wheel', e => { scrollBy(0, e.deltaY); e.preventDefault(); }, { passive: false });
+
+document.getElementById('wire').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', on);
+  e.currentTarget.textContent = on ? 'Hide wireframe' : 'Show wireframe';
+  turtleMats.forEach(m => { m.wireframe = on; });
+});
+
+const STAGES = [
+  [0, 'A low-poly sea turtle', 'Drag to turn it · scroll to dive'],
+  [.17, 'The dive', 'Through a moving ocean surface'],
+  [.4, 'Rippling light', 'Caustics and light rays from the surface'],
+  [.74, 'The deep', 'The haze thickens the further down it goes'],
+  [.95, 'Resting on the seabed', 'Scroll back up to swim it up again'],
+];
+const capEl = document.getElementById('caption'), hint = document.getElementById('hint');
+let stageShown = -1;
+function setCaption(p) {
+  let s = 0; STAGES.forEach(([at], i) => { if (p >= at) s = i; });
+  if (s === stageShown) return;
+  stageShown = s;
+  capEl.style.opacity = 0;
+  setTimeout(() => { capEl.innerHTML = `<h1>${STAGES[s][1]}</h1><p>${STAGES[s][2]}</p>`; capEl.style.opacity = 1; }, 250);
+}
+
+/* ------------------------------------------------------------------ colours by depth */
+const C = (h) => new THREE.Color(h);
+const fogAbove = C('#E4ECE6'), fogShallow = C('#2E8C96'), fogDeep = C('#06202E');
+const hemiSkyAbove = C('#EAF4EE'), hemiSkyUnder = C('#7CC6C9'), hemiGroundAbove = C('#2B5B4A'), hemiGroundUnder = C('#0B2F3A');
+const tmpC = new THREE.Color();
+
+/* ------------------------------------------------------------------ frame loop */
+const clock = new THREE.Clock();
+let flapPhase = 0, wasUnder = false, lastPos = new THREE.Vector3(0, .15, 0), bubbleDist = 0, prevPathT = 0;
+const v3 = new THREE.Vector3(), tangent = new THREE.Vector3(), look = new THREE.Vector3();
+const depthEl = document.getElementById('depth'), fillEl = document.getElementById('depthFill');
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  U.uTime.value = t;
+  pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3.2));   // eased follow, so scrolling feels like swimming
+  const p = pNow;
+
+  // --- turtle position along the path
+  const pathT = smooth(0, 1, clamp((p - .17) / (.97 - .17))) * .5 + clamp((p - .17) / (.97 - .17)) * .5;
+  path.getPointAt(clamp(pathT), v3);
+  if (pathT <= .001) v3.y = waveH(v3.x, v3.z, t) + .12;     // floating: ride the real waves
+  else if (pathT < .06) v3.y = Math.min(v3.y, lerp(waveH(v3.x, v3.z, t) + .12, v3.y, pathT / .06));
+  T.turtle.position.copy(v3);
+
+  // Facing: along the path; levels out as it settles on the seabed.
+  path.getTangentAt(clamp(Math.max(pathT, .002), 0, .999), tangent);
+  const settle = smooth(.9, 1, pathT);
+  tangent.y *= (1 - settle);
+  if (pathT < .01) tangent.set(0, 0, -1);
+  tangent.normalize();
+  look.copy(v3).add(tangent);
+  T.turtle.lookAt(look);
+  T.turtle.rotateZ(Math.sin(t * .6) * .05 + (pathT > .2 && pathT < .85 ? Math.sin(pathT * 9) * .18 : 0)); // gentle banking
+
+  // --- flippers: power stroke down and back, faster when it is covering ground
+  const speed = Math.abs(pathT - prevPathT) / Math.max(dt, 1e-3);
+  prevPathT = pathT;
+  const resting = settle;
+  flapPhase += dt * lerp(2.1 + Math.min(speed * 30, 4), .6, resting);
+  const amp = lerp(1, .18, resting);
+  for (const f of T.flippers) {
+    if (f.front) {
+      const s = Math.sin(flapPhase);
+      f.inner.rotation.z = f.side * (s * .55 * amp + .05);
+      f.inner.rotation.y = -f.side * Math.cos(flapPhase) * .28 * amp;
+      f.inner.rotation.x = Math.cos(flapPhase) * .35 * amp;
+    } else {
+      const s = Math.sin(flapPhase + 1.4);
+      f.inner.rotation.z = f.side * s * .22 * amp;
+      f.inner.rotation.y = f.side * Math.cos(flapPhase + 1.4) * .25 * amp;
+    }
+  }
+  T.body.position.y = Math.cos(flapPhase) * .06 * amp;
+  T.body.rotation.x = Math.sin(flapPhase) * .04 * amp;
+  T.headPivot.rotation.x = Math.sin(flapPhase * .5) * .07 + resting * .18;
+  T.headPivot.rotation.y = Math.sin(t * .4) * .12 * (1 - resting * .5);
+
+  // --- camera: orbit at the top (drag to turn), then a chase camera that changes angle on the way down
+  const k = smooth(.13, .3, p);
+  const orbitYaw = .7 + t * .07 + dragYaw;
+  const chaseYaw = keys(p, [[.3, .55], [.5, 1.35], [.7, -.7], [.9, .35], [1, .65]]);
+  let dy = Math.atan2(Math.sin(chaseYaw - orbitYaw), Math.cos(chaseYaw - orbitYaw));
+  const yaw = orbitYaw + dy * k;
+  const camH = lerp(2.4 + dragH, keys(p, [[.3, 1.9], [.42, 1.2], [.5, -2.7], [.6, -2.2], [.72, 1.4], [.9, 3.1], [1, 3.7]]), k);
+  const R = lerp(6.8, keys(p, [[.3, 6.6], [.6, 7.4], [.9, 8.2], [1, 8.8]]), k);
+  camera.position.set(v3.x + Math.sin(yaw) * R, v3.y + camH, v3.z + Math.cos(yaw) * R);
+  if (camera.position.y < bedH(camera.position.x, camera.position.z) + 1.2) camera.position.y = bedH(camera.position.x, camera.position.z) + 1.2;
+  camera.lookAt(v3.x + tangent.x * 1.2 * k, v3.y + .25, v3.z + tangent.z * 1.2 * k);
+
+  // --- above or below the surface?
+  const surf = waveH(camera.position.x, camera.position.z, t);
+  const under = camera.position.y < surf;
+  const depth = Math.max(0, -camera.position.y);
+  const deep = smooth(0, 40, depth);
+  if (under) {
+    tmpC.copy(fogShallow).lerp(fogDeep, deep);
+    scene.fog.color.copy(tmpC);
+    scene.fog.density = lerp(.02, .062, deep);
+    scene.background = tmpC;
+    hemi.color.copy(hemiSkyUnder).lerp(fogDeep, deep * .6);
+    hemi.groundColor.copy(hemiGroundUnder);
+    hemi.intensity = lerp(1.8, 1.1, deep);
+    sun.intensity = lerp(1.6, .5, deep);
+    U.uCaust.value = lerp(1.25, .55, deep);
+    rayMat.uniforms.uRays.value = lerp(1, .35, deep);
+    fill.intensity = lerp(6, 14, deep);
+  } else {
+    scene.fog.color.copy(fogAbove);
+    scene.fog.density = .006;
+    scene.background = null;
+    hemi.color.copy(hemiSkyAbove); hemi.groundColor.copy(hemiGroundAbove);
+    hemi.intensity = 1.4; sun.intensity = 2.2;
+    U.uCaust.value = .9;                       // the turtle's own underside still catches some light
+    rayMat.uniforms.uRays.value = 0;
+    fill.intensity = 0;
+  }
+  fill.position.copy(camera.position).lerp(v3, .35);
+  oceanMat.uniforms.uFogColor.value.copy(scene.fog.color);
+  oceanMat.uniforms.uFogDensity.value = scene.fog.density;
+  sky.visible = !under;
+  bed.visible = seabedThings.visible = snow.visible = rays.visible = under;
+  sky.position.copy(camera.position);
+  ocean.position.set(Math.round(camera.position.x / CELL) * CELL, 0, Math.round(camera.position.z / CELL) * CELL);
+
+  // Light rays hang from the surface around the turtle and turn to face the camera.
+  for (const r of rays.children) {
+    r.position.set(v3.x + r.userData.ox, 0, v3.z + r.userData.oz);
+    r.rotation.set(0, Math.atan2(camera.position.x - r.position.x, camera.position.z - r.position.z), r.userData.tilt);
+  }
+  snow.rotation.y = Math.sin(t * .05) * .03;
+  snow.position.y = Math.sin(t * .2) * .3;
+  if (under) swayGrass(t);
+
+  // --- bubbles: a splash as it breaks the surface, then a trail as it swims
+  const turtleUnder = v3.y < waveH(v3.x, v3.z, t) - .3;
+  if (turtleUnder && !wasUnder) for (let i = 0; i < 30; i++) spawnBubble(v3, 1.4, 1 + Math.random() * 2, .03 + Math.random() * .07);
+  wasUnder = turtleUnder;
+  bubbleDist += v3.distanceTo(lastPos);
+  lastPos.copy(v3);
+  if (turtleUnder && bubbleDist > .45) {
+    bubbleDist = 0;
+    const mouth = new THREE.Vector3(0, .2, 1.9).applyMatrix4(T.turtle.matrixWorld);
+    spawnBubble(mouth, .2, .9 + Math.random() * .6, .025 + Math.random() * .04);
+  }
+  if (resting > .95 && Math.random() < dt * .7) {   // the odd slow bubble while it rests
+    spawnBubble(new THREE.Vector3(0, .25, 1.9).applyMatrix4(T.turtle.matrixWorld), .1, .6, .05 + Math.random() * .04);
+  }
+  for (let i = 0; i < BUB; i++) {
+    const b = bub[i];
+    if (b.live) {
+      b.age += dt;
+      b.v.y = Math.min(b.v.y + dt * .8, 2.6);
+      b.p.addScaledVector(b.v, dt);
+      b.p.x += Math.sin(t * 3 + b.ph) * dt * .25;
+      if (b.p.y > waveH(b.p.x, b.p.z, t) - .05 || b.age > 14) b.live = false;
+    }
+    dummy.position.copy(b.p);
+    dummy.rotation.set(b.ph, t + b.ph, 0);
+    dummy.scale.setScalar(b.live ? b.r * (1 + Math.min(b.age, 3) * .12) : 0);
+    dummy.updateMatrix();
+    bubbles.setMatrixAt(i, dummy.matrix);
+  }
+  bubbles.instanceMatrix.needsUpdate = true;
+
+  // --- overlay
+  const tDepth = Math.max(0, -v3.y);
+  depthEl.textContent = `${tDepth.toFixed(0)} m`;
+  fillEl.style.height = `${clamp(tDepth / 41) * 100}%`;
+  hint.style.opacity = p > .03 ? 0 : .8;
+  setCaption(p);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  readScroll();
+});
+
+// Test hook: jump straight to a point in the dive without the eased follow.
+window.__dive = p => { const max = document.documentElement.scrollHeight - innerHeight; scrollTo(0, p * max); pTarget = pNow = p; };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
