@@ -63,7 +63,9 @@
       var status = e.status === "Approved" ? "approved" : e.status === "Rejected" ? "rejected" : "review";
       if (e.fixWaiting) status = "fixwaiting";
       items.push({ id: e.id, onPhone: false, project: e.project, type: e.type, date: e.date,
-        photos: e.photos, status: status, reviewNotes: e.reviewNotes, version: e.version, serverStatus: e.status });
+        photos: e.photos, status: status, reviewNotes: e.reviewNotes, version: e.version, serverStatus: e.status,
+        // What was reported (routes/field.js GET /entries), shown on the report page.
+        notes: e.notes, voice: e.voice || 0, metrics: e.metrics || [] });
     });
     // A fix waiting on the phone is shown on the report it changes.
     items.forEach(function (it) { if (fixesFor[it.id] && fixesFor[it.id].state === "waiting") it.status = "fixsaved"; });
@@ -119,14 +121,14 @@
     document.querySelector("[data-appbar]").innerHTML = String(html`
       <div class="appbar__row">
         <a class="appbar__brand" href="#/home" aria-label="SR&amp;C Field, home">${ui.raw(SRCA.MARK)}<span class="appbar__name">SR&amp;C Field</span></a>
-        ${me ? html`<span class="avatar appbar__me" aria-hidden="true">${ui.initials(me.name)}</span>` : ""}
+        ${me ? html`<a class="avatar appbar__me" href="#/account" aria-label="Your account: ${me.name}">${ui.initials(me.name)}</a>` : ""}
       </div>
       ${me ? html`<a class="pill pill--${p.cls}" href="#/sync" aria-label="${p.text}. Open Sync.">${icon(p.icon, { size: 18 })}<span aria-hidden="true">${p.text}</span>${icon("chevronRight", { size: 18, cls: "pill__chev" })}</a>` : ""}`);
   }
 
   // Three tabs so "New report" (the main job) sits in the exact centre of the bar.
-  // Sync isn't a tab: it opens from the status strip at the top (on every screen) and
-  // from the Home status card, which is where people look when they wonder "did it send?"
+  // Sync isn't a tab: it opens from the status bar at the top of every screen, which is
+  // where people look when they wonder "did it send?"
   var TABS = [
     { key: "home", label: "Home", icon: "home", href: "#/home" },
     { key: "new", label: "New report", icon: "plus", href: "#/new", big: true },
@@ -156,6 +158,8 @@
     { path: "entries/:id", screen: "entry", tab: "entries", live: true },
     { path: "entries/:id/fix", screen: "fix", tab: "entries" },
     { path: "sync", screen: "sync", tab: "sync", live: true },
+    // Opened from your initials (top right). Not a tab, so no tab is highlighted.
+    { path: "account", screen: "account", tab: null, live: true },
   ];
   var screens = {};
   function register(key, def) { screens[key] = def; }
