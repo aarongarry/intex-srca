@@ -131,6 +131,21 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 }
 .skip-link:focus { transform: none; }
 
+/* Staff preview of unpublished text (admin Content page). Pinned to the bottom so it never
+   covers the header, and in ochre so a preview can't be mistaken for the live site. */
+.preview-banner {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 200;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--ochre);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px; height: 1px;

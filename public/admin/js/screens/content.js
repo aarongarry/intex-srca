@@ -1,188 +1,184 @@
 /*
-  Content: manage the public website's pages.
+  Content: edit the public website's text.
 
-  - #/content         every page with its state (Published / Draft / Unpublished changes)
-  - #/content/home    editor: section fields on the left, a live preview on the right,
-                      version history in a side panel
+  - #/content         every editable page and its state (site text / draft / published)
+  - #/content/<key>   editor: the page's text grouped by section, a preview of the real page,
+                      and version history in a side panel
 
-  Why the editor reads js/data.js: the public site already renders from one content
-  object (window.SRCA_DATA). The editor loads that same file, so what staff edit here is
-  exactly what the home page shows: no second copy of the words to fall out of step.
+  Live data: /api/admin/content (routes/admin-content.js). Which text is editable is decided on
+  the server (lib/content-fields.js), so this screen just draws the form it's given.
 
-  Headline results are NOT editable text: they're calculated from approved field entries
-  (see Field review), so the editor shows them read-only with their "as of" date.
+  How saving works: "Save Draft" stores a new numbered version (not live). "Publish" makes the
+  newest version live on the public site. Old versions are kept and can be restored as a new
+  draft, so nothing is ever overwritten.
+
+  Not editable here on purpose: results numbers (they come from approved field entries), link
+  addresses and photo files.
 */
 (function () {
   "use strict";
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
-  var A = SRCA.admin, D = A.data, M = window.SRCA_MOCK;
+  var A = SRCA.admin;
+  var API = "/api/admin/content";
 
-  // Site images staff can choose from (the public site's own photos).
-  var IMAGES = [
-    { src: "assets/img/gizo-beach.webp", label: "Gizo beach" },
-    { src: "assets/img/hillside-coast.webp", label: "Hillside homes" },
-    { src: "assets/img/coast-guadalcanal.webp", label: "Guadalcanal coast" },
-    { src: "assets/img/sunset-sea.webp", label: "Sunset over the sea" },
-    { src: "assets/img/hillside-coast-800.webp", label: "Hillside homes (small)" },
-    { src: "assets/img/river-guadalcanal-800.webp", label: "Guadalcanal river" },
-    { src: "assets/img/plain-guadalcanal-800.webp", label: "Guadalcanal plains" },
-    { src: "assets/img/sunrise-gizo.webp", label: "Sunrise at Gizo" },
-  ];
+  var list = { pages: null, error: null, loading: false };
+  // The page being edited. `values` keeps what's typed, so a redraw never loses it.
+  var ed = { key: null, data: null, values: null, error: null, loading: false, dirty: false, previewVersion: null };
 
-  function pageBadge(p) {
-    if (p.status === "published") return html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}Published</span>`;
-    if (p.status === "draft") return html`<span class="badge badge--outline">${icon("edit", { size: 15 })}Draft · never published</span>`;
-    return html`<span class="badge badge--warning">${icon("clock", { size: 15 })}Unpublished changes</span>`;
+  function today() { return (A.shell() && A.shell().today) || new Date().toISOString().slice(0, 10); }
+  function when(iso) { return iso ? ui.when(iso, today()) : "—"; }
+
+  var STATE = {
+    "default": ["Site text · not edited", "info", "badge--outline"],
+    draft: ["Draft · not live yet", "edit", "badge--outline"],
+    changes: ["Unpublished changes", "clock", "badge--warning"],
+    published: ["Published", "checkCircle", "badge--success"],
+  };
+  function stateBadge(state) {
+    var m = STATE[state] || STATE["default"];
+    return html`<span class="badge ${m[2]}">${icon(m[1], { size: 15 })}${m[0]}</span>`;
   }
 
-  function page(key) { return M.pages.filter(function (p) { return p.key === key; })[0]; }
+  /* ---------- Leaving with unsaved changes ---------- */
+  window.addEventListener("beforeunload", function (e) {
+    if (ed.dirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+  // In-app links (sidebar, back link, sign out): ask first. Captured early so the app's own
+  // link handlers don't run if the user chooses to stay.
+  document.addEventListener("click", function (e) {
+    if (!ed.dirty) return;
+    var a = e.target.closest("a[href]");
+    if (!a || a.target === "_blank" || a.closest("dialog")) return;
+    if (window.confirm("Leave without saving? Your changes to this page will be lost.")) { ed.dirty = false; ed.values = null; }
+    else { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 
   /* ================= Pages list ================= */
+  function loadList() {
+    if (list.loading || list.pages) return;
+    list.loading = true;
+    SRCA.api.get(API).then(function (d) { list.pages = d.pages; list.error = null; },
+      function (err) { if (err.status !== 401) list.error = err.message; })
+      .then(function () { list.loading = false; if (ui.parseHash().path === "content") A.refresh(); });
+  }
+
+  function loading(what, error) {
+    if (error) return html`<section class="card empty">${icon("warning", { size: 28 })}<p><b>Couldn't load ${what}.</b> ${error}</p>
+      <button type="button" class="btn btn--compact btn--outline" data-retry>Try Again</button></section>`;
+    return html`<section class="card empty" aria-busy="true">${icon("clock", { size: 28 })}<p>Loading ${what}…</p></section>`;
+  }
+
   A.register("content", {
     title: "Content",
     render: function (ctx) {
+      var canEdit = ctx.can("edit");
       return html`
         <div class="page-head"><div>
           <h1 class="page-title">Content</h1>
-          <p class="page-sub">The public website's pages. Editors and Admins can change and publish them.</p>
+          <p class="page-sub">The public website's text. Editors and Admins can change it and publish it; results numbers come from approved field entries.</p>
         </div></div>
-        <section class="card">
+        ${!list.pages ? loading("the pages", list.error) : html`<section class="card">
           <div class="table-wrap">
             <table class="table">
               <caption class="visually-hidden">Public website pages</caption>
-              <thead><tr><th scope="col">Page</th><th scope="col">State</th><th scope="col">Last edited by</th><th scope="col">Edited</th><th scope="col">Live since</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><th scope="col">Page</th><th scope="col">State</th><th scope="col">Last saved</th><th scope="col">Live since</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
-                ${M.pages.map(function (p) {
+                ${list.pages.map(function (p) {
                   return html`<tr>
-                    <td><a href="#/content/${p.key}">${p.title}</a></td>
-                    <td>${pageBadge(p)}</td>
-                    <td>${D.user(p.editedBy).name}</td>
-                    <td class="nowrap">${ui.when(p.editedAt, M.meta.today)}</td>
-                    <td class="nowrap">${p.publishedAt ? ui.shortDate(p.publishedAt) : html`<span class="muted">Not live</span>`}</td>
-                    <td class="num"><a class="btn btn--compact btn--ghost" href="#/content/${p.key}" aria-label="${ctx.can("edit") ? "Edit" : "View"} ${p.title}">${icon(ctx.can("edit") ? "edit" : "eye", { size: 16 })}${ctx.can("edit") ? "Edit" : "View"}</a></td>
+                    <td><a href="#/content/${p.key}">${p.label}</a><div class="small muted">${p.path}</div></td>
+                    <td>${stateBadge(p.state)}</td>
+                    <td>${p.editedBy ? html`${p.editedBy}<div class="small muted">${when(p.editedAt)}</div>` : html`<span class="muted">Never edited here</span>`}</td>
+                    <td class="nowrap">${p.liveSince ? html`${ui.shortDate(p.liveSince)}<div class="small muted">version ${p.liveVersion}</div>` : html`<span class="muted">Site text</span>`}</td>
+                    <td class="num"><a class="btn btn--compact btn--ghost" href="#/content/${p.key}" aria-label="${canEdit ? "Edit" : "View"} ${p.label}">${icon(canEdit ? "edit" : "eye", { size: 16 })}${canEdit ? "Edit" : "View"}</a></td>
                   </tr>`;
                 })}
               </tbody>
             </table>
           </div>
-        </section>`;
+        </section>`}`;
+    },
+    mount: function (page) {
+      ed.dirty = false; ed.values = null;
+      loadList();
+      var retry = page.querySelector("[data-retry]");
+      if (retry) retry.addEventListener("click", function () { list.error = null; A.refresh(); });
     },
   });
 
   /* ================= Editor ================= */
-  function input(id, label, value, opts) {
-    opts = opts || {};
-    var ro = opts.readonly ? ui.raw("readonly") : "";
+  function loadPage(key, force) {
+    if (ed.loading || (!force && ed.key === key && ed.data)) return;
+    if (ed.key !== key) { ed.key = key; ed.data = null; ed.values = null; ed.dirty = false; ed.error = null; }
+    ed.loading = true;
+    SRCA.api.get(API + "/" + encodeURIComponent(key)).then(function (d) {
+      ed.data = d; ed.error = null;
+      if (force || !ed.values) { ed.values = startingValues(d); ed.dirty = false; }
+      ed.previewVersion = d.draft ? d.draft.version : d.liveVersion;
+    }, function (err) { if (err.status !== 401) ed.error = err.message; })
+      .then(function () { ed.loading = false; if (ui.parseHash().path === "content/" + key) A.refresh(); });
+  }
+
+  // Default text, then the live edits, then the newer draft (a draft holds every changed field).
+  function startingValues(d) {
+    var values = {};
+    var over = d.draft ? d.draft.fields : d.live;
+    d.sections.forEach(function (s) {
+      s.fields.forEach(function (f) { values[f.path] = Object.prototype.hasOwnProperty.call(over, f.path) ? over[f.path] : f.value; });
+    });
+    return values;
+  }
+
+  // How each kind of field appears in a text box, and how it's read back.
+  function toBox(f, v) { return f.kind === "lines" ? v.join("\n") : f.kind === "paragraphs" ? v.join("\n\n") : v; }
+  function fromBox(kind, text) {
+    if (kind === "lines") return text.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+    if (kind === "paragraphs") return text.split(/\n\s*\n/).map(function (x) { return x.replace(/\s+/g, " ").trim(); }).filter(Boolean);
+    return text;
+  }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+  var fieldCount = 0;
+  function fieldHtml(f, value, readonly) {
+    var id = "cf-" + (++fieldCount);
+    var hintId = id + "-hint";
+    var changed = !same(value, f.value);
+    var hint = [f.hint, f.kind === "lines" ? "One item per line." : f.kind === "paragraphs" ? "Leave a blank line between paragraphs." : "Up to " + f.max + " characters."]
+      .filter(Boolean).filter(function (h, i, a) { return a.indexOf(h) === i; }).join(" ");
+    var attrs = ui.raw('id="' + id + '" data-path="' + f.path.replace(/"/g, "") + '" data-kind="' + f.kind + '" aria-describedby="' + hintId + '"' + (readonly ? " readonly" : ""));
+    var box = f.kind === "line" || f.kind === "email"
+      ? html`<input class="input" type="${f.kind === "email" ? "email" : "text"}" maxlength="${f.max}" value="${value}" ${attrs}>`
+      : html`<textarea class="textarea" rows="${f.kind === "paragraphs" ? 8 : f.kind === "lines" ? Math.min(12, value.length + 1) : 3}" ${f.kind === "text" ? ui.raw('maxlength="' + f.max + '"') : ""} ${attrs}>${toBox(f, value)}</textarea>`;
     return html`<div class="field">
-      <label class="field__label" for="${id}">${label}</label>
-      ${opts.area ? html`<textarea class="textarea" id="${id}" rows="${opts.rows || 3}" data-bind="${opts.bind || ""}" ${ro}>${value}</textarea>`
-        : html`<input class="input" id="${id}" type="text" value="${value}" data-bind="${opts.bind || ""}" ${ro}>`}
-      ${opts.hint ? html`<span class="field__hint">${opts.hint}</span>` : ""}
+      <label class="field__label" for="${id}">${f.label}${changed ? html` <span class="changed-tag">${icon("edit", { size: 13 })}Edited</span>` : ""}</label>
+      ${box}
+      <span class="field__hint" id="${hintId}">${hint}</span>
     </div>`;
   }
 
-  function imagePicker(id, label, src, editable) {
-    return html`<div class="field">
-      <label class="field__label" for="${id}">${label}</label>
-      <div class="img-pick">
-        <img src="../${src}" alt="" width="96" height="64" data-img-for="${id}">
-        <select class="select" id="${id}" data-image ${editable ? "" : ui.raw("disabled")}>
-          ${IMAGES.map(function (im) { return html`<option value="${im.src}" ${im.src === src ? ui.raw("selected") : ""}>${im.label}</option>`; })}
-        </select>
-      </div>
-    </div>`;
+  function statusLine(d) {
+    var live = d.history.filter(function (h) { return h.version === d.liveVersion; })[0];
+    return html`<span class="content-status">${stateBadge(d.state)}
+      ${live ? html`<span>Live: version ${live.version}, published ${when(live.publishedAt)} by ${live.publishedBy}.</span>` : html`<span>The live page shows the original site text.</span>`}
+      ${d.draft ? html`<span><b>Draft: version ${d.draft.version}</b>, saved ${when(d.draft.savedAt)} by ${d.draft.savedBy}. Not live yet.</span>` : ""}</span>`;
   }
 
-  function homeForm(S, editable) {
-    var ro = !editable;
-    return html`
-      <fieldset class="card section-form">
-        <legend class="card__title">Hero</legend>
-        ${input("f-headline", "Headline", S.hero.headline, { bind: "headline", readonly: ro, hint: "One line. Shown large over the photos." })}
-        ${imagePicker("f-hero-img", "First slideshow photo", S.hero.slides[0].src, editable)}
-        ${input("f-hero-alt", "Photo description (alt text)", S.hero.slides[0].alt, { readonly: ro, area: true, rows: 2, hint: "Describe what's in the photo for people who can't see it." })}
-      </fieldset>
-
-      <fieldset class="card section-form">
-        <legend class="card__title">Three Pillars</legend>
-        ${S.pillars.items.map(function (p, i) {
-          return html`<div class="pillar-fields">
-            ${input("f-p" + i + "-title", "Pillar " + (i + 1) + " title", p.title, { bind: "p" + i, readonly: ro })}
-            ${input("f-p" + i + "-line", "Short line", p.line, { readonly: ro })}
-          </div>`;
-        })}
-      </fieldset>
-
-      <fieldset class="card section-form">
-        <legend class="card__title">Headline Results</legend>
-        <p class="notice notice--info">${icon("lock")}<span><b>Calculated from approved field entries · as of ${ui.date(M.results.peopleServed.asOf)}.</b> These update automatically each month and can't be typed in.</span></p>
-        <div class="results-ro">
-          ${S.results.items.map(function (r, i) {
-            return html`<div class="field">
-              <label class="field__label" for="f-r${i}">${r.label.charAt(0).toUpperCase() + r.label.slice(1)}</label>
-              <input class="input" id="f-r${i}" type="text" value="${ui.number(r.value)}" readonly aria-describedby="r-src">
-            </div>`;
-          })}
-        </div>
-        <p class="field__hint" id="r-src">Source: approved entries in Field Review. To change a number, review the entries behind it.</p>
-      </fieldset>
-
-      <fieldset class="card section-form">
-        <legend class="card__title">Featured Story</legend>
-        ${input("f-quote", "Quote", S.story.quote, { area: true, rows: 3, bind: "quote", readonly: ro })}
-        <div class="two-col">
-          ${input("f-name", "First name", S.story.name, { bind: "name", readonly: ro })}
-          ${input("f-role", "Role and place", S.story.role, { bind: "role", readonly: ro })}
-        </div>
-        <p class="field__hint">${icon("shield", { size: 15 })} Consent for this story is recorded in Stories &amp; Photos (ST-01).</p>
-      </fieldset>`;
-  }
-
-  function genericForm(p, editable) {
-    var ro = !editable;
-    return html`
-      <fieldset class="card section-form">
-        <legend class="card__title">Page Intro</legend>
-        ${input("f-heading", "Heading", p.title.replace("Our Work: ", ""), { bind: "headline", readonly: ro })}
-        ${input("f-text", "Intro text", "A short, plain-English introduction to this page.", { area: true, rows: 4, readonly: ro })}
-        ${imagePicker("f-img", "Main image", "assets/img/sunrise-gizo.webp", editable)}
-      </fieldset>
-      <fieldset class="card section-form">
-        <legend class="card__title">Section 2</legend>
-        ${input("f-s2-heading", "Heading", "What we're doing", { readonly: ro })}
-        ${input("f-s2-text", "Text", "", { area: true, rows: 4, readonly: ro })}
-      </fieldset>`;
-  }
-
-  function preview(S, p, isHome) {
-    var img = isHome ? S.hero.slides[0].src : "assets/img/sunrise-gizo.webp";
-    return html`<div class="preview" aria-label="Live preview">
-      <div class="preview__bar"><span></span><span></span><span></span><span class="preview__url">srca.org.sb/${isHome ? "" : p.key}</span></div>
-      <div class="preview__hero" style="background-image:url('../${img}')" data-preview-img>
-        <div class="preview__scrim"></div>
-        <p class="preview__headline" data-preview="headline">${isHome ? S.hero.headline : p.title.replace("Our Work: ", "")}</p>
-        ${isHome ? html`<span class="preview__btns"><span class="preview__btn">Donate</span><span class="preview__btn preview__btn--light">Get Involved</span></span>` : ""}
-      </div>
-      ${isHome ? html`<div class="preview__pillars">
-        ${S.pillars.items.map(function (pl, i) { return html`<span class="preview__pillar"><img src="../${pl.image.src}" alt=""><b data-preview="p${i}">${pl.title}</b></span>`; })}
-      </div>
-      <div class="preview__story"><p data-preview="quote">“${S.story.quote}”</p><p class="small"><b data-preview="name">${S.story.name}</b>, <span data-preview="role">${S.story.role}</span></p></div>` : ""}
-    </div>`;
+  function previewSrc(d, version) {
+    return "/preview/" + encodeURIComponent(d.page.key) + (version ? "?version=" + version : "");
   }
 
   A.register("content-editor", {
-    title: function (ctx) { var p = page(ctx.params.page); return p ? "Edit " + p.title : "Content"; },
+    title: function (ctx) { return ed.data && ed.key === ctx.params.page ? (ctx.can("edit") ? "Edit " : "View ") + ed.data.page.label : "Content"; },
     render: function (ctx) {
-      var p = page(ctx.params.page);
-      if (!p) return html`${A.backLink("#/content", "Content")}<h1 class="page-title">Page Not Found</h1>`;
-      var S = window.SRCA_DATA;          // the public site's live content object
-      var isHome = p.key === "home";
-      var editable = ctx.can("edit");
+      var key = ctx.params.page;
+      var back = A.backLink("#/content", "Content");
+      if (ed.key !== key || !ed.data) return html`${back}<h1 class="page-title">Edit Page</h1>${loading("this page", ed.key === key ? ed.error : null)}`;
+      var d = ed.data, editable = ctx.can("edit");
+      fieldCount = 0;
       return html`
         <div class="page-head">
-          <div>${A.backLink("#/content", "Content")}
-            <h1 class="page-title">${editable ? "Edit" : "View"}: ${p.title}</h1>
-            <p class="page-sub">${pageBadge(p)} Last edited by ${D.user(p.editedBy).name}, ${ui.when(p.editedAt, M.meta.today)}</p>
+          <div>${back}
+            <h1 class="page-title">${editable ? "Edit" : "View"}: ${d.page.label}</h1>
+            <p class="page-sub">${statusLine(d)}</p>
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn--compact btn--ghost" data-history>${icon("clock", { size: 18 })}Version History</button>
@@ -190,80 +186,138 @@
             ${A.gatedButton("publish", { label: "Publish", icon: "upload", cls: "btn--compact btn--primary", attrs: "data-publish", tipEnd: true })}
           </div>
         </div>
+        <div class="notice notice--danger" role="alert" data-error ${ed.error ? "" : ui.raw("hidden")}>${icon("warning")}<span data-error-text>${ed.error || ""}</span></div>
         <div class="editor">
           <form class="editor__form" data-editor-form novalidate>
-            ${isHome ? homeForm(S, editable) : genericForm(p, editable)}
+            ${d.sections.map(function (s) {
+              return html`<fieldset class="card section-form">
+                <legend class="card__title">${s.title}</legend>
+                ${s.note ? html`<p class="notice notice--info">${icon("info")}<span>${s.note}</span></p>` : ""}
+                ${s.fields.map(function (f) { return fieldHtml(f, ed.values[f.path], !editable); })}
+              </fieldset>`;
+            })}
           </form>
           <div class="editor__preview">
             <p class="sub-title">Preview ${icon("eye", { size: 16 })}</p>
-            ${preview(S, p, isHome)}
-            <p class="small muted">Updates as you type. Nothing goes live until you publish.</p>
+            <div class="preview">
+              <div class="preview__bar"><span></span><span></span><span></span><span class="preview__url">${d.page.path}${ed.previewVersion ? " · version " + ed.previewVersion : ""}</span></div>
+              <iframe class="preview__frame" src="${previewSrc(d, ed.previewVersion)}" title="Preview of the ${d.page.label} page" loading="lazy"></iframe>
+            </div>
+            <p class="small muted">Shows the last saved version at phone width. Save a draft to update it.
+              <a href="${previewSrc(d, ed.previewVersion)}" target="_blank" rel="noopener">Open full-size preview</a> ·
+              <a href="${d.page.path}" target="_blank" rel="noopener">View live page</a></p>
           </div>
         </div>`;
     },
     mount: function (pg, ctx) {
-      var p = page(ctx.params.page);
-      if (!p) return;
-      // Live preview: copy typed text into the matching preview element.
-      pg.querySelectorAll("[data-bind]").forEach(function (field) {
-        var key = field.dataset.bind;
-        if (!key) return;
-        field.addEventListener("input", function () {
-          var target = pg.querySelector('[data-preview="' + key + '"]');
-          if (target) target.textContent = key === "quote" ? "“" + field.value + "”" : field.value;
-        });
-      });
-      pg.querySelectorAll("[data-image]").forEach(function (sel) {
-        sel.addEventListener("change", function () {
-          var thumb = pg.querySelector('[data-img-for="' + sel.id + '"]');
-          if (thumb) thumb.src = "../" + sel.value;
-          var hero = pg.querySelector("[data-preview-img]");
-          if (hero && (sel.id === "f-hero-img" || sel.id === "f-img")) hero.style.backgroundImage = "url('../" + sel.value + "')";
-        });
-      });
-      pg.querySelector("[data-editor-form]").addEventListener("submit", function (e) { e.preventDefault(); });
+      var key = ctx.params.page;
+      loadPage(key);
+      var retry = pg.querySelector("[data-retry]");
+      if (retry) retry.addEventListener("click", function () { ed.error = null; loadPage(key, true); A.refresh(); });
+      if (!ed.data || ed.key !== key) return;
 
-      var save = pg.querySelector("[data-save]");
-      if (save) save.addEventListener("click", function () { A.fakeBusy(save, "Draft saved. Prototype: nothing was stored."); });
-      var pub = pg.querySelector("[data-publish]");
-      if (pub) pub.addEventListener("click", function () { A.fakeBusy(pub, "Prototype: " + p.title + " would go live now. Nothing was published."); });
+      var form = pg.querySelector("[data-editor-form]");
+      form.addEventListener("submit", function (e) { e.preventDefault(); });
+      // Keep typed text in memory as it changes (survives redraws) and mark the page unsaved.
+      form.addEventListener("input", function (e) {
+        var box = e.target.closest("[data-path]");
+        if (!box) return;
+        ed.values[box.dataset.path] = fromBox(box.dataset.kind, box.value);
+        ed.dirty = true;
+      });
 
-      pg.querySelector("[data-history]").addEventListener("click", function () { openHistory(p, ctx); });
+      var errorBox = pg.querySelector("[data-error]");
+      function showError(msg) {
+        ed.error = msg;
+        errorBox.querySelector("[data-error-text]").textContent = msg;
+        errorBox.hidden = false;
+        errorBox.scrollIntoView({ block: "nearest" });
+      }
+
+      // Every field is sent; the server keeps only those that differ from the site text.
+      function save() {
+        return SRCA.api.post(API + "/" + encodeURIComponent(key) + "/drafts", { fields: ed.values, baseVersion: ed.data.latestVersion })
+          .then(function (r) { ed.dirty = false; return r.version; });
+      }
+      function busy(button, on) { if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy"); }
+      function reload() { list.pages = null; ed.error = null; loadPage(key, true); }
+
+      var saveBtn = pg.querySelector("[data-save]");
+      if (saveBtn && !saveBtn.hasAttribute("aria-disabled")) saveBtn.addEventListener("click", function () {
+        if (saveBtn.getAttribute("aria-busy") === "true") return;
+        if (!ed.dirty) { A.toast("No changes to save.", "info"); return; }
+        busy(saveBtn, true);
+        save().then(function (v) {
+          A.toast("Draft saved as version " + v + ". It isn't live until you publish it.", "file");
+          reload();
+        }, function (err) { showError(err.message); })
+          .then(function () { busy(saveBtn, false); });
+      });
+
+      var pubBtn = pg.querySelector("[data-publish]");
+      if (pubBtn && !pubBtn.hasAttribute("aria-disabled")) pubBtn.addEventListener("click", function () {
+        if (pubBtn.getAttribute("aria-busy") === "true") return;
+        var d = ed.data;
+        if (!ed.dirty && !d.draft) { A.toast("Nothing new to publish: the live page already shows this text.", "info"); return; }
+        if (!window.confirm("Publish " + d.page.label + " to the live website now?")) return;
+        busy(pubBtn, true);
+        // Unsaved typing is saved as a new version first, then that version goes live.
+        (ed.dirty ? save() : Promise.resolve(d.draft.version)).then(function (version) {
+          return SRCA.api.post(API + "/" + encodeURIComponent(key) + "/publish", { version: version });
+        }).then(function () {
+          A.toast(d.page.label + " is live. Visitors see the new text now.", "upload");
+          reload();
+        }, function (err) { showError(err.message); })
+          .then(function () { busy(pubBtn, false); });
+      });
+
+      pg.querySelector("[data-history]").addEventListener("click", function () { openHistory(key); });
     },
   });
 
-  // Version history: a side panel listing each saved version, with View and Restore.
-  function openHistory(p, ctx) {
-    var versions = M.pageVersions[p.key] || [
-      { v: 2, by: p.editedBy, at: p.editedAt, note: "Latest edit", state: p.status === "published" ? "live" : "draft" },
-      { v: 1, by: p.editedBy, at: p.editedAt, note: "First version", state: "old" },
-    ];
-    var STATE = { draft: ["Current draft", "badge--warning", "edit"], live: ["Live now", "badge--success", "checkCircle"], old: ["Earlier version", "badge--outline", "clock"] };
+  /* ---------- Version history ---------- */
+  var VSTATE = {
+    Published: ["Live now", "badge--success", "checkCircle"],
+    Draft: ["Draft", "badge--warning", "edit"],
+    Submitted: ["Draft", "badge--warning", "edit"],
+    Archived: ["Earlier version", "badge--outline", "clock"],
+  };
+
+  function openHistory(key) {
+    var d = ed.data;
     A.openDialog({
       drawer: true,
-      title: "Version History · " + p.title,
+      title: "Version History · " + d.page.label,
       body: html`
-        <p class="muted small">Every save and publish is kept. Restoring makes a new draft; nothing is overwritten.</p>
-        <ol class="versions-list" role="list">
-          ${versions.map(function (v) {
-            var s = STATE[v.state];
+        <p class="muted small">Every save is kept. Restoring copies an old version into a new draft; nothing is overwritten.</p>
+        ${d.history.length ? html`<ol class="versions-list" role="list">
+          ${d.history.map(function (v) {
+            // Only the newest draft is "the" draft; older ones were replaced by a later save.
+            var s = !v.usable ? ["Older format · not used by the site", "badge--outline", "info"]
+              : v.status !== "Published" && v.version !== d.latestVersion ? ["Earlier draft", "badge--outline", "clock"]
+              : VSTATE[v.status] || VSTATE.Archived;
             return html`<li class="versions-list__item">
-              <div class="versions-list__top"><b>Version ${v.v}</b><span class="badge ${s[1]}">${icon(s[2], { size: 15 })}${s[0]}</span></div>
-              <p>${v.note}</p>
-              <p class="small muted">${D.user(v.by).name} · ${ui.when(v.at, M.meta.today)}</p>
-              <div class="btn-row">
-                <button type="button" class="btn btn--compact btn--ghost" data-view-version="${v.v}">${icon("eye", { size: 16 })}View</button>
-                ${v.state !== "draft" ? A.gatedButton("edit", { label: "Restore", icon: "refresh", cls: "btn--compact btn--outline", attrs: 'data-restore="' + v.v + '"' }) : ""}
-              </div>
+              <div class="versions-list__top"><b>Version ${v.version}</b><span class="badge ${s[1]}">${icon(s[2], { size: 15 })}${s[0]}</span></div>
+              <p class="small muted">Saved by ${v.savedBy} · ${when(v.savedAt)}${v.publishedAt ? html`<br>Published by ${v.publishedBy} · ${when(v.publishedAt)}` : ""}</p>
+              ${v.usable ? html`<div class="btn-row">
+                <a class="btn btn--compact btn--ghost" href="${previewSrc(d, v.version)}" target="_blank" rel="noopener">${icon("eye", { size: 16 })}Preview</a>
+                ${v.version !== d.latestVersion ? A.gatedButton("edit", { label: "Restore", icon: "refresh", cls: "btn--compact btn--outline", attrs: 'data-restore="' + v.version + '"' }) : ""}
+              </div>` : ""}
             </li>`;
           })}
-        </ol>`,
+        </ol>` : html`<p>No versions yet. The live page shows the original site text.</p>`}`,
       mount: function (dlg) {
         dlg.addEventListener("click", function (e) {
-          var t = e.target.closest("button");
-          if (!t || t.getAttribute("aria-disabled") === "true") return;
-          if (t.dataset.viewVersion) A.toast("Prototype: version " + t.dataset.viewVersion + " would open in the preview.", "eye");
-          if (t.dataset.restore) A.fakeBusy(t, "Version " + t.dataset.restore + " restored as a new draft. Prototype: nothing was saved.");
+          var t = e.target.closest("[data-restore]");
+          if (!t || t.getAttribute("aria-disabled") === "true" || t.getAttribute("aria-busy") === "true") return;
+          if (ed.dirty && !window.confirm("Restoring replaces the text you haven't saved. Continue?")) return;
+          t.setAttribute("aria-busy", "true");
+          SRCA.api.post(API + "/" + encodeURIComponent(key) + "/versions/" + t.dataset.restore + "/restore", { baseVersion: d.latestVersion })
+            .then(function (r) {
+              dlg.close();
+              A.toast("Version " + t.dataset.restore + " restored as draft version " + r.version + ". Publish it to make it live.", "refresh");
+              list.pages = null; ed.dirty = false; loadPage(key, true);
+            }, function (err) { t.removeAttribute("aria-busy"); A.toast(err.message, "warning"); });
         });
       },
     });

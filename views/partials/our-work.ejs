@@ -4,11 +4,12 @@
   numbers have a single source. Every value is printed with EJS's escaping output tag.
 %>
 <%
+  const L = data.ourWork.labels; // headings and link text, editable on the admin Content page
   // Dates are stored as ISO days; format in UTC so the day never shifts with the server's time zone.
   const longDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 %>
 <section class="ow-section" aria-labelledby="ow-pillars-title">
-  <h2 class="section-title" id="ow-pillars-title">Three Areas of Work</h2>
+  <h2 class="section-title" id="ow-pillars-title"><%= L.pillarsHeading %></h2>
   <ul class="ow-rows" role="list">
     <% data.ourWork.pillars.forEach((pillar, i) => {
          const lead = data.results.items.find((r) => r.pillar === pillar.id); %>
@@ -40,7 +41,7 @@
           <ul class="ow-tags" role="list" aria-label="<%= pillar.title %> projects">
             <% for (const project of pillar.projects) { %><li><%= project.name %></li><% } %>
           </ul>
-          <a class="btn btn--outline btn--small" href="<%= pillar.href %>">Explore <%= pillar.title %></a>
+          <a class="btn btn--outline btn--small" href="<%= pillar.href %>"><%= L.explorePrefix %> <%= pillar.title %></a>
         </div>
       </li>
     <% }) %>
@@ -48,7 +49,7 @@
 </section>
 
 <section class="ow-section" aria-labelledby="ow-how-title">
-  <h2 class="section-title" id="ow-how-title">How We Work</h2>
+  <h2 class="section-title" id="ow-how-title"><%= L.howHeading %></h2>
   <ol class="ow-steps">
     <% for (const step of data.ourWork.steps) { %>
       <li>
@@ -57,14 +58,14 @@
       </li>
     <% } %>
   </ol>
-  <p class="ow-more"><a href="/accountability">How SR&amp;C is funded and accountable</a></p>
+  <p class="ow-more"><a href="/accountability"><%= L.accountabilityLink %></a></p>
 </section>
 
 <section class="ow-section ow-band" aria-labelledby="ow-where-title">
-  <h2 class="section-title" id="ow-where-title">Where We Work</h2>
-  <p>Projects are based in and around <%= data.impactLocations.map((place) => place.name).join(", ").replace(/, ([^,]*)$/, " and $1") %>.</p>
+  <h2 class="section-title" id="ow-where-title"><%= L.whereHeading %></h2>
+  <p><%= L.whereLead %> <%= data.impactLocations.map((place) => place.name).join(", ").replace(/, ([^,]*)$/, " and $1") %>.</p>
   <div class="ow-actions">
-    <a class="btn btn--primary" href="/get-involved">Get Involved</a>
-    <a class="btn btn--outline" href="/impact-map">Explore the Impact Map</a>
+    <a class="btn btn--primary" href="/get-involved"><%= L.getInvolvedButton %></a>
+    <a class="btn btn--outline" href="/impact-map"><%= L.mapButton %></a>
   </div>
 </section>

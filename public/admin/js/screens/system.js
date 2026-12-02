@@ -143,6 +143,7 @@
     update: ["Edited", "edit"], delete: ["Deleted", "xCircle"], export: ["Exported CSV", "download"],
     publish: ["Published", "upload"], approve: ["Approved", "checkCircle"], reject: ["Rejected", "xCircle"],
     resolve: ["Chose a version", "conflict"],
+    restore: ["Restored a version", "refresh"],
   };
   var TABLES = {
     field_entries: "Field entry", projects: "Project", accounts: "Organization", contacts: "Contact",

@@ -2,6 +2,8 @@
 <html lang="en" style="color-scheme: light">
 <head>
   <meta charset="utf-8">
+  <%# Preview pages live at /preview/<page>: resolve the home page's relative asset paths from the site root. %>
+  <% if (locals.preview) { %><base href="/"><% } %>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Solomon Rise &amp; Care Association (SR&amp;C)</title>
   <meta name="description" content="SR&amp;C helps families across the Solomon Islands with school, clean water and steady work.">
@@ -18,11 +20,16 @@
     Content first, then behaviour. `defer` keeps the order, and both run after the
     HTML is parsed, so main.js can find every section shell below.
   -->
-  <script src="js/data.js" defer></script>
+  <%# Default text + published edits from the admin Content page (lib/site-content.js). %>
+  <script src="<%= locals.siteDataSrc || "/js/site-data.js" %>" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body class="page-home">
   <a class="skip-link" href="#main">Skip to content</a>
+  <% if (locals.preview) { %>
+    <%# Staff preview of a draft: clearly labelled so nobody mistakes it for the live site. %>
+    <p class="preview-banner" role="status">Preview of <%= preview.label %><%= preview.version ? " · version " + preview.version + ". Visitors see it only once this version is published." : ": the text visitors see now." %></p>
+  <% } %>
 
   <!-- Shared header is built by main.js from SRCA_DATA.nav, so every page gets the same one. -->
   <header class="site-header" data-site-header></header>
@@ -96,7 +103,7 @@
         <div class="story__quote reveal">
           <h2 id="story-title" class="section-title" data-text="story.heading"></h2>
           <p class="section-intro" data-text="story.body"></p>
-          <a class="btn btn--outline" href="/our-work/basic-needs">Explore Our Water &amp; Sanitation Work</a>
+          <a class="btn btn--outline" href="/our-work/basic-needs" data-text="story.linkText">Explore Our Water &amp; Sanitation Work</a>
         </div>
       </div>
     </section>

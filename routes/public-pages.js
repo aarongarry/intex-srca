@@ -1,23 +1,48 @@
+/*
+  Public pages. Text comes from lib/site-content.js: data.js defaults plus the edits staff
+  published from the admin Content page.
+
+  GET /js/site-data.js   the same text for the browser (the home page and the shared header
+                         and footer are drawn by main.js from window.SRCA_DATA)
+  GET /<page>            every entry in siteData.pages, drawn by views/public-page.ejs
+*/
 const express = require("express");
-const data = require("../public/js/data");
+const defaults = require("../public/js/data");
+const { getSiteData } = require("../lib/site-content");
 
 const router = express.Router();
 
+// JSON is valid JavaScript, so the text can be handed over as a tiny script. "<" is escaped so
+// no edited text can ever close a <script> tag, even if this is someday inlined into a page.
+function siteDataScript(data) {
+  return "window.SRCA_DATA = " + JSON.stringify(data).replace(/</g, "\\u003c") + ";\n";
+}
+
+router.get("/js/site-data.js", async (req, res) => {
+  const data = await getSiteData();
+  // no-cache = "check with the server each time". Express adds an ETag, so an unchanged file
+  // costs a tiny 304 reply on a slow connection, and a published edit shows on the next visit.
+  res.set({ "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+  res.send(siteDataScript(data));
+});
+
 // Keep old prototype links and bookmarks working as their pages move to stable URLs.
-router.get(["/coming-soon", "/coming-soon.html"], (req, res) => {
+router.get(["/coming-soon", "/coming-soon.html"], async (req, res) => {
   const key = req.query.page;
   if (typeof key === "string") {
-    if (Object.hasOwn(data.pageLinks, key)) return res.redirect(data.pageLinks[key]);
-    if (Object.hasOwn(data.pages, key)) return res.redirect("/" + key);
+    if (Object.hasOwn(defaults.pageLinks, key)) return res.redirect(defaults.pageLinks[key]);
+    if (Object.hasOwn(defaults.pages, key)) return res.redirect("/" + key);
   }
-
+  const data = await getSiteData();
   res.status(404).render("public-page", { data, key: "", page: data.notFound });
 });
 
-for (const [key, page] of Object.entries(data.pages)) {
-  router.get("/" + key, (req, res) => {
-    res.render("public-page", { data, key, page });
+// The set of pages (their addresses) comes from the code; only their text is editable.
+for (const key of Object.keys(defaults.pages)) {
+  router.get("/" + key, async (req, res) => {
+    const data = await getSiteData();
+    res.render("public-page", { data, key, page: data.pages[key] });
   });
 }
 
-module.exports = router;
+module.exports = { router, siteDataScript };

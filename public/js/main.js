@@ -208,7 +208,7 @@
 
     var nav = el("nav", "footer__nav");
     nav.setAttribute("aria-label", "Footer");
-    nav.appendChild(el("h2", "footer__heading", "Explore"));
+    nav.appendChild(el("h2", "footer__heading", D.footer.exploreHeading));
     var list = navList();
     var li = el("li");
     var involved = el("a", null, D.cta.label);

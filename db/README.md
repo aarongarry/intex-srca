@@ -4,6 +4,7 @@
 |---|---|---|
 | `01_schema.sql` | Creates all 33 tables, constraints, indexes and 9 views, plus confirmed reference data (roles, pillars, support types, metric types, provinces, SRCA's contact details, founders, 2 confirmed accounts). | Everywhere (local + AWS) |
 | `02_seed_sample.sql` | Sample/demo data: 5 staff logins, CRM accounts/contacts/inquiries, projects, SRCA's real baseline totals, sample field entries, published pages. | Local + demo. **Remove the demo users before real handoff.** |
+| `03_content_pages.sql` | Lets the admin Content page edit the Our Work, Impact Map and Our Businesses pages (adds 3 page types). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
 | `reset.sql` | Drops everything so you can rebuild. | **Local only. Never on AWS.** |
 
 ## Setup / rebuild (local)

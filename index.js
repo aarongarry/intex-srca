@@ -72,6 +72,8 @@ app.use("/api/admin/crm", require("./routes/admin-crm"));
 app.use("/api/admin/projects", require("./routes/admin-projects"));
 app.use("/api/admin/field-entries", require("./routes/admin-field-review"));
 app.use("/api/admin/audit", require("./routes/admin-audit"));
+const content = require("./routes/admin-content");
+app.use("/api/admin/content", content.api);
 
 
 app.use("/api/admin", require("./routes/admin-dashboard"));
@@ -91,7 +93,9 @@ app.get(["/", "/index.html"], (req, res) => {
   res.render("index");
 });
 
-app.use(require("./routes/public-pages"));
+// Staff-only preview of unpublished page text (admin Content page).
+app.use("/preview", content.preview);
+app.use(require("./routes/public-pages").router);
 
 // Anything else: a mistyped page address (no file extension) goes home; a missing file
 // (CSS, image…) gets a real 404 so mistakes show up in the browser console instead of hiding.
