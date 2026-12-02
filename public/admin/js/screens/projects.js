@@ -56,7 +56,25 @@
       body: html`<form id="project-form" method="post" class="live-crm__form">
         ${textField("project_name", "Name", {max: 150})}
         ${selectField("pillar_id", "Pillar", options.pillars.map(p => [p.pillar_id, p.pillar_name]))}
-        ${selectField("community_id", "Community", options.communities.map(c => [c.community_id, c.community_name + " · " + c.province_name]))}
+        ${selectField("community_id", "Community", [...options.communities.map(c => [c.community_id, c.community_name + " · " + c.province_name]), ["new", "+ Add a new community…"]])}
+        <fieldset class="live-crm__actions" data-new-community hidden>
+          <legend>New community</legend>
+          <label class="field"><span class="field__label">Town or village name</span>
+            <input class="input" name="new_community_name" maxlength="150" placeholder="e.g. Gizo"></label>
+          <label class="field"><span class="field__label">Province</span>
+            <select class="select" name="new_province_id"><option value="">Choose province</option>
+              ${options.provinces.map(p => html`<option value="${p.province_id}">${p.province_name}</option>`)}
+            </select></label>
+          <p class="small muted">A new community has no map spot yet, so enter its location below.</p>
+        </fieldset>
+        <fieldset class="live-crm__actions project-pin">
+          <legend>Map location</legend>
+          <p class="small muted">Where the pin goes on the public Impact Map. Leave blank to use the community's usual spot.
+            For a new place: on <a href="https://www.openstreetmap.org/#map=7/-9.1/160.5" target="_blank" rel="noopener">openstreetmap.org</a>,
+            right-click the spot and choose "Show address", then copy the two numbers. Use the site or town, never a family's home.</p>
+          ${textField("latitude", "Latitude (e.g. -9.4319)", {type: "number", step: "any", required: false})}
+          ${textField("longitude", "Longitude (e.g. 159.9556)", {type: "number", step: "any", required: false})}
+        </fieldset>
         ${textField("start_date", "Start date", {type: "date"})}
         ${textField("end_date", "End date", {type: "date", required: false})}
         ${selectField("status", "Status", options.statuses.map(status => [status, status]))}
@@ -83,6 +101,26 @@
         const { business, is_public } = form.elements;
         const path = project ? endpoint + "/" + project.project_id : endpoint;
         const updateFields = () => { fields.hidden = fields.disabled = !business.checked; };
+        // "+ Add a new community…" shows the name + province fields, and makes the map
+        // location required (a new place has no pin to borrow).
+        const newCommunity = form.querySelector("[data-new-community]");
+        const showNewCommunity = () => {
+          const on = form.elements.community_id.value === "new";
+          newCommunity.hidden = newCommunity.disabled = !on;
+          form.elements.new_community_name.required = form.elements.new_province_id.required = on;
+          form.elements.latitude.required = form.elements.longitude.required = on;
+          if (on) form.elements.new_community_name.focus();
+        };
+        form.elements.community_id.addEventListener("change", showNewCommunity);
+        showNewCommunity();
+        // Moving a project to another community: clear the old pin (if it wasn't changed by
+        // hand) so the server uses the new community's spot instead of leaving it behind.
+        form.elements.community_id.addEventListener("change", () => {
+          const { latitude, longitude } = form.elements;
+          if (latitude.value === String(record.latitude ?? "") && longitude.value === String(record.longitude ?? "")) {
+            latitude.value = ""; longitude.value = "";
+          }
+        });
         business.addEventListener("change", updateFields);
         updateFields();
         async function save(operation) {

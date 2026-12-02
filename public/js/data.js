@@ -428,9 +428,13 @@ siteData.pages = {
     title: "Impact Map",
     intro: "Explore the communities associated with SR&C’s education, housing, water, food support and business projects. Markers show approximate town locations.",
     listHeading: "Project Communities",
-    loadMapButton: "Load Interactive Map",
-    overviewMapButton: "Map Overview", // the same button once a town is zoomed in
-    openMapLink: "Open in OpenStreetMap",
+    overviewMapButton: "Show All Communities", // appears once a town is zoomed in
+    mapLoading: "Loading the map…",
+    mapFailed: "The map couldn't load right now. The list of communities beside it still works.",
+    lastReportLabel: "Last field report", // followed by a date
+    noReportsLabel: "No field reports yet",
+    mapEmpty: "Project locations will appear here once projects are published.",
+    mapUnavailable: "The project list can't be shown right now. Please try again later.",
     populationLabel: "Solomon Islands population:", // followed by the World Bank figure
     partial: "impact-map",
   },
@@ -509,12 +513,6 @@ siteData.pages = {
 
 // These are town centers from the project seed. Group projects by town so the
 // map never presents placeholder coordinates as exact households or work sites.
-siteData.impactLocations = [
-  { name: "Honiara", center: [-9.4319, 159.9556], projects: ["School Fees & Essentials", "Food Support", "Café & Shave Ice (planned; site pending)"] },
-  { name: "Tenaru", center: [-9.425, 160.05], projects: ["Water, Sanitation & Hygiene Stations", "Farming & Gardens (planned)"] },
-  { name: "Auki", center: [-8.7676, 160.7034], projects: ["Student Mentoring", "Home Repairs"] },
-];
-
 siteData.notFound = {
   title: "Page Not Found",
   intro: "We couldn’t find that page.",

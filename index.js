@@ -34,6 +34,10 @@ app.use(require("compression")());
 
 // Static files: /css/styles.css, /js/data.js, /js/main.js, /assets/img/…, /assets/logo/…
 app.use(express.static(path.join(__dirname, "public")));
+// Leaflet (the Impact Map's map library) straight from its npm package: pinned by
+// package-lock.json, updated with npm like everything else, and no third-party CDN.
+// Cached for a day; the files only change when the package version does.
+app.use("/vendor/leaflet", express.static(path.join(__dirname, "node_modules", "leaflet", "dist"), { maxAge: "1d" }));
 
 /* ---------- Staff API (/api/...) ----------
    The admin site and field app are static pages that talk to these JSON routes. */

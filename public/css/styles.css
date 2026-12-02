@@ -1125,6 +1125,28 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .map-locations li { border-top: 1px solid var(--sand); padding-block: 14px; }
 .map-locations a[aria-current] { color: var(--forest); font-weight: 800; }
 
+/* Impact map (Leaflet, drawn by public-page.js). Same box the old map iframe used. */
+.impact-map {
+  position: relative;
+  z-index: 0; /* keeps Leaflet's layers under the site header and its menus */
+  height: clamp(320px, 50vw, 540px);
+  border: 1px solid var(--sand);
+  border-radius: var(--radius-md);
+  background: var(--sand);
+  overflow: hidden;
+}
+.impact-map__loading { display: grid; place-items: center; height: 100%; margin: 0; padding: 20px; text-align: center; color: var(--ink-soft); }
+.impact-map__overview { margin-top: 12px; }
+.impact-map__overview[hidden] { display: none; } /* .btn sets display, which would override hidden */
+.map-projects { display: grid; gap: 10px; margin-top: 8px; }
+.map-projects li { display: grid; gap: 2px; }
+.map-projects__name { font-weight: 700; }
+.map-projects__meta { font-size: 0.9375rem; }
+.map-projects__when { font-size: 0.875rem; color: var(--ink-soft); }
+.map-popup { display: grid; gap: 2px; font: inherit; }
+.map-popup strong:not(:first-child) { margin-top: 8px; }
+.map-popup__muted { color: var(--ink-soft); }
+
 .inquiry { max-width: 760px; }
 .inquiry form:not([hidden]) {
   display: grid;
