@@ -8,6 +8,8 @@ const crypto = require("crypto");
 const express = require("express");
 const session = require("express-session");
 const PgSession = require("connect-pg-simple")(session);
+const { loadImpact } = require("./lib/public-impact");
+const { getSiteData } = require("./lib/site-content");
 const { connection } = require("./lib/db");
 
 const app = express();
@@ -23,6 +25,11 @@ app.set("trust proxy", 1);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
+// Compress text responses (HTML, CSS, JS, JSON) before sending: they shrink to about a
+// quarter. On slow, expensive Solomon Islands data that's the cheapest speed-up there is.
+// (Photos and fonts are already compressed formats, so the middleware skips them.)
+app.use(require("compression")());
+
 // Static files: /css/styles.css, /js/data.js, /js/main.js, /assets/img/…, /assets/logo/…
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -35,8 +42,14 @@ app.use("/api", express.json({ limit: "100kb" }));
 // Basic CSRF protection: every state-changing API call must be JSON. A malicious page on
 // another site can't send a JSON body to us with the user's cookie without a CORS
 // preflight, which we never approve. (Together with the SameSite cookie below.)
+// One exception: the field app uploads photos (raw JPEG) and voice notes (raw audio) as
+// they are; sending them as JSON text would make every file a third bigger on costly data. Browsers can't send an image/jpeg
+// body cross-site without a CORS preflight either, so the protection still holds.
 app.use("/api", (req, res, next) => {
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !req.is("application/json")) {
+  const photoUpload = req.method === "PUT" &&
+    ((req.path.startsWith("/field/media/") && req.is("image/jpeg")) ||
+     (req.path.startsWith("/field/voice/") && req.is(["audio/webm", "audio/ogg", "audio/mp4"])));
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !req.is("application/json") && !photoUpload) {
     return res.status(415).json({ error: "Requests must be sent as JSON." });
   }
   next();
@@ -70,6 +83,7 @@ app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin/users", require("./routes/admin-users"));
 app.use("/api/admin/crm", require("./routes/admin-crm"));
 app.use("/api/admin/projects", require("./routes/admin-projects"));
+app.use("/api/field", require("./routes/field"));
 app.use("/api/admin/field-entries", require("./routes/admin-field-review"));
 app.use("/api/admin/audit", require("./routes/admin-audit"));
 const content = require("./routes/admin-content");
@@ -88,9 +102,16 @@ app.use("/api", (err, req, res, next) => {
   res.status(500).json({ error: "Something went wrong on our side. Please try again." });
 });
 
+// Photo files, with the consent/review check (routes/media.js). Not under /api because
+// <img> tags load them directly.
+app.use("/media", require("./routes/media"));
+
 // Home page. "/index.html" is what the logo and "Back to Home" links point to.
-app.get(["/", "/index.html"], (req, res) => {
-  res.render("index");
+app.get(["/", "/index.html"], async (req, res) => {
+  // Site text (with published edits) for the few messages drawn on the server; the rest of the
+  // home page is filled in by main.js from /js/site-data.js.
+  const [impact, data] = await Promise.all([loadImpact(), getSiteData()]);
+  res.render("index", { impact, data });
 });
 
 // Staff-only preview of unpublished page text (admin Content page).

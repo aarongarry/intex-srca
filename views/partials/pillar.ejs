@@ -2,7 +2,7 @@
   One Our Work pillar page (/our-work/<id>). The INTEX brief asks each pillar page for
   goals, projects, photos, success stories and results; each block below renders only when
   its data exists, so nothing is padded out with invented content.
-  Content: data.ourWork.pillars and data.results (public/js/data.js). Values use EJS's escaping output tag.
+  Content: data.ourWork.pillars and approved impact records. Values use EJS's escaping output tag.
 %>
 <%
   const L = data.ourWork.labels; // headings and link text, editable on the admin Content page
@@ -10,9 +10,7 @@
   const pillar = pillars.find((p) => p.id === page.pillarId);
   const next = pillars[(pillars.indexOf(pillar) + 1) % pillars.length];
   // Results come from recorded figures, never typed into the page (brief: "results from data").
-  const results = data.results.items.filter((r) => r.pillar === pillar.id);
-  const asOf = results.map((r) => r.asOf).sort().pop();
-  const longDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+  const results = impact.items.filter((r) => r.pillar === pillar.id);
   const photo = (img) => `/assets/img/srca/${img.id}-800.webp`;
 %>
 <nav class="ow-switcher" aria-label="Our Work areas">
@@ -32,12 +30,12 @@
         <li>
           <span class="ow-results__number"><%= r.value.toLocaleString("en-US") %></span>
           <span class="ow-results__label"><%= r.label %></span>
+          <p class="ow-asof">As of <time datetime="<%= r.asOf %>"><%= r.dateLabel %></time></p>
         </li>
       <% } %>
     </ul>
-    <p class="ow-asof">As of <%= longDate(asOf) %> · <%= L.resultsSource %></p>
-  <% } else if (pillar.statusNote) { %>
-    <p class="ow-results__note"><%= pillar.statusNote %></p>
+  <% } else { %>
+    <p class="ow-results__note"><%= impact.unavailable ? L.resultsUnavailable : pillar.statusNote || L.noResults %></p>
   <% } %>
 </section>
 

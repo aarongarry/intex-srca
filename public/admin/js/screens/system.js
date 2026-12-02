@@ -13,12 +13,13 @@
 (function () {
   "use strict";
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
-  var A = SRCA.admin, D = A.data, M = window.SRCA_MOCK;
+  var A = SRCA.admin;
 
   var ROLE_HELP = {
     admin: "Everything, including exports and managing users.",
     editor: "Edit and publish content, review field entries. No exports or user management.",
     viewer: "Read-only. Good for board members.",
+    field: "Submit reports using the field app.",
   };
   function roleBadge(role) {
     return html`<span class="badge ${role === "admin" ? "badge--solid" : role === "editor" ? "badge--success" : "badge--outline"}">${icon(role === "viewer" ? "eye" : "shield", { size: 15 })}${A.roles[role].label}</span>`;
@@ -41,16 +42,19 @@
     mount: function (page) {
       const list = page.querySelector("[data-staff]");
       const notice = page.querySelector("[role=status]");
+      let staff = [];
       async function refresh() {
         try {
           const { users } = await SRCA.api.get("/api/admin/users");
+          staff = users;
           list.innerHTML = html`<table class="table">
             <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">Account</th>
-              <th scope="col">MFA</th><th scope="col">Last sign-in</th></tr></thead>
+              <th scope="col">MFA</th><th scope="col">Last sign-in</th><th scope="col">Actions</th></tr></thead>
             <tbody>${users.map(u => html`<tr>
               <td><strong>${u.name}</strong><br><span class="small muted">${u.email}</span></td><td>${u.roleName}</td>
               <td>${u.pending ? html`Awaiting setup<br><button type="button" class="btn btn--compact btn--ghost" data-renew="${u.id}">New setup link</button>` : u.active ? "Active" : "Inactive"}</td>
               <td>${u.mfa ? "On" : "Off"}</td><td>${u.lastLogin ? ui.date(u.lastLogin.slice(0, 10)) : "—"}</td>
+              <td>${u.role !== "admin" ? html`<button type="button" class="btn btn--compact btn--ghost" data-edit-role="${u.id}" aria-label="Edit role for ${u.name}">Edit role</button>` : ""}</td>
             </tr>`)}</tbody>
           </table>`;
           notice.textContent = "";
@@ -60,6 +64,12 @@
       }
       page.querySelector("[data-invite]").addEventListener("click", () => openInvite(refresh));
       list.addEventListener("click", async event => {
+        const edit = event.target.closest("[data-edit-role]");
+        if (edit) {
+          const user = staff.find(u => String(u.id) === edit.dataset.editRole);
+          if (user) openRoleEditor(user, refresh);
+          return;
+        }
         const button = event.target.closest("[data-renew]");
         if (!button) return;
         button.disabled = true;
@@ -76,6 +86,38 @@
     },
   });
 
+  function openRoleEditor(user, refresh) {
+    A.openDialog({
+      title: "Edit staff role",
+      body: html`<form id="staff-role-form" method="post">
+        <p>${user.name}</p>
+        <label class="field"><span class="field__label">Role</span><select class="select" name="role">
+          ${Object.entries(A.roles).map(([role, info]) => html`<option value="${role}" ${role === user.role ? "selected" : ""}>${info.label}</option>`)}
+        </select></label>
+        <p role="status"></p>
+      </form>`,
+      foot: html`<button type="submit" class="btn btn--compact btn--primary" form="staff-role-form">Save role</button>`,
+      mount: function (dlg) {
+        const form = dlg.querySelector("form");
+        const button = dlg.querySelector("[type=submit]");
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          if (button.disabled) return;
+          button.disabled = true;
+          try {
+            await SRCA.api.put("/api/admin/users/" + user.id + "/role", { role: form.elements.role.value });
+            dlg.close();
+            refresh();
+          } catch (error) {
+            form.querySelector("[role=status]").textContent = error.message;
+          } finally {
+            button.disabled = false;
+          }
+        });
+      },
+    });
+  }
+
   function openInvite(refresh) {
     A.openDialog({
       title: "Invite a User",
@@ -83,7 +125,7 @@
         <label class="field"><span class="field__label">Full name</span><input class="input" name="name" maxlength="150" required></label>
         <label class="field"><span class="field__label">Staff email</span><input class="input" name="email" type="email" maxlength="255" required></label>
         <label class="field"><span class="field__label">Role</span><select class="select" name="role">
-          ${["viewer", "editor", "admin"].map(role => html`<option value="${role}">${A.roles[role].label}</option>`)}
+          ${["viewer", "editor", "admin", "field"].map(role => html`<option value="${role}">${A.roles[role].label}</option>`)}
         </select></label><p role="status"></p>
       </form>`,
       foot: html`<button type="submit" class="btn btn--compact btn--primary" form="staff-invite-form">Create Setup Link</button>`,
@@ -250,85 +292,6 @@
         }, function (err) { A.toast(err.message, "warning"); })
           .then(function () { exp.removeAttribute("aria-busy"); });
       });
-    },
-  });
-
-  /* ================= System ================= */
-  var aiDown = false; // demo switch: shows what happens when the AI service is unavailable
-
-  A.register("system", {
-    title: "System",
-    render: function () {
-      var S = M.system, acc = S.aiAccuracy;
-      var tot = acc.byField.reduce(function (t, f) { return { a: t.a + f.accepted, o: t.o + f.overridden }; }, { a: 0, o: 0 });
-      var pct = Math.round((tot.a / (tot.a + tot.o)) * 100);
-      var restoreDays = ui.daysBetween(S.backups.lastRestoreTest, M.meta.today);
-      return html`
-        <div class="page-head"><div>
-          <h1 class="page-title">System</h1>
-          <p class="page-sub">How the site runs: AI, backups, email and costs. Useful for handover.</p>
-        </div></div>
-
-        <div class="sys-grid">
-          <section class="card" aria-labelledby="ai-title">
-            <div class="card__head"><h2 class="card__title" id="ai-title">AI Service</h2>
-              ${aiDown ? html`<span class="badge badge--danger">${icon("xCircle", { size: 15 })}Unavailable</span>` : html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}Available</span>`}</div>
-            <dl class="dl dl--stack">
-              <dt>Provider</dt><dd>${S.ai.provider}</dd>
-              <dt>Estimated cost</dt><dd>${S.ai.monthlyCost}</dd>
-              <dt>What it receives</dt><dd><ul class="ticks">${S.ai.receives.map(function (x) { return html`<li>${icon("check", { size: 15 })}${x}</li>`; })}</ul></dd>
-              <dt>Never sent to it</dt><dd><ul class="ticks ticks--no">${S.ai.never.map(function (x) { return html`<li>${icon("close", { size: 15 })}${x}</li>`; })}</ul></dd>
-            </dl>
-            ${aiDown ? html`<p class="notice notice--warning">${icon("warning")}<span><b>Fallback is on.</b> Staff write replies by hand, triage suggestions are hidden, and donor updates start from a blank template. Nothing else stops working.</span></p>` : ""}
-            <label class="switch small" style="margin-top:10px"><input type="checkbox" id="ai-switch" data-ai-switch ${aiDown ? ui.raw("checked") : ""}><span class="switch__track"></span>Simulate "AI unavailable" (demo)</label>
-          </section>
-
-          <section class="card" aria-labelledby="acc-title">
-            <div class="card__head"><h2 class="card__title" id="acc-title">AI Accuracy</h2><span class="badge badge--outline">${icon("info", { size: 15 })}Sample data</span></div>
-            <p><b class="big-num">${pct}%</b> of suggestions accepted <span class="small muted">(${ui.number(tot.a)} accepted, ${ui.number(tot.o)} overridden · ${acc.period})</span></p>
-            <ul role="list" class="acc-list">${acc.byField.map(function (f) {
-              var p = Math.round((f.accepted / (f.accepted + f.overridden)) * 100);
-              return html`<li><span class="acc-list__top"><span>${f.field}</span><span class="small"><b>${p}%</b> accepted · ${f.overridden} overridden</span></span>
-                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${f.field}: ${p}% accepted"><div class="progress__bar" style="--value:${p / 100}"></div></div></li>`;
-            })}</ul>
-            <p class="small muted">Every Override in the CRM counts here. A low score (like likely value) shows where staff should keep a closer eye.</p>
-          </section>
-
-          <section class="card" aria-labelledby="bk-title">
-            <div class="card__head"><h2 class="card__title" id="bk-title">Backups</h2><span class="badge badge--success">${icon("checkCircle", { size: 15 })}Healthy</span></div>
-            <dl class="dl dl--stack">
-              <dt>Last daily backup</dt><dd>${ui.when(S.backups.last, M.meta.today)} · kept for ${S.backups.keepDays} days</dd>
-              <dt>Last tested restore</dt><dd>${ui.date(S.backups.lastRestoreTest.slice(0, 10))} (${restoreDays} days ago). Test monthly.</dd>
-            </dl>
-            ${A.gatedButton("export", { label: "Run Restore Test", icon: "refresh", cls: "btn--compact btn--outline", attrs: "data-restore-test" })}
-          </section>
-
-          <section class="card" aria-labelledby="em-title">
-            <div class="card__head"><h2 class="card__title" id="em-title">Email Domain Health</h2></div>
-            <ul role="list" class="health">${S.emailHealth.map(function (h) {
-              var ok = h.status === "pass";
-              return html`<li><span class="health__key">${h.key}</span>
-                ${ok ? html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}Pass</span>` : html`<span class="badge badge--warning">${icon("warning", { size: 15 })}Needs attention</span>`}
-                <span class="small muted health__detail">${h.detail}</span></li>`;
-            })}</ul>
-            <p class="small muted">These stop SR&amp;C's emails landing in spam and stop others pretending to be SR&amp;C.</p>
-          </section>
-
-          <section class="card sys-wide" aria-labelledby="cost-title">
-            <div class="card__head"><h2 class="card__title" id="cost-title">Running Costs</h2><span class="badge badge--outline">${icon("info", { size: 15 })}Placeholders</span></div>
-            <div class="table-wrap"><table class="table">
-              <caption class="visually-hidden">Monthly running costs (to be confirmed)</caption>
-              <thead><tr><th scope="col">Item</th><th scope="col">Notes</th><th scope="col" class="num">Per month (USD)</th></tr></thead>
-              <tbody>${S.costs.map(function (c) { return html`<tr><td>${c.item}</td><td class="muted">${c.note}</td><td class="num muted">To be confirmed</td></tr>`; })}</tbody>
-            </table></div>
-          </section>
-        </div>`;
-    },
-    mount: function (page) {
-      var sw = page.querySelector("[data-ai-switch]");
-      sw.addEventListener("change", function () { aiDown = sw.checked; A.refresh(); });
-      var rt = page.querySelector("[data-restore-test]");
-      if (rt) rt.addEventListener("click", function () { A.fakeBusy(rt, "Prototype: a restore test would run on a copy of the database. Nothing was changed."); });
     },
   });
 })();

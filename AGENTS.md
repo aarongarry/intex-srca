@@ -29,15 +29,16 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 |---|---|
 | `index.js` | Express server: serves `views/*.ejs` and everything in `public/` |
 | `views/index.ejs`, `views/public-page.ejs` | Public homepage and shared information page template |
-| `public/js/data.js` | The public site's **default** text (`window.SRCA_DATA`). Our Work content is `siteData.ourWork`; pillar results come from `results.items[].pillar`. Built in two steps (`create` → staff edits applied → `finish`) so reused text stays in sync |
+| `public/js/data.js` | The public site's **default** text (`window.SRCA_DATA`). Our Work content is `siteData.ourWork`; results numbers are NOT here, they come from approved records (`lib/public-impact.js`). Built in two steps (`create` → staff edits applied → `finish`) so reused text stays in sync |
 | `lib/content-fields.js`, `lib/site-content.js` | Which public text staff can edit from the admin **Content** page, and the public site's text = data.js + published edits (served to browsers as `/js/site-data.js`) |
 | `routes/admin-*.js` | Staff API: content (CMS + `/preview`), field review, audit, CRM, projects, users, dashboard |
 | `views/partials/our-work.ejs`, `views/partials/pillar.ejs` | Our Work hub (`/our-work`) and the shared pillar page (`/our-work/education`, `/basic-needs`, `/job-creation`) |
 | `public/js/main.js` | Public site rendering, menu, slideshow, scroll effects |
 | `public/css/styles.css` | Design tokens (colours, fonts) + all public styles; the apps reuse it |
 | `public/admin/` | Admin site prototype (`/admin/`), opened by the **Staff Login** button |
-| `public/field/` | Field app prototype for phones (`/field/`); only Home is built |
-| `public/shared/` | Code shared by admin + field; `shared/js/mock-data.js` holds **all** mock data |
+| `public/field/` | Field app for phones (`/field/`), a live offline-first PWA: `js/store.js` (IndexedDB), `js/photos.js` (shrinks photos on the phone), `js/sync.js` (sends reports), `sw.js` (offline app shell), `screens/` |
+| `routes/field.js`, `routes/media.js` | Field API (`/api/field/*`: reports, photo/voice uploads, fixes with conflict handling) and photo/voice serving with consent checks (`/media/...`) |
+| `public/shared/` | Code shared by admin + field; `shared/js/mock-data.js` holds mock data for admin screens not yet connected to the database (the field app no longer uses it) |
 | `public/assets/img/srca/` | SR&C's own photos (WebP, 1600 + `-800` px), catalogued in `docs/materials/photos.json` |
 | `docs/` | Real SR&C information: company profile, founders' bio, photo inventory. See `docs/README.md` |
 
@@ -52,3 +53,5 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 - **Secrets:** never print or commit `.env`. `node_modules/` and the raw
   `Solomon Rises materials…/` folder are git-ignored on purpose.
 - **Run it:** `npm install`, then `npm start` → http://localhost:3000 (`/admin/`, `/field/`).
+- **Field app changes:** after changing any file in `public/field/` or a file listed in `public/field/sw.js`,
+  bump `VERSION` in `sw.js`, or phones keep running the old copy.

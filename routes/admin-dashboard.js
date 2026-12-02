@@ -50,19 +50,35 @@ async function overdueInquiries() {
 
 // Read the same inquiry records as the dashboard, with messages available to staff only.
 router.get("/inquiries", async (req, res) => {
-  const before = req.query.before;
+  const { before, status, mine, q } = req.query;
   if (before !== undefined &&
       (typeof before !== "string" || !/^\d{1,10}$/.test(before) || Number(before) > 2147483647)) {
     return res.status(400).json({ error: "Invalid inquiry page." });
   }
+  if ((status !== undefined && (typeof status !== "string" || !status || status.length > 40 || status.includes("\0"))) ||
+      (mine !== undefined && mine !== "1") ||
+      (q !== undefined && (typeof q !== "string" || q.length > 255 || q.includes("\0")))) {
+    return res.status(400).json({ error: "Invalid inquiry filters." });
+  }
   const pageSize = 25;
   const query = db("vw_inquiry_overview as v")
     .join("inquiries as i", "i.inquiry_id", "v.inquiry_id")
+    .leftJoin("users as owner", "owner.user_id", "v.owner_user_id")
     .where("v.is_spam", false)
     .orderBy("v.inquiry_id", "desc")
     .limit(pageSize + 1)
     .select("v.inquiry_id as id", "v.account_id as accountId", "v.contact_name as name", "v.email", "v.inquiry_type as type",
-      "v.account_status as status", "i.message", ts("v.submitted_at").wrap("(", ") as received"));
+      "v.account_status as status", db.raw("concat_ws(' ', owner.first_name, owner.last_name) as \"ownerName\""), "i.message", ts("v.submitted_at").wrap("(", ") as received"));
+  if (status !== undefined) query.where("v.account_status", status);
+  if (mine === "1") query.where("v.owner_user_id", req.user.id);
+  if (q?.trim()) {
+    const term = q.trim();
+    // Treat search as literal text, including percent signs and underscores.
+    query.whereRaw(
+      "(strpos(lower(v.contact_name), lower(?)) > 0 OR strpos(lower(v.email), lower(?)) > 0 OR strpos(lower(v.account_name), lower(?)) > 0)",
+      [term, term, term]
+    );
+  }
   if (before !== undefined) query.where("v.inquiry_id", "<", Number(before));
 
   const rows = await query;

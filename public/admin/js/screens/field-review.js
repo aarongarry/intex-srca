@@ -90,7 +90,7 @@
   function entryCard(e, tab) {
     return html`<article class="card entry" aria-labelledby="t-${e.id}">
       <div class="entry__thumbs">
-        ${e.photos.length ? e.photos.slice(0, 3).map(function (p) { return ui.photoTile({ alt: p.alt }, "entry__tile"); })
+        ${e.photos.length ? e.photos.slice(0, 3).map(function (p) { return photoImg(p, "entry__tile", true); })
           : html`<span class="entry__nophoto">${icon("camera", { size: 18 })}No photos</span>`}
       </div>
       <div class="entry__body">
@@ -127,10 +127,30 @@
     })}</ul>`;
   }
 
+  /* Real photo from /media (routes/media.js). Staff see every photo there, approved or
+     not, which is what a reviewer needs. size=thumb is the ~20 KB copy the phone made, so a
+     list of reports stays light on a slow office connection; the detail view loads the
+     full photo. If the file is missing (still uploading from the phone, or the server's
+     disk was replaced), the error handler below swaps in the old placeholder tile. */
+  function photoImg(p, cls, thumb) {
+    return html`<img class="photo-img ${cls}" src="/media/${p.id}${thumb ? "?size=thumb" : ""}" alt="${p.alt || p.caption || "Field photo"}" loading="lazy" decoding="async" data-photo>`;
+  }
+
+  // One listener for every photo on the page (images don't bubble "error", so capture it).
+  // Kept out of the markup so no inline onerror handlers are needed.
+  document.addEventListener("error", function (ev) {
+    var img = ev.target;
+    if (!img || img.tagName !== "IMG" || !img.hasAttribute("data-photo")) return;
+    var tile = document.createElement("span");
+    tile.innerHTML = String(ui.photoTile({ alt: img.alt + " (photo not available yet)" }, img.className.replace("photo-img", "")));
+    img.replaceWith(tile.firstChild);
+  }, true);
+
   function photoList(e) {
     if (!e.photos.length) return html`<p class="muted">No photos attached.</p>`;
     return html`<ul role="list" class="photo-grid">${e.photos.map(function (p) {
-      return html`<li>${ui.photoTile({ alt: p.alt }, "photo-grid__tile")}
+      // Click the photo to open the full-size copy in a new tab.
+      return html`<li><a href="/media/${p.id}" target="_blank" rel="noopener" aria-label="Open full-size photo">${photoImg(p, "photo-grid__tile", false)}</a>
         <span class="small">${p.caption || p.alt}</span>
         ${p.showsPeople ? html`<span class="small ${p.hasConsent ? "muted" : ""}">${p.hasConsent ? "Shows people · consent recorded" : "Shows people · no consent recorded"}</span>` : ""}
         ${p.bytes ? html`<span class="small muted">${Math.round(p.bytes / 1024)} KB after compression</span>` : ""}

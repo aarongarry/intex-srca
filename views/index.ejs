@@ -91,7 +91,22 @@
           <h2 class="section-title" id="results-title" data-text="results.title"></h2>
           <p class="section-intro" data-text="results.intro"></p>
         </div>
-        <ul class="results__list" data-results role="list"></ul>
+        <% if (impact.items.length) { %>
+          <ul class="results__list" data-results role="list">
+            <% for (const [i, result] of impact.items.entries()) { %>
+              <li class="result reveal" data-value="<%= result.value %>" style="--i:<%= i %>">
+                <p class="result__number">
+                  <span class="result__final"><%= result.value.toLocaleString("en-US") %></span>
+                  <span class="result__count" aria-hidden="true">0</span>
+                </p>
+                <p class="result__label"><%= result.label %></p>
+                <p class="result__asof">As of <time datetime="<%= result.asOf %>"><%= result.dateLabel %></time></p>
+              </li>
+            <% } %>
+          </ul>
+        <% } else { %>
+          <p><%= impact.unavailable ? data.results.unavailable : data.results.empty %></p>
+        <% } %>
       </div>
     </section>
 
@@ -142,17 +157,6 @@
         <p class="pillar__line"></p>
         <span class="pillar__more"></span>
       </a>
-    </li>
-  </template>
-
-  <template id="tpl-result">
-    <li class="result reveal">
-      <p class="result__number">
-        <span class="result__final"></span>
-        <span class="result__count" aria-hidden="true"></span>
-      </p>
-      <p class="result__label"></p>
-      <p class="result__asof"></p>
     </li>
   </template>
 

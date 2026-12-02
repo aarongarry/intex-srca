@@ -30,7 +30,8 @@ const { requireLogin, requireRole } = require("../middleware/auth");
 const { logAudit, clientIp } = require("../lib/audit");
 const C = require("../lib/content-fields");
 const siteContent = require("../lib/site-content");
-const { siteDataScript } = require("./public-pages");
+const { siteDataScript, pageExtras } = require("./public-pages");
+const { loadImpact } = require("../lib/public-impact");
 
 const ts = (col) => db.raw(`to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS')`);
 const name = (alias) => db.raw(`${alias}.first_name || ' ' || ${alias}.last_name`);
@@ -252,9 +253,10 @@ preview.get("/:key", async (req, res) => {
   const q = new URLSearchParams({ key: page.key });
   if (version) q.set("version", version);
   const locals = { data, preview: { label: page.label, version }, siteDataSrc: "/preview/site-data.js?" + q };
-  if (page.path === "/") return res.render("index", locals);
+  // The same live figures the real page shows, so the preview matches it.
+  if (page.path === "/") return res.render("index", { ...locals, impact: await loadImpact() });
   const key = page.path.slice(1);
-  res.render("public-page", { ...locals, key, page: data.pages[key] });
+  res.render("public-page", { ...locals, key, page: data.pages[key], ...(await pageExtras(data.pages[key])) });
 });
 
 preview.use((err, req, res, next) => {

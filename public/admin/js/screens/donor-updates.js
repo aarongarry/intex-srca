@@ -58,7 +58,7 @@
       return html`
         <div class="page-head"><div>
           <h1 class="page-title">Donor Updates</h1>
-          <p class="page-sub">A newsletter draft built from approved field entries and stories.</p>
+          <p class="page-sub">Demo preview with sample newsletter drafts. Draft generation and file export are simulated.</p>
         </div></div>
 
         <section class="card du-controls" aria-label="Period and status">

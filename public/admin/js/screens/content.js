@@ -69,12 +69,12 @@
   }
 
   A.register("content", {
-    title: "Content",
+    title: "Website Content",
     render: function (ctx) {
       var canEdit = ctx.can("edit");
       return html`
         <div class="page-head"><div>
-          <h1 class="page-title">Content</h1>
+          <h1 class="page-title">Website Content</h1>
           <p class="page-sub">The public website's text. Editors and Admins can change it and publish it; results numbers come from approved field entries.</p>
         </div></div>
         ${!list.pages ? loading("the pages", list.error) : html`<section class="card">
@@ -167,10 +167,10 @@
   }
 
   A.register("content-editor", {
-    title: function (ctx) { return ed.data && ed.key === ctx.params.page ? (ctx.can("edit") ? "Edit " : "View ") + ed.data.page.label : "Content"; },
+    title: function (ctx) { return ed.data && ed.key === ctx.params.page ? (ctx.can("edit") ? "Edit " : "View ") + ed.data.page.label : "Website Content"; },
     render: function (ctx) {
       var key = ctx.params.page;
-      var back = A.backLink("#/content", "Content");
+      var back = A.backLink("#/content", "Website Content");
       if (ed.key !== key || !ed.data) return html`${back}<h1 class="page-title">Edit Page</h1>${loading("this page", ed.key === key ? ed.error : null)}`;
       var d = ed.data, editable = ctx.can("edit");
       fieldCount = 0;

@@ -8,6 +8,10 @@
   </div>
   <div>
     <h2 class="section-title" id="communities-title"><%= page.listHeading %></h2>
+    <% if (population) { %>
+      <p class="small"><%= page.populationLabel %> <strong><%= population.value.toLocaleString("en-US") %></strong>
+        (<%= population.year %>, <a href="https://data.worldbank.org/indicator/SP.POP.TOTL?locations=SB">World Bank</a>).</p>
+    <% } %>
     <ul class="map-locations" role="list">
       <% for (const place of data.impactLocations) { %>
         <li>

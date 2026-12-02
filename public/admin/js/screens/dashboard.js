@@ -92,43 +92,27 @@
         <div class="page-head">
           <div>
             <h1 class="page-title">${greeting()}, ${me ? me.firstName : ""}</h1>
-            <p class="page-sub">${ui.longDay(d.today)} · Live data</p>
-          </div>
-          <div class="page-actions">
-            ${A.gatedButton("export", { label: "Export CSV", icon: "download", cls: "btn--compact btn--outline", attrs: "data-export", tipEnd: true })}
+            <p class="page-sub">${ui.longDay(d.today)}</p>
           </div>
         </div>
 
         ${loadError ? html`<div class="notice notice--warning" role="status">${icon("warning")}<span>Showing numbers from a moment ago: ${loadError}</span></div>` : ""}
 
-        <!-- KPI cards: the four numbers staff check first -->
-        <section class="kpis" aria-label="Key numbers">
+        <section class="kpis kpis--dashboard" aria-label="Work to do">
           <article class="card kpi">
-            <h2 class="kpi__label">${icon("mail", { size: 18 })}New Inquiries This Week</h2>
+            <h2 class="kpi__label">${icon("mail", { size: 18 })}New inquiries this week</h2>
             <p class="kpi__value">${ui.number(k.newThisWeek)}</p>
-            <p class="kpi__sub">${ui.shortDate(d.weekStart)} – ${ui.shortDate(d.today)}</p>
-            <a class="card__link kpi__link" href="#/crm?view=new">See New Inquiries</a>
+            <a class="btn btn--compact btn--primary kpi__action" href="#/crm?inboxStatus=New">Review new inquiries</a>
           </article>
-
           <article class="card kpi ${k.overdue ? "kpi--warning" : ""}">
-            <h2 class="kpi__label">${icon("warning", { size: 18 })}Overdue Inquiries</h2>
+            <h2 class="kpi__label">${icon("warning", { size: 18 })}Overdue inquiries</h2>
             <p class="kpi__value">${ui.number(k.overdue)}</p>
-            <p class="kpi__flag">${icon("clock", { size: 16 })}No staff reply after 5 business days</p>
-            <a class="card__link kpi__link" href="#/crm?view=overdue">Reply to Overdue</a>
-          </article>
-
-          <article class="card kpi">
-            <h2 class="kpi__label">${icon("clipboard", { size: 18 })}Field Entries to Review</h2>
-            <p class="kpi__value">${ui.number(toReview)}</p>
-            <p class="kpi__sub">${k.entriesPending} pending · ${ui.plural(k.conflicts, "sync conflict")}</p>
-            <a class="card__link kpi__link" href="#/field-review">Open Review Queue</a>
-          </article>
-
-          <article class="card kpi">
-            <h2 class="kpi__label">${icon("users", { size: 18 })}Partners &amp; Donors</h2>
-            <p class="kpi__value">${ui.number(k.partnersDonors)}</p>
-            <p class="kpi__sub">CRM records with status Partner/Donor · ${ui.plural(k.openInquiries, "inquiry", "inquiries")} awaiting a reply</p>
             <a class="card__link kpi__link" href="#/crm">Open CRM</a>
+          </article>
+          <article class="card kpi">
+            <h2 class="kpi__label">${icon("clipboard", { size: 18 })}Field reports to review</h2>
+            <p class="kpi__value">${ui.number(toReview)}</p>
+            <a class="btn btn--compact btn--primary kpi__action" href="#/field-review">Review field reports</a>
           </article>
         </section>
 
@@ -137,7 +121,7 @@
           <section class="card" aria-labelledby="overdue-title">
             <div class="card__head">
               <div><h2 class="card__title" id="overdue-title">Waiting for a Reply</h2><p class="small muted">No staff reply after 5 business days · longest wait first</p></div>
-              <a class="card__link" href="#/crm?view=overdue">All Overdue</a>
+              <a class="card__link" href="#/crm">Open inbox</a>
             </div>
             ${d.overdue.length ? html`
             <div class="table-wrap">
@@ -147,7 +131,7 @@
                 <tbody>
                   ${d.overdue.map(function (r) {
                     return html`<tr>
-                      <td><a class="nowrap" href="#/crm/${r.accountId}">${r.name}</a><div class="small muted">${r.org || "Individual"}</div></td>
+                      <td><strong>${r.name}</strong><div class="small muted">${r.org || "Individual"}</div></td>
                       <td>${r.type}</td>
                       <td>${r.ownerName ? html`<span class="who"><span class="avatar" aria-hidden="true">${ui.initials(r.ownerName)}</span>${r.ownerName}</span>` : html`<span class="muted">Unassigned</span>`}</td>
                       <td class="num"><span class="badge badge--warning">${icon("clock", { size: 15 })}${r.waitingDays} days</span></td>
@@ -185,46 +169,49 @@
           </section>
         </div>
 
-        <div class="dash-grid">
-          <!-- Public results: exactly what the public site shows, calculated from approved entries -->
-          <section class="card" aria-labelledby="results-title">
-            <div class="card__head">
-              <h2 class="card__title" id="results-title">Public Results</h2>
-              <span class="badge badge--moss">${icon("checkCircle", { size: 15 })}Approved entries only</span>
-            </div>
-            ${d.impact.length ? html`
-            <div class="table-wrap">
-              <table class="table">
-                <caption class="visually-hidden">Results shown on the public site, with the date each figure is current to</caption>
-                <thead><tr><th scope="col">Result</th><th scope="col" class="num">Total</th><th scope="col">As of</th></tr></thead>
-                <tbody>
-                  ${d.impact.map(function (m) {
-                    var value = m.unit === "SBD" ? ui.sbd(m.total) : ui.number(m.total) + " " + m.unit;
-                    return html`<tr><td>${m.name}</td><td class="num">${value}</td><td>${ui.date(m.asOf)}</td></tr>`;
-                  })}
-                </tbody>
-              </table>
-            </div>` : html`<p class="empty">No approved results yet. Approve field entries to publish results.</p>`}
-          </section>
+        <details class="card dashboard-details">
+          <summary>Public results and recent activity</summary>
+          <div class="dash-grid">
+            <!-- Public results: exactly what the public site shows, calculated from approved entries -->
+            <section class="card" aria-labelledby="results-title">
+              <div class="card__head">
+                <h2 class="card__title" id="results-title">Public Results</h2>
+                <span class="badge badge--moss">${icon("checkCircle", { size: 15 })}Approved entries only</span>
+              </div>
+              ${d.impact.length ? html`
+              <div class="table-wrap">
+                <table class="table">
+                  <caption class="visually-hidden">Results shown on the public site, with the date each figure is current to</caption>
+                  <thead><tr><th scope="col">Result</th><th scope="col" class="num">Total</th><th scope="col">As of</th></tr></thead>
+                  <tbody>
+                    ${d.impact.map(function (m) {
+                      var value = m.unit === "SBD" ? ui.sbd(m.total) : ui.number(m.total) + " " + m.unit;
+                      return html`<tr><td>${m.name}</td><td class="num">${value}</td><td>${ui.date(m.asOf)}</td></tr>`;
+                    })}
+                  </tbody>
+                </table>
+              </div>` : html`<p class="empty">No approved results yet. Approve field entries to publish results.</p>`}
+            </section>
 
-          <!-- Recent activity, straight from the audit log -->
-          <section class="card" aria-labelledby="activity-title">
-            <div class="card__head">
-              <h2 class="card__title" id="activity-title">Recent Activity</h2>
-              <a class="card__link" href="#/audit">Audit Log</a>
-            </div>
-            <ul class="feed" role="list">
-              ${d.activity.map(function (a) {
-                var act = ACTION[a.action] || { verb: a.action, icon: "dot" };
-                return html`<li>
-                  <span class="feed__icon" aria-hidden="true">${icon(act.icon, { size: 17 })}</span>
-                  <span><span class="feed__text"><b>${a.who}</b> ${act.verb} ${auditItem(a)}</span><br>
-                  <span class="feed__time">${ui.when(a.at, d.today)}</span></span>
-                </li>`;
-              })}
-            </ul>
-          </section>
-        </div>`;
+            <!-- Recent activity, straight from the audit log -->
+            <section class="card" aria-labelledby="activity-title">
+              <div class="card__head">
+                <h2 class="card__title" id="activity-title">Recent Activity</h2>
+                <a class="card__link" href="#/audit">Audit Log</a>
+              </div>
+              <ul class="feed" role="list">
+                ${d.activity.map(function (a) {
+                  var act = ACTION[a.action] || { verb: a.action, icon: "dot" };
+                  return html`<li>
+                    <span class="feed__icon" aria-hidden="true">${icon(act.icon, { size: 17 })}</span>
+                    <span><span class="feed__text"><b>${a.who}</b> ${act.verb} ${auditItem(a)}</span><br>
+                    <span class="feed__time">${ui.when(a.at, d.today)}</span></span>
+                  </li>`;
+                })}
+              </ul>
+            </section>
+          </div>
+        </details>`;
     },
 
     mount: function (view) {
@@ -245,11 +232,6 @@
       var retry = view.querySelector("[data-retry]");
       if (retry) retry.addEventListener("click", function () { fetchedAt = 0; loadError = null; A.refresh(); });
 
-      // CSV export arrives with the CRM screen (Admins only, logged in the audit log).
-      var btn = view.querySelector("[data-export]");
-      if (btn) btn.addEventListener("click", function () {
-        A.toast("CSV export is coming with the CRM screen.", "info");
-      });
     },
   });
 })();

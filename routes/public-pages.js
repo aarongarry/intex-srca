@@ -1,12 +1,15 @@
 /*
   Public pages. Text comes from lib/site-content.js: data.js defaults plus the edits staff
-  published from the admin Content page.
+  published from the admin Content page. Results come from approved records
+  (lib/public-impact.js) and population figures from the World Bank (lib/world-bank-population.js).
 
   GET /js/site-data.js   the same text for the browser (the home page and the shared header
                          and footer are drawn by main.js from window.SRCA_DATA)
   GET /<page>            every entry in siteData.pages, drawn by views/public-page.ejs
 */
 const express = require("express");
+const { loadImpact } = require("../lib/public-impact");
+const { loadPopulation } = require("../lib/world-bank-population");
 const defaults = require("../public/js/data");
 const { getSiteData } = require("../lib/site-content");
 
@@ -37,12 +40,20 @@ router.get(["/coming-soon", "/coming-soon.html"], async (req, res) => {
   res.status(404).render("public-page", { data, key: "", page: data.notFound });
 });
 
+// Live figures a page needs, by which partial draws it. Also used by the staff preview.
+async function pageExtras(page) {
+  const impact = page.partial === "our-work" || page.partial === "pillar" ? await loadImpact(true) : null;
+  const population = page.partial === "impact-map" ? await loadPopulation() : null;
+  return { impact, population };
+}
+
 // The set of pages (their addresses) comes from the code; only their text is editable.
 for (const key of Object.keys(defaults.pages)) {
   router.get("/" + key, async (req, res) => {
     const data = await getSiteData();
-    res.render("public-page", { data, key, page: data.pages[key] });
+    const page = data.pages[key];
+    res.render("public-page", { data, key, page, ...(await pageExtras(page)) });
   });
 }
 
-module.exports = { router, siteDataScript };
+module.exports = { router, siteDataScript, pageExtras };

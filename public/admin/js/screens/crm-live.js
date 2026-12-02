@@ -59,8 +59,8 @@
     const orgNames = new Map(organizations.map(org => [org.id, org.name]));
     return html`<div class="live-crm__directory">
       <section>
-        <h3>Organizations</h3>
-        ${canEdit ? html`<details class="live-crm__record"><summary>Add organization</summary>${organizationForm()}</details>` : ""}
+        <h3 class="card__title">Organizations</h3>
+        ${canEdit ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add organization</summary>${organizationForm()}</details>` : ""}
         ${organizations.map(org => html`<details class="live-crm__record">
           <summary><strong>${org.name}</strong> <span class="small muted">${org.type}</span></summary>
           ${canEdit ? organizationForm(org) : html`<p>${org.type} · ${org.country}</p>`}
@@ -68,12 +68,13 @@
         ${organizations.length ? "" : html`<p class="small muted">No organizations yet.</p>`}
       </section>
       <section>
-        <h3>Contacts</h3>
-        ${canEdit && organizations.length ? html`<details class="live-crm__record"><summary>Add contact</summary>${contactForm()}</details>` : ""}
+        <h3 class="card__title">Contacts</h3>
+        ${canEdit && organizations.length ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add contact</summary>${contactForm()}</details>` : ""}
         ${contacts.map(contact => html`<details class="live-crm__record">
-          <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${orgNames.get(contact.accountId)}</span></summary>
+          <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${orgNames.get(contact.accountId)} · ${contact.email}</span></summary>
           ${canEdit ? contactForm(contact) : html`<p>${contact.email} · ${contact.country}</p>${contact.phone ? html`<p>${contact.phone}</p>` : ""}`}
         </details>`)}
+        ${canEdit && !organizations.length ? html`<p class="small muted">Add an organization before adding a contact.</p>` : ""}
         ${contacts.length ? "" : html`<p class="small muted">No contacts yet.</p>`}
       </section>
     </div>`;
@@ -135,14 +136,14 @@
       ${canEdit ? html`
         <form class="live-crm__form" data-crm-follow-up-form>
           ${select("status", "Status", statuses.map(status => option(status, status, organization.status)))}
-          <label class="field"><span class="field__label">Owner</span>
+          <label class="field"><span class="field__label">Assigned to</span>
             <select class="select" name="ownerId">
               ${option("", "Unassigned", organization.ownerId === null ? "" : organization.ownerId)}
               ${organization.ownerId && !currentOwner ? option(organization.ownerId, organization.ownerName + " (current owner)", organization.ownerId) : ""}
               ${owners.map(owner => option(owner.id, owner.name, organization.ownerId))}
             </select>
           </label>
-          <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save follow-up</button></div>
+          <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save changes</button></div>
         </form>` : html`<p>${organization.status} · ${organization.ownerName || "Unassigned"}</p>`}
       <h4>Staff notes</h4>
       ${notes.length ? notes.map(note => html`<div class="live-crm__note">
@@ -166,7 +167,7 @@
       const data = await api.get(path + "/follow-up");
       content.innerHTML = followUp(canEdit, data);
       status.textContent = message || "";
-      onStatus(data.organization.status);
+      onStatus(data.organization.status, data.organization.ownerId, data.organization.ownerName);
     }
 
     panel.addEventListener("submit", event => {
@@ -181,7 +182,9 @@
           form.reset();
         } else {
           await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null });
-          onStatus(values.status);
+          const ownerName = form.elements.ownerId.selectedOptions[0]?.textContent;
+          onStatus(values.status, values.ownerId, values.ownerId ? ownerName : "");
+          SRCA.admin.toast("Inquiry changes saved.", "checkCircle");
         }
         try {
           await load(isNote ? "Note added." : "Follow-up saved.");
