@@ -357,7 +357,7 @@ CREATE TABLE media (
     caption            TEXT,
     alt_text           TEXT        NOT NULL,     -- required for WCAG
     shows_people       BOOLEAN     NOT NULL DEFAULT FALSE,
-    file_bytes         INTEGER,                  -- size after compression (1 MB page budget)
+    file_bytes         INTEGER,                  -- size after compression
     width_px           INTEGER,
     height_px          INTEGER,
     uploaded_by        INTEGER     NOT NULL REFERENCES users(user_id),

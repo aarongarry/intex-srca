@@ -10,5 +10,6 @@ self-hosting and bundling with software; the fonts may not be sold on their own.
 
 **Why self-host for the field app?** Field staff use slow, costly connections.
 Serving the fonts from our own site avoids an extra connection to Google, lets the
-browser cache them with the app, and keeps the total at ~39 KB (well under the
-1 MB first-load budget). The admin site and public site keep the Google Fonts link.
+browser cache them with the app, and keeps the total at ~39 KB (well under the field
+app's 1 MB first-load budget). The admin site and public site have no bandwidth limit and keep
+the Google Fonts link.
