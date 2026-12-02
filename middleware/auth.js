@@ -28,6 +28,17 @@ async function loadUser(userId) {
     );
 }
 
+/*
+  Require Admins to use MFA: set REQUIRE_ADMIN_MFA=true (Beanstalk environment property).
+  Off by default so shared demo / grading logins keep working this week; SR&C turns it on
+  once each real Admin has their own account. Admins hold the most sensitive access
+  (children's consent records, all donor data, user management), so it's the one role
+  where a stolen password alone should never be enough.
+*/
+function mfaSetupRequired(u) {
+  return process.env.REQUIRE_ADMIN_MFA === "true" && u.role_name === "Admin" && !u.mfa_enrolled;
+}
+
 // The fields we're happy to send to the browser (never the password hash or MFA secret).
 function publicUser(u) {
   return {
@@ -39,6 +50,8 @@ function publicUser(u) {
     roleName: u.role_name,
     title: u.public_title,
     mfaEnrolled: u.mfa_enrolled,
+    // true = this Admin must set up MFA before using anything else (see mfaSetupRequired).
+    mfaSetupRequired: mfaSetupRequired(u),
     lastLoginAt: u.last_login_at,
   };
 }
@@ -55,6 +68,12 @@ async function requireLogin(req, res, next) {
       return res.status(401).json({ error: "Your account is no longer active." });
     }
     req.user = publicUser(user);
+    // An Admin who must set up MFA can only reach /api/auth (who am I, MFA setup, sign
+    // out) until they do. Checked here, on the server, so it can't be skipped by
+    // editing the page.
+    if (req.user.mfaSetupRequired && req.baseUrl !== "/api/auth") {
+      return res.status(403).json({ error: "Set up two-step sign-in before using the admin site.", mfaSetupRequired: true });
+    }
     next();
   } catch (err) {
     next(err);
