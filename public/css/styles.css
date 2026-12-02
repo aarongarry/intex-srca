@@ -1484,8 +1484,91 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   overflow-x: clip;                 /* nothing inside can cause sideways scrolling; not a scroll box, so sticky still works */
 }
 
-/* The page after the hero meets it with a straight edge. */
+/* The page after the hero meets it with a rough, choppy wave: the "water" the turtle dives into
+   (main.js setUpTurtle). A small inline SVG used as a mask on a paper-coloured strip that sits
+   on top of the hero's bottom edge, so it moves with the page as it slides up. No download. */
 .page-over { position: relative; }
+.page-home .page-over::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);          /* 1px overlap so no hairline shows between wave and page */
+  height: clamp(22px, 3.4vw, 54px);
+  background: var(--paper);
+  pointer-events: none;
+  -webkit-mask: var(--wave) bottom / 100% 100% no-repeat;
+          mask: var(--wave) bottom / 100% 100% no-repeat;
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 80V46C30 34 52 26 84 36S132 56 166 44 214 18 252 30 300 58 338 46 380 22 414 32 452 54 492 40 536 16 574 30 618 56 660 42 702 20 742 34 784 58 826 44 866 18 906 30 950 54 992 40 1036 22 1076 34 1120 56 1162 42 1206 18 1246 30 1290 52 1330 40 1372 24 1404 34 1440 42V80Z'/%3E%3C/svg%3E");
+}
+
+/* ---------- 8c. The swimming turtle (main.js setUpTurtle) ----------
+   A fixed layer inside the page, above section backgrounds and photos but below text and cards
+   (they're lifted to z-index 2 here), so the turtle swims "behind" the words. It never takes clicks. */
+.turtle-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.motion-ok .page-home .page-over > section > .container,
+.motion-ok .page-home .wwd__steps { position: relative; z-index: 2; }
+.turtle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  color: var(--forest);
+  --turtle-eye: var(--paper);
+  transition: color 0.3s var(--ease-out);
+  will-change: transform;
+  animation: turtle-in 0.9s var(--ease-out) 0.3s both; /* the hero logo arrives with the headline */
+}
+.turtle.is-light { color: var(--paper); --turtle-eye: var(--forest); }
+.turtle__logo, .turtle__svg { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 50% 50%; } /* spins around its own centre */
+.turtle__svg { height: auto; overflow: visible; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.18)); }
+.turtle__logo { height: auto; filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.3)); }
+.turtle__eye { fill: var(--turtle-eye); transition: fill 0.3s, transform 0.4s var(--ease-out); transform-box: fill-box; transform-origin: center; }
+/* Asleep: eyes closed, and a slow breath that gently swells the body. */
+.turtle.is-sleeping .turtle__eye { transform: scaleY(0.15); }
+.turtle.is-sleeping .turtle__body { animation: turtle-breathe 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes turtle-breathe { 50% { transform: scale(1.05); } }
+@keyframes turtle-in { from { opacity: 0; } }
+
+/* Bubbles: outline circles that rise and fade (trail, dive splash); "z"s while it sleeps. */
+.turtle-bubble {
+  position: absolute;
+  border: 1.5px solid var(--forest);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: bubble-rise 1.8s ease-out forwards;
+}
+.turtle-bubble.is-light { border-color: var(--paper); color: var(--paper); }
+.turtle-bubble.turtle-z {
+  border: 0;
+  font: 400 15px/1 var(--font-display);
+  color: var(--forest);
+  animation-duration: 2.6s;
+}
+.turtle-bubble.turtle-z.is-light { color: var(--paper); }
+@keyframes bubble-rise {
+  from { transform: translate(-50%, -50%) scale(0.5); opacity: 0.95; }
+  to { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% - var(--rise, 60px))) scale(1); opacity: 0; }
+}
+
+/* Reduced motion: no swimming; a still, sleeping turtle rests beside "Contact SR&C" in the footer. */
+.footer__contact { position: relative; }
+.turtle--resting {
+  position: absolute;
+  left: auto;                       /* the moving turtle's left: 0 would win over right */
+  right: calc(100% + 24px);         /* in the empty space to the left of the heading */
+  top: -22px;
+  width: 84px;
+  height: 84px;
+  animation: none;
+}
+.turtle--resting .turtle__svg { position: static; width: 100%; transform: rotate(150deg); filter: none; }
+.turtle--resting .turtle__body { animation: none; }
+/* Narrow screens: the footer columns stack, so it rests just above the heading instead. */
+@media (max-width: 899px) {
+  .turtle--resting { position: static; width: 52px; height: 52px; margin-bottom: 8px; }
+}
 
 /* Belt and braces: if reduced motion is on, also stop hover transitions. */
 @media (prefers-reduced-motion: reduce) {

@@ -525,6 +525,246 @@
     apply();
   }
 
+  /* ---------------------------------------------------------------
+     The swimming turtle (home page only)
+
+     The story, as you scroll:
+     1. A large SR&C turtle logo sits in the top-left of the hero.
+     2. Over the first ~150px of scrolling it comes alive: it turns to face down the page, the
+        logo fades into a swimming turtle (hexagon shell, paddling flippers) and shrinks a little.
+     3. It swims down the left side of the hero photo and dives through the rough wave at the
+        top of the page (a burst of bubbles), then keeps swimming down a lane on the left,
+        swaying gently and trailing bubbles while it moves. It follows the scroll loosely: it
+        catches up about half a second after you stop, and swims back up if you scroll up.
+     4. In the footer it settles beside "Contact SR&C" and falls asleep (eyes closed, slow
+        breathing, little "z" bubbles). Scroll up and it wakes and swims again.
+     Its colour follows what's behind it: beige over dark things (the hero photo, the green
+     results band, the Clean Water photo, the footer), forest green over the beige sections.
+
+     How it's built: an original inline SVG (no image download), drawn in a fixed layer inside
+     the page (styles.css "8c"), above section backgrounds and photos but below text and cards,
+     so words always stay on top. Layout is measured on load/resize only; each frame does a little
+     arithmetic and sets a few transforms. Decorative, so hidden from screen readers.
+     Reduced motion: nothing moves; a still, sleeping turtle rests in the footer instead.
+  --------------------------------------------------------------- */
+  // The turtle seen from above, facing up, centred on (0,0). Flippers are separate groups so they
+  // can paddle; the shell's plates are cut out (an SVG mask), so whatever is behind shows through
+  // the gaps and the turtle works in any colour (it's drawn in currentColor).
+  function turtleSvg(id) {
+    // Flat-topped hexagons that share edges (a honeycomb): a column of three down the middle and
+    // two either side, like a sea turtle's shell plates.
+    function hex(cx, cy, r) {
+      var pts = [];
+      for (var i = 0; i < 6; i++) {
+        var a = (Math.PI / 180) * (60 * i);
+        pts.push((cx + r * Math.cos(a)).toFixed(1) + "," + (cy + r * Math.sin(a)).toFixed(1));
+      }
+      return '<polygon points="' + pts.join(" ") + '"/>';
+    }
+    var R = 10.5, H = R * Math.sqrt(3) / 2; // H = half a plate's height
+    var plates = [hex(0, 3 - 2 * H, R), hex(0, 3, R), hex(0, 3 + 2 * H, R),
+      hex(-1.5 * R, 3 - H, R), hex(1.5 * R, 3 - H, R), hex(-1.5 * R, 3 + H, R), hex(1.5 * R, 3 + H, R)].join("");
+    var front = '<path d="M2 -4 C -12 -15 -40 -17 -55 -7 C -57 -2 -51 2 -43 2 C -28 4 -12 6 2 6 Z"/>';
+    var back = '<path d="M2 -3 C -6 2 -16 10 -21 21 C -14 22 -6 17 3 7 Z"/>';
+    return '<svg class="turtle__svg" viewBox="-64 -72 128 144" aria-hidden="true" focusable="false">' +
+      '<defs><mask id="' + id + '" maskUnits="userSpaceOnUse" x="-64" y="-72" width="128" height="144">' +
+        '<ellipse cx="0" cy="6" rx="31" ry="39" fill="#fff"/>' +
+        '<g fill="none" stroke="#000" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="0" cy="6" rx="25" ry="33"/>' + plates + "</g>" +
+      "</mask></defs>" +
+      '<g fill="currentColor">' +
+        '<g class="turtle__flipper" data-flipper="fl">' + front + "</g>" +
+        '<g class="turtle__flipper" data-flipper="fr"><g transform="scale(-1,1)">' + front + "</g></g>" +
+        '<g class="turtle__flipper" data-flipper="bl">' + back + "</g>" +
+        '<g class="turtle__flipper" data-flipper="br"><g transform="scale(-1,1)">' + back + "</g></g>" +
+        '<g class="turtle__body">' +
+          '<path d="M-5 42 L0 55 L5 42 Z"/>' +
+          '<ellipse cx="0" cy="-46" rx="12" ry="15"/>' +
+          '<ellipse class="turtle__eye" cx="-6" cy="-51" rx="2.3" ry="2.6"/><ellipse class="turtle__eye" cx="6" cy="-51" rx="2.3" ry="2.6"/>' +
+          '<ellipse cx="0" cy="6" rx="31" ry="39" mask="url(#' + id + ')"/>' +
+        "</g>" +
+      "</g></svg>";
+  }
+
+  function setUpTurtle() {
+    var over = document.querySelector(".page-over");
+    var hero = document.querySelector(".hero");
+    var contactHeading = document.querySelector(".footer__contact .footer__heading");
+    if (!document.body.classList.contains("page-home") || !over || !hero || !contactHeading) return;
+
+    // Reduced motion: no swimming, just the sleeping turtle resting beside "Contact SR&C".
+    if (reduceMotion) {
+      var resting = el("div", "turtle turtle--resting is-light is-sleeping");
+      resting.setAttribute("aria-hidden", "true");
+      resting.innerHTML = turtleSvg("turtle-cut-rest");
+      contactHeading.parentNode.insertBefore(resting, contactHeading);
+      return;
+    }
+
+    var layer = el("div", "turtle-layer");
+    layer.setAttribute("aria-hidden", "true");
+    var turtle = el("div", "turtle is-light");
+    turtle.innerHTML = '<img class="turtle__logo" src="/assets/logo/srca-turtle-reversed.png" width="188" height="132" alt="">' + turtleSvg("turtle-cut");
+    layer.appendChild(turtle);
+    over.insertBefore(layer, over.firstChild);
+    var logoImg = turtle.querySelector(".turtle__logo");
+    var svg = turtle.querySelector(".turtle__svg");
+    var flips = {};
+    turtle.querySelectorAll("[data-flipper]").forEach(function (g) { flips[g.getAttribute("data-flipper")] = g; });
+
+    // Where each flipper joins the body (in the SVG's own units) and how far it sweeps.
+    var JOINT = { fl: [-22, -20], fr: [22, -20], bl: [-15, 32], br: [15, 32] };
+    var LOGO_HEADING = 60; // the logo's head points up and to the right
+
+    var m = {}; // measurements, refreshed on load/resize
+    function measure() {
+      var vh = window.innerHeight, vw = document.documentElement.clientWidth;
+      var phone = vw < 700;
+      var y = window.scrollY;
+      var inner = hero.querySelector(".hero__inner");
+      var innerBox = inner.getBoundingClientRect();
+      var contentLeft = innerBox.left + parseFloat(getComputedStyle(inner).paddingLeft);
+      var headerH = (document.querySelector(".site-header") || {}).offsetHeight || 0;
+      m.size = phone ? 40 : vw >= 1600 ? 120 : 110;          // swimming turtle length
+      m.logo = phone ? 72 : 140;                              // the logo at the start
+      m.sway = phone ? 4 : 15;
+      m.logoX = contentLeft + m.logo / 2;
+      m.logoY = headerH + (phone ? 50 : 96);
+      // The lane: far enough in that the flipper tips stay on screen at the widest point of the sway.
+      m.laneX = phone ? m.size / 2 + 8 : Math.max(m.size / 2 + 26, contentLeft / 2);
+      m.cruiseY = vh * (phone ? 0.5 : 0.42);
+      m.sheetTop = over.getBoundingClientRect().top + y;      // where the wave is, on the page
+      m.dive = Math.max(150, m.sheetTop - m.cruiseY);         // scroll distance until the wave meets the turtle
+      // Dark stretches of the page (the turtle turns beige over them).
+      m.dark = [".results", ".story", ".site-footer"].map(function (sel) {
+        var e = document.querySelector(sel);
+        if (!e) return [0, 0];
+        var r = e.getBoundingClientRect();
+        return [r.top + y, r.bottom + y];
+      });
+      // Bed: beside "Contact SR&C" (in the empty space to its left; on phones, to its right).
+      var h = contactHeading.getBoundingClientRect();
+      m.bedY = h.top + y + h.height / 2 + (phone ? 4 : 14);
+      m.bedX = phone ? Math.min(vw - m.size / 2 - 10, h.left + 190) : h.left - m.size / 2 - 28;
+      m.maxScroll = document.documentElement.scrollHeight - vh;
+      m.vw = vw;
+    }
+
+    var s = { doc: null, x: 0, heading: LOGO_HEADING, phase: 0, flapT: 0, flap: { fl: 0, fr: 0, bl: 0, br: 0 },
+      dir: 1, still: 0, asleep: false, bubbleDist: 0, zTimer: 0, above: true, last: performance.now() };
+    var ease = function (t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
+    var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+    var lerp = function (a, b, t) { return a + (b - a) * t; };
+    var smooth = function (a, b, t) { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+    function bubble(x, y, size, extraClass, text) {
+      if (layer.childElementCount > 40) return; // keep it light
+      var b = el("span", "turtle-bubble" + (extraClass ? " " + extraClass : "") + (turtle.classList.contains("is-light") ? " is-light" : ""), text || null);
+      b.style.left = x + "px";
+      b.style.top = y + "px";
+      if (!text) { b.style.width = b.style.height = size + "px"; }
+      b.style.setProperty("--dx", ((Math.random() - 0.5) * 30).toFixed(0) + "px");
+      b.style.setProperty("--rise", (50 + Math.random() * 50).toFixed(0) + "px");
+      b.addEventListener("animationend", function () { b.remove(); });
+      layer.appendChild(b);
+    }
+
+    function frame(now) {
+      var dt = Math.min(0.05, (now - s.last) / 1000);
+      s.last = now;
+      var y = window.scrollY;
+      // 0 → 1 over the first 150px: the logo comes alive.
+      var morph = clamp(y / 150, 0, 1);
+      var k = ease(clamp(y / m.dive, 0, 1));
+      var screenTarget = lerp(m.logoY, m.cruiseY, k);
+      // Over the last ~600px of the page its line drifts down to the bed, so it arrives beside
+      // "Contact SR&C" exactly as the page ends (the footer is lower than its swimming line).
+      var toBed = smooth(m.maxScroll - 600, m.maxScroll, y);
+      var target = Math.min(lerp(y + screenTarget, m.bedY, toBed), m.bedY);
+      if (s.doc === null) s.doc = target;
+      var prev = s.doc;
+      // Loose follow: eases toward its target (about half a second to catch up).
+      s.doc += (target - s.doc) * (1 - Math.exp(-dt / 0.22));
+      var v = (s.doc - prev) / Math.max(dt, 0.001); // px per second, + = swimming down
+      var moving = Math.abs(v) > 25;
+      if (Math.abs(v) > 25) s.dir = v > 0 ? 1 : -1;
+
+      // Sway with distance travelled (not time), so it only sways while swimming.
+      s.phase += Math.abs(s.doc - prev) * (2 * Math.PI / 380);
+      var nearBed = smooth(0, 1, 1 - (m.bedY - s.doc) / 320);
+      var swayAmt = m.sway * morph * (1 - nearBed);
+      var x = lerp(lerp(m.logoX, m.laneX, k) + Math.sin(s.phase) * swayAmt, m.bedX, nearBed);
+
+      // Asleep once it has reached its bed and stopped.
+      var atBed = target >= m.bedY - 1 && Math.abs(s.doc - m.bedY) < 3;
+      s.still = atBed && !moving ? s.still + dt : 0;
+      var asleep = s.still > 0.6;
+      if (asleep !== s.asleep) { s.asleep = asleep; turtle.classList.toggle("is-sleeping", asleep); }
+
+      // Heading: from the logo's pose to facing down while it comes alive; then the way it's
+      // swimming (down, or up when you scroll back), with a little turn as it sways.
+      var want = morph < 1 ? lerp(LOGO_HEADING, 180, morph)
+        : asleep ? 150
+        : (s.dir > 0 ? 180 : 0) + Math.cos(s.phase) * 12 * (1 - nearBed) * (s.dir > 0 ? -1 : 1);
+      var diff = ((want - s.heading + 540) % 360) - 180;
+      s.heading += diff * (morph < 1 ? 1 : 1 - Math.exp(-dt / 0.15));
+
+      // Flippers: paddle faster the faster it swims; tucked in while asleep.
+      var speed = asleep ? 0 : 2.2 + Math.min(9, Math.abs(v) / 110);
+      s.flapT += dt * speed;
+      var wantFlap = asleep ? { fl: 48, fr: -48, bl: 28, br: -28 } : {
+        fl: -6 + 26 * Math.sin(s.flapT), fr: 6 - 26 * Math.sin(s.flapT),
+        bl: 12 * Math.sin(s.flapT + Math.PI), br: -12 * Math.sin(s.flapT + Math.PI) };
+      Object.keys(flips).forEach(function (f) {
+        s.flap[f] += (wantFlap[f] - s.flap[f]) * (1 - Math.exp(-dt / 0.12));
+        flips[f].setAttribute("transform", "translate(" + JOINT[f][0] + " " + JOINT[f][1] + ") rotate(" + s.flap[f].toFixed(1) + ")");
+      });
+
+      var screenY = s.doc - y;
+      turtle.style.transform = "translate(" + x.toFixed(1) + "px," + screenY.toFixed(1) + "px)";
+      // The logo fades into the swimming turtle as it turns and shrinks.
+      var sizeNow = lerp(m.logo * 0.92, m.size, morph);
+      svg.style.width = (sizeNow * 128 / 115).toFixed(1) + "px";
+      svg.style.transform = "translate(-50%,-50%) rotate(" + s.heading.toFixed(1) + "deg)";
+      svg.style.opacity = smooth(0.2, 0.8, morph).toFixed(3);
+      logoImg.style.width = m.logo + "px";
+      logoImg.style.transform = "translate(-50%,-50%) rotate(" + (s.heading - LOGO_HEADING).toFixed(1) + "deg) scale(" + lerp(1, m.size / m.logo, morph).toFixed(3) + ")";
+      logoImg.style.opacity = (1 - smooth(0, 0.6, morph)).toFixed(3);
+
+      // Colour: beige over the hero photo (before the dive) and the dark sections, green elsewhere.
+      var waveY = m.sheetTop - y;
+      var aboveWave = screenY < waveY;
+      var light = aboveWave || m.dark.some(function (r) { return s.doc >= r[0] && s.doc < r[1]; });
+      if (light !== turtle.classList.contains("is-light")) turtle.classList.toggle("is-light", light);
+
+      // The dive: a burst of bubbles where it goes through the wave.
+      if (s.above && !aboveWave && morph >= 1) {
+        for (var i = 0; i < 9; i++) bubble(x + (Math.random() - 0.5) * m.size, waveY + Math.random() * 10, 5 + Math.random() * 9);
+      }
+      s.above = aboveWave;
+
+      // Bubbles from its tail while it swims; "z"s while it sleeps.
+      if (moving && morph >= 1) {
+        s.bubbleDist += Math.abs(s.doc - prev);
+        if (s.bubbleDist > 55) {
+          s.bubbleDist = 0;
+          var rad = s.heading * Math.PI / 180;
+          bubble(x - Math.sin(rad) * m.size * 0.45, screenY + Math.cos(rad) * m.size * 0.45, 4 + Math.random() * 6);
+        }
+      }
+      if (asleep) {
+        s.zTimer -= dt;
+        if (s.zTimer <= 0) { s.zTimer = 1.4; bubble(x + m.size * 0.3, screenY - m.size * 0.35, 0, "turtle-z", "z"); }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("load", measure);
+    if ("ResizeObserver" in window) new ResizeObserver(measure).observe(document.body);
+    requestAnimationFrame(frame);
+  }
+
   // Hero 1 "Slow tide": crossfades through the photos with a slow zoom.
   // A pause button is required (WCAG 2.2.2: motion over 5 seconds must be stoppable).
   // Timing is tracked so that pausing and resuming carries on where it left off, in step
@@ -730,4 +970,5 @@
   setUpHeroScroll();
   setUpReveals();
   setUpCountUp();
+  setUpTurtle();
 })();
