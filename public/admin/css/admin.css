@@ -881,6 +881,13 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
   .live-crm__form { grid-template-columns: 1fr; }
 }
 
+/* Real field photos (field-review.js photoImg). Same sizes as the placeholder tiles they
+   replace; object-fit crops instead of stretching, and the sand background shows while
+   the photo loads on a slow connection. */
+.photo-img { display: block; object-fit: cover; background: var(--sand); border-radius: var(--radius-sm); }
+.photo-grid .photo-img { width: 100%; aspect-ratio: 4 / 3; }
+.entry__thumbs .photo-img { width: 56px; aspect-ratio: 1; }
+.entry__thumbs .photo-img:first-child { grid-column: 1 / -1; width: 118px; }
 .live-crm__directory > section {
   min-width: 0;
   padding: 16px;
