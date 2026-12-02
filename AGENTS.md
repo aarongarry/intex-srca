@@ -6,8 +6,8 @@ No framework, no build step.
 
 ## Start here: the knowledge graph
 
-`graphify-out/` holds a knowledge graph of this repo's code **and** its docs (289 nodes,
-27 communities). Use it before searching the codebase:
+`graphify-out/` holds a knowledge graph of this repo's code **and** its docs (705 nodes,
+55 communities). Use it before searching the codebase:
 
 1. Read **`graphify-out/GRAPH_REPORT.md`** first. It lists the communities (what each part of
    the code does), the most connected functions, cross-file links and open questions.
