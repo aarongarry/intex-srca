@@ -85,12 +85,11 @@
           <div class="table-wrap">
             <table class="table">
               <caption class="visually-hidden">Public website pages</caption>
-              <thead><tr><th scope="col">Page</th><th scope="col">State</th><th scope="col">Last saved</th><th scope="col">Live since</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><th scope="col">Page</th><th scope="col">Last saved</th><th scope="col">Live since</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 ${list.pages.map(function (p) {
                   return html`<tr>
                     <td><a href="#/content/${p.key}">${p.label}</a><div class="small muted">${p.path}</div></td>
-                    <td>${stateBadge(p.state)}</td>
                     <td>${p.editedBy ? html`${p.editedBy}<div class="small muted">${when(p.editedAt)}</div>` : html`<span class="muted">Never edited here</span>`}</td>
                     <td class="nowrap">${p.liveSince ? html`${ui.shortDate(p.liveSince)}<div class="small muted">version ${p.liveVersion}</div>` : html`<span class="muted">Site text</span>`}</td>
                     <td class="num"><a class="btn btn--compact btn--ghost" href="#/content/${p.key}" aria-label="${canEdit ? "Edit" : "View"} ${p.label}">${icon(canEdit ? "edit" : "eye", { size: 16 })}${canEdit ? "Edit" : "View"}</a></td>

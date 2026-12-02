@@ -17,6 +17,8 @@
 
   function afterSignIn(user) {
     S.me.set(user);
+    // Remember when: the session lasts 30 days from now, shown on the Account screen.
+    S.signedInAt.set(new Date().toISOString());
     // Download projects and questions now, while we know there's signal.
     return SRCA.sync.refreshSetup().then(function () {
       step = "password";
