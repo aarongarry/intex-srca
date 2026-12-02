@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <%# Preview pages live at /preview/<page>: resolve the home page's relative asset paths from the site root. %>
+  <% if (locals.preview) { %><base href="/"><% } %>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F7F1E5">
   <meta name="description" content="<%= page.intro %>">
@@ -9,7 +11,8 @@
   <link rel="icon" href="/assets/logo/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/assets/logo/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/styles.css">
-  <script src="/js/data.js" defer></script>
+  <%# Default text + published edits from the admin Content page (lib/site-content.js). %>
+  <script src="<%= locals.siteDataSrc || "/js/site-data.js" %>" defer></script>
   <script src="/js/main.js" defer></script>
   <% if (page.partial) { %>
     <script src="/js/public-page.js" defer></script>
@@ -17,6 +20,10 @@
 </head>
 <body data-public-page="<%= page.navKey || key %>">
   <a class="skip-link" href="#main">Skip to content</a>
+  <% if (locals.preview) { %>
+    <%# Staff preview of a draft: clearly labelled so nobody mistakes it for the live site. %>
+    <p class="preview-banner" role="status">Preview of <%= preview.label %><%= preview.version ? " · version " + preview.version + ". Visitors see it only once this version is published." : ": the text visitors see now." %></p>
+  <% } %>
   <header class="site-header" data-site-header></header>
   <main id="main" tabindex="-1" class="info-page">
     <%# Plain page heading: inner pages start with their title and intro, no banner or photo,
@@ -42,7 +49,7 @@
                 </ul>
               <% } %>
               <% if (section.link) { %>
-                <a href="<%= section.link.href %>"><%= section.link.label %></a>
+                <a<% if (key === "get-involved" && section.id === "universities") { %> class="btn btn--primary"<% } %> href="<%= section.link.href %>"><%= section.link.label %></a>
               <% } %>
             </section>
           <% } %>

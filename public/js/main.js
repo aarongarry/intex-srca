@@ -45,13 +45,7 @@
   }
 
   // Intl formatters are built once and reused (the count-up calls formatNumber every frame).
-  // Dates are stored as YYYY-MM-DD and read as UTC, so US time zones don't show the day before.
-  var dateFormat = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
   var numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-
-  function formatDate(iso) {
-    return dateFormat.format(new Date(iso + "T00:00:00Z"));
-  }
 
   function formatNumber(n) {
     return numberFormat.format(Math.round(n));
@@ -208,7 +202,7 @@
 
     var nav = el("nav", "footer__nav");
     nav.setAttribute("aria-label", "Footer");
-    nav.appendChild(el("h2", "footer__heading", "Explore"));
+    nav.appendChild(el("h2", "footer__heading", D.footer.exploreHeading));
     var list = navList();
     var li = el("li");
     var involved = el("a", null, D.cta.label);
@@ -292,22 +286,6 @@
       li.querySelector(".pillar__title").textContent = p.title;
       li.querySelector(".pillar__line").textContent = p.line;
       li.querySelector(".pillar__more").textContent = p.linkText; // specific label, e.g. "Our Education Work"
-      list.appendChild(li);
-    });
-  }
-
-  function renderResults() {
-    var list = document.querySelector("[data-results]");
-    var tpl = document.getElementById("tpl-result");
-    if (!list || !tpl || !hasItems(list, D.results.items)) return;
-    D.results.items.forEach(function (r, i) {
-      var li = tpl.content.firstElementChild.cloneNode(true);
-      li.style.setProperty("--i", i);
-      li.dataset.value = r.value;
-      li.querySelector(".result__final").textContent = formatNumber(r.value);
-      li.querySelector(".result__count").textContent = "0";
-      li.querySelector(".result__label").textContent = r.label;
-      li.querySelector(".result__asof").textContent = "As of " + formatDate(r.asOf);
       list.appendChild(li);
     });
   }
@@ -614,7 +592,6 @@
   fillTextBindings();
   renderHero();
   renderPillars();
-  renderResults();
   renderStory();
   renderHelp();
   renderPartners();

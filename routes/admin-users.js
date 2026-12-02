@@ -5,7 +5,7 @@ const { requireLogin, requireRole, ROLE_KEYS } = require("../middleware/auth");
 const { PREFIX, issueInvitation } = require("../lib/staff-invitation");
 
 const router = express.Router();
-const roles = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+const roles = Object.fromEntries(Object.entries(ROLE_KEYS).map(([name, key]) => [key, name]));
 
 router.use(requireLogin, requireRole("admin"), (req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -47,6 +47,33 @@ router.post("/", async (req, res, next) => {
     return next(error);
   }
   res.status(201).json({ token });
+});
+
+router.put("/:id/role", async (req, res) => {
+  const id = Number(req.params.id);
+  const { role } = req.body || {};
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: "Invalid user ID." });
+  if (typeof role !== "string" || !Object.hasOwn(roles, role)) {
+    return res.status(400).json({ error: "Choose a valid staff role." });
+  }
+
+  const result = await db.transaction(async trx => {
+    const user = await trx("users as u").join("roles as r", "r.role_id", "u.role_id")
+      .where("u.user_id", id).forUpdate("u").first("r.role_name");
+    if (!user) return 404;
+    if (user.role_name === "Admin" || id === req.user.id) return 403;
+    if (user.role_name === roles[role]) return 200;
+
+    const newRole = await trx("roles").where("role_name", roles[role]).first("role_id");
+    await trx("users").where("user_id", id).update({ role_id: newRole.role_id });
+    await logAudit(trx, { userId: req.user.id, action: "update", table: "users", record: id,
+      details: { previousRole: ROLE_KEYS[user.role_name], role } });
+    return 200;
+  });
+
+  if (result === 404) return res.status(404).json({ error: "Staff account not found." });
+  if (result === 403) return res.status(403).json({ error: "Admin roles cannot be changed." });
+  res.json({ role });
 });
 
 router.post("/:id/setup-link", async (req, res) => {

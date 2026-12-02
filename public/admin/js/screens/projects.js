@@ -12,7 +12,7 @@
 (function () {
   "use strict";
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
-  var A = SRCA.admin, D = A.data, M = window.SRCA_MOCK;
+  var A = SRCA.admin;
   var MONTHS = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
 
   function progress(b, label) {
@@ -165,50 +165,6 @@
         projectDialog(project, options, refresh, ctx.role === "admin");
       });
       refresh();
-    },
-  });
-
-  A.register("business", {
-    title: function (ctx) { var b = D.business(ctx.params.id); return b ? b.name : "Business"; },
-    render: function (ctx) {
-      var b = D.business(ctx.params.id);
-      if (!b) return html`${A.backLink("#/projects", "Projects & Businesses")}<h1 class="page-title">Business Not Found</h1>`;
-      var max = Math.max.apply(null, b.revenue);
-      var entries = M.fieldEntries.filter(function (e) { return e.businessId === b.id && e.status; });
-      return html`
-        <div class="page-head"><div>
-          ${A.backLink("#/projects", "Projects & Businesses")}
-          <h1 class="page-title">${b.name}</h1>
-          <p class="page-sub">${b.what} ${D.place(b.place)}.</p>
-        </div></div>
-        <div class="kpis">
-          <article class="card kpi"><h2 class="kpi__label">${icon("users", { size: 18 })}People Employed</h2><p class="kpi__value">${b.employees}</p><p class="kpi__sub">Community members on the payroll</p></article>
-          <article class="card kpi"><h2 class="kpi__label">${icon("chart", { size: 18 })}October Revenue</h2><p class="kpi__value">${ui.number(b.revenue[4])}</p><p class="kpi__sub">Solomon Islands dollars (SBD)</p></article>
-          <article class="card kpi"><h2 class="kpi__label">${icon("calendar", { size: 18 })}Running Since</h2><p class="kpi__value kpi__value--sm">${ui.date(b.started)}</p></article>
-          <article class="card kpi"><h2 class="kpi__label">${icon("checkCircle", { size: 18 })}Self-Sustaining</h2>${progress(b)}</article>
-        </div>
-        <div class="dash-grid">
-          <section class="card" aria-labelledby="rev-title">
-            <div class="card__head"><h2 class="card__title" id="rev-title">Monthly Revenue (SBD)</h2><span class="small muted">From business-metrics entries</span></div>
-            <ol class="bars" role="list">
-              ${b.revenue.map(function (v, i) {
-                var partial = i === 5;
-                return html`<li><span class="visually-hidden">${ui.monthLong(MONTHS[i])}: ${ui.sbd(v)}${partial ? " so far" : ""}</span>
-                  <span class="bars__value" aria-hidden="true">${ui.number(Math.round(v / 100) / 10)}k</span>
-                  <span class="bars__bar ${partial ? "bars__bar--partial" : ""}" style="--h:${Math.round((v / max) * 100)}%" aria-hidden="true"></span></li>`;
-              })}
-            </ol>
-            <div class="bars-labels" aria-hidden="true">${MONTHS.map(function (m, i) { return html`<span>${ui.month(m)}${i === 5 ? "*" : ""}</span>`; })}</div>
-            <p class="chart-note"><span class="key"><i class="partial"></i>* November so far</span><span>${trendWords(b.revenue)}</span></p>
-          </section>
-          <section class="card" aria-labelledby="be-title">
-            <div class="card__head"><h2 class="card__title" id="be-title">Field Entries</h2></div>
-            ${entries.length ? html`<ul role="list" class="feed">${entries.map(function (e) {
-              return html`<li><span class="feed__icon" aria-hidden="true">${icon("clipboard", { size: 17 })}</span>
-                <span><a href="#/field-review/${e.id}${e.status === "pending" ? "" : e.status === "conflict" ? "/conflict" : "?tab=" + e.status}">${e.id}</a> · ${D.entryType(e.type)}<br>${A.badges.entryStatus(e)} <span class="small muted">${ui.date(e.date)}</span></span></li>`;
-            })}</ul>` : html`<p class="muted">No field entries yet.</p>`}
-          </section>
-        </div>`;
     },
   });
 })();

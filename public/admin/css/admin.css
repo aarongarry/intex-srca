@@ -509,10 +509,9 @@
   justify-content: space-between;
   gap: 8px 16px;
 }
-.website-inbox__header h2, .crm-sample-title { font-size: 1.25rem; }
+.website-inbox__header h2 { font-size: 1.25rem; }
 .website-inbox__list:not(:empty), .website-inbox [data-inquiry-older],
 .website-inbox__status:not(:empty) { margin-top: 12px; }
-.crm-sample-title { margin: 24px 0 8px; }
 
 .website-inquiry { border-top: 1px solid var(--line); }
 .website-inquiry > summary {
@@ -693,34 +692,18 @@ button.stepper__btn:hover { background: rgb(30 74 52 / 0.07); color: var(--fores
 .editor__form { display: grid; gap: 16px; }
 .section-form { margin: 0; display: grid; gap: 14px; min-width: 0; }
 .section-form legend { float: left; width: 100%; margin-bottom: 4px; padding: 0; }
-.pillar-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.pillar-fields:last-child { border-bottom: 0; padding-bottom: 0; }
-.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.results-ro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.img-pick { display: flex; align-items: center; gap: 12px; }
-.img-pick img { width: 96px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; }
-.img-pick .select { flex: 1; }
+.content-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .select:disabled { background-color: var(--sand); border-color: transparent; color: var(--ink); opacity: 1; }
 
-/* Live preview: a small framed rendering of the public page in Draft 1's own styles. */
+/* Preview: the real public page (with the saved draft) in a phone-width frame, so staff see
+   exactly what visitors will, in the site's own styles, without a second copy of the design. */
 .editor__preview { position: sticky; top: 92px; display: grid; gap: 10px; }
 .editor__preview .sub-title { display: flex; align-items: center; gap: 6px; margin: 0; }
 .preview { border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line-strong); background: var(--paper); box-shadow: var(--shadow-pop); }
 .preview__bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--sand); }
 .preview__bar > span:not(.preview__url) { width: 9px; height: 9px; border-radius: 50%; background: rgb(30 74 52 / 0.25); }
 .preview__url { margin-left: 8px; font-size: 0.75rem; color: var(--ink-soft); }
-.preview__hero { position: relative; aspect-ratio: 16 / 10; background-size: cover; background-position: center 60%; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; }
-.preview__scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgb(10 18 14 / 0.88), rgb(10 18 14 / 0.25) 70%); }
-.preview__headline { position: relative; font-family: var(--font-display); color: #fff; font-size: 1.55rem; line-height: 1.05; max-width: 13ch; margin-bottom: 10px; }
-.preview__btns { position: relative; display: flex; gap: 6px; }
-.preview__btn { padding: 5px 12px; border-radius: 999px; background: var(--ochre); color: var(--ink); font-size: 0.6875rem; font-weight: 700; }
-.preview__btn--light { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px #fff; }
-.preview__pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
-.preview__pillar { display: grid; gap: 4px; font-family: var(--font-display); font-size: 0.75rem; color: var(--forest); }
-.preview__pillar b { font-weight: 400; }
-.preview__pillar img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; }
-.preview__story { padding: 0 12px 14px; }
-.preview__story p:first-child { font-family: var(--font-display); color: var(--forest); font-size: 0.9rem; line-height: 1.3; }
+.preview__frame { display: block; width: 100%; height: min(70vh, 720px); border: 0; background: var(--paper); }
 .versions-list { display: grid; gap: 12px; }
 .versions-list__item { display: grid; gap: 6px; padding: 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); }
 .versions-list__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -728,7 +711,6 @@ button.stepper__btn:hover { background: rgb(30 74 52 / 0.07); color: var(--fores
   .editor { grid-template-columns: 1fr; }
   .editor__preview { position: static; }
 }
-@media (max-width: 700px) { .pillar-fields, .two-col, .results-ro { grid-template-columns: 1fr; } }
 
 /* ---------- Stories & photos ---------- */
 .dropzone {
@@ -870,7 +852,6 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 }
 .live-crm__directory { margin-top: 16px; }
 .live-crm__record { border-top: 1px solid var(--line); padding: 10px 0; }
-.live-crm__record > summary > span { margin-left: 6px; }
 .live-crm__form { margin: 12px 0 16px; }
 .live-crm__actions { grid-column: 1 / -1; }
 .live-crm__follow-up { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
@@ -890,3 +871,52 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 .photo-grid .photo-img { width: 100%; aspect-ratio: 4 / 3; }
 .entry__thumbs .photo-img { width: 56px; aspect-ratio: 1; }
 .entry__thumbs .photo-img:first-child { grid-column: 1 / -1; width: 118px; }
+.live-crm__directory > section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.live-crm__directory .card__title { margin-bottom: 12px; }
+.live-crm__add { margin-bottom: 12px; }
+.live-crm__add > summary { width: fit-content; cursor: pointer; list-style: none; }
+.live-crm__add > summary::-webkit-details-marker { display: none; }
+.live-crm__record > summary > span {
+  display: block;
+  margin-left: 0;
+}
+.live-crm__record[open] > summary { margin-bottom: 8px; }
+
+@media (min-width: 1100px) {
+  .kpis--dashboard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.dashboard-details > summary { cursor: pointer; font-weight: 700; }
+.dashboard-details > .dash-grid { margin-top: 16px; }
+
+.website-inbox__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.website-inbox__mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+
+.website-inbox__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.website-inbox__search .field { flex: 1 1 220px; }
+
+.kpi__action { align-self: flex-start; margin-top: auto; }

@@ -1,0 +1,25 @@
+<% if (!problems.length) { %>
+  <p>There are no open projects right now.</p>
+<% } %>
+<div class="info-grid university-projects">
+  <% for (const project of problems) { %>
+    <section class="info-card" aria-labelledby="project-<%= project.id %>">
+      <h2 id="project-<%= project.id %>"><%= project.title %></h2>
+      <p style="white-space:pre-wrap"><%= project.description %></p>
+      <details>
+        <summary>Apply for this project</summary>
+        <form action="/api/university/<%= project.id %>/applications" method="post" data-university-application>
+          <p><label>Team name <input class="input" name="team" maxlength="150" required></label></p>
+          <p><label>University <input class="input" name="university" maxlength="150" required></label></p>
+          <p><label>Contact email <input class="input" name="email" type="email" maxlength="255" required></label></p>
+          <p><label>Proposal <textarea class="input" name="proposal" maxlength="5000" rows="6" required></textarea></label></p>
+          <p><label><input type="checkbox" name="consent" required> SR&amp;C may contact me about this application.</label></p>
+          <button class="btn btn--primary" type="submit">Submit application</button>
+        </form>
+        <p role="status"></p>
+      </details>
+    </section>
+  <% } %>
+</div>
+<p><a href="/get-involved?topic=University#inquiry">Contact SR&amp;C about a university partnership</a></p>
+<script src="/js/university-projects.js" defer></script>

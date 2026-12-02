@@ -1,4 +1,20 @@
-// Public content shared by EJS and the homepage renderer.
+/*
+  Public content shared by EJS and the homepage renderer: the DEFAULT text of the public site.
+
+  Staff can change most of this text from the admin Content page. Their published edits are
+  stored in the database (content_revisions) and laid over these defaults by
+  lib/site-content.js. lib/content-fields.js lists which pieces are editable.
+
+  Why it's built in two steps (createSiteData, then finishSiteData):
+  some pages are assembled from other text (each pillar page reuses its Our Work entry, the
+  About page reuses the founders' bio). Edits are applied in between, so a change made once
+  shows up everywhere that text is reused.
+
+  When you add or change text: keep it in here (not typed into a template or main.js), and add
+  it to lib/content-fields.js so staff can edit it.
+*/
+(function () {
+function createSiteData() {
 const siteData = {
   org: {
     name: "Solomon Rise & Care Association",
@@ -104,24 +120,18 @@ const siteData = {
     ],
   },
 
-  // Confirmed November 2026 baseline in db/02_seed_sample.sql. The same
-  // seed contains fictional field activity, so use only its real baseline rows.
   results: {
     title: "What We’ve Done So Far",
-    intro: "Reported by SR&C in its November 2026 program baseline.",
-    items: [
-      // `pillar` lets each Our Work page show its own baseline figures, like the database
-      // view vw_public_metrics_by_pillar. The home page ignores it.
-      { value: 977, label: "students supported", asOf: "2026-11-30", pillar: "education" },
-      { value: 105, label: "water, sanitation and hygiene stations completed", asOf: "2026-11-30", pillar: "basic-needs" },
-      { value: 450, label: "people with access to clean water", asOf: "2026-11-30", pillar: "basic-needs" },
-      { value: 65, label: "people who received food support", asOf: "2026-11-30", pillar: "basic-needs" },
-    ],
+    intro: "Results from approved SR&C field reports.",
+    // Shown instead of the numbers (which come from approved field entries, not from this file).
+    empty: "Approved results will appear here as they become available.",
+    unavailable: "Impact results are temporarily unavailable.",
   },
 
   story: {
     heading: "Clean Water Close to Home",
     body: "SR&C installs water tanks and washing sinks and helps families improve sanitation at home. A water, sanitation and hygiene station can bring a tank, sink, shower and toilet together in one place.",
+    linkText: "Explore Our Water & Sanitation Work",
     image: {
       src: "/assets/img/srca/tank-on-block-stand-800.webp",
       width: 600,
@@ -180,7 +190,8 @@ const siteData = {
   },
 
   contact: {
-    heading: "Contact SR&C",
+    heading: "Contact SR&C", // footer heading
+    officeHeading: "Honiara Office", // Contact page card
     email: "solomonriseandcare@gmail.com",
     phones: [
       { label: "+677 715 0132", number: "+6777150132" },
@@ -193,6 +204,7 @@ const siteData = {
   footer: {
     mission: "Education, basic needs and local livelihoods in the Solomon Islands.",
     photoCredit: "Photography from SR&C, Unsplash and Pexels.",
+    exploreHeading: "Explore",
   },
 };
 
@@ -200,7 +212,7 @@ const siteData = {
   Our Work: one page per pillar (INTEX brief: "goals, projects, photos, success stories, and results").
   Sources, all real: goals from docs/company-profile.md (Program Areas, Future Planning);
   project names, towns and statuses from db/02_seed_sample.sql (its real rows only; the HER
-  Project is not public, so it's left out); results are siteData.results filtered by `pillar`.
+  Project is not public, so it's left out); results are loaded from PostgreSQL by pillar.
   Funders not yet approved as public partners in the database are not named.
   Photos: only SR&C photos without identifiable children (the rest wait in
   docs/materials/photo-review/ until a guardian's consent is recorded). Ids match
@@ -209,6 +221,30 @@ const siteData = {
 */
 siteData.ourWork = {
   intro: "SR&C helps families keep children in school, improve water and housing, and build opportunities to earn a living.",
+
+  // Headings and link text on the Our Work overview and the three pillar pages.
+  labels: {
+    pillarsHeading: "Three Areas of Work",
+    explorePrefix: "Explore", // button: "Explore Education"
+    howHeading: "How We Work",
+    accountabilityLink: "How SR&C is funded and accountable",
+    whereHeading: "Where We Work",
+    whereLead: "Projects are based in and around", // followed by the town names
+    getInvolvedButton: "Get Involved",
+    mapButton: "Explore the Impact Map",
+    allOurWork: "All Our Work",
+    resultsHeading: "Results So Far",
+    noResults: "No approved results yet.",
+    resultsUnavailable: "Impact results are temporarily unavailable.",
+    goalsHeading: "What We’re Working Toward",
+    projectsHeading: "Projects",
+    pilotLink: "View the pilot profile",
+    mapLink: "See it on the impact map",
+    fieldHeading: "From the Field",
+    storiesHeading: "Stories",
+    supportedBy: "Supported by:",
+    nextPrefix: "Next:", // button: "Next: Basic Needs"
+  },
 
   // "How we work": from the company profile's Organizational Structure and Financial Oversight.
   steps: [
@@ -357,10 +393,7 @@ siteData.pages = {
           "Local Church leaders and Relief Society sisters help identify families who need support. A committee makes decisions in consultation with donors and partners.",
         ],
       },
-      {
-        title: siteData.founders.names,
-        paragraphs: siteData.founders.paragraphs,
-      },
+      // The founders section is added by finishSiteData() from siteData.founders.
     ],
     link: { href: "/our-work", label: "Explore Our Work" },
   },
@@ -369,13 +402,18 @@ siteData.pages = {
   // drawn by views/partials/our-work.ejs. The three pillar pages are generated below.
   "our-work": {
     title: "Our Work",
-    intro: siteData.ourWork.intro,
+    intro: null, // set from siteData.ourWork.intro by finishSiteData()
     partial: "our-work",
   },
 
   "impact-map": {
     title: "Impact Map",
     intro: "Explore the communities associated with SR&C’s education, housing, water, food support and business projects. Markers show approximate town locations.",
+    listHeading: "Project Communities",
+    loadMapButton: "Load Interactive Map",
+    overviewMapButton: "Map Overview", // the same button once a town is zoomed in
+    openMapLink: "Open in OpenStreetMap",
+    populationLabel: "Solomon Islands population:", // followed by the World Bank figure
     partial: "impact-map",
   },
 
@@ -393,6 +431,13 @@ siteData.pages = {
       },
     ],
     link: { href: "/get-involved#businesses", label: "Ask About Supporting a Pilot" },
+    // Text on each pilot's own page (/our-businesses/<id>).
+    profile: {
+      directoryLink: "View Pilot Profile",
+      statusHeading: "Pilot Status",
+      statusText: "The pilot is in planning. Employment and operating results will become available after it launches.",
+      supportLink: "Ask About Supporting This Pilot",
+    },
   },
 
   accountability: {
@@ -432,7 +477,7 @@ siteData.pages = {
       {
         id: "universities", title: "Universities",
         paragraphs: ["Tell us about your program and what your students hope to learn or contribute through a partnership."],
-        link: { href: "/get-involved?topic=University#inquiry", label: "Ask About a University Partnership" },
+        link: { href: "/university-projects", label: "Browse University Projects" },
       },
       {
         id: "businesses", title: "Businesses",
@@ -443,36 +488,6 @@ siteData.pages = {
     partial: "inquiry",
   },
 };
-
-// One page per pillar, built from siteData.ourWork so the hub and pillar pages never drift
-// apart. views/partials/pillar.ejs draws the page body from `pillarId`.
-for (const pillar of siteData.ourWork.pillars) {
-  pillar.href = "/our-work/" + pillar.id;
-  siteData.pages[pillar.href.slice(1)] = {
-    navKey: "our-work",
-    title: pillar.title,
-    intro: pillar.intro,
-    partial: "pillar",
-    pillarId: pillar.id,
-  };
-}
-
-// Business pages use the same descriptions and statuses as the directory.
-for (const business of siteData.pages["our-businesses"].sections) {
-  const href = "/our-businesses/" + business.id;
-  siteData.pages[href.slice(1)] = {
-    navKey: "our-businesses",
-    title: business.title,
-    intro: business.paragraphs[0],
-    sections: [{
-      title: "Pilot Status",
-      status: business.status,
-      paragraphs: ["The pilot is in planning. Employment and operating results will become available after it launches."],
-    }],
-    link: { href: siteData.pageLinks.businesses, label: "Ask About Supporting This Pilot" },
-  };
-  business.link = { href, label: "View Pilot Profile" };
-}
 
 // These are town centers from the project seed. Group projects by town so the
 // map never presents placeholder coordinates as exact households or work sites.
@@ -488,5 +503,61 @@ siteData.notFound = {
   link: { href: "/", label: "Back to Home" },
 };
 
-if (typeof module === "object" && module.exports) module.exports = siteData;
-if (typeof window !== "undefined") window.SRCA_DATA = siteData;
+return siteData;
+}
+
+// Builds the pages that reuse other text. Runs AFTER staff edits are applied (see the note at
+// the top), so an edited pillar intro or founders' bio shows everywhere it's reused.
+function finishSiteData(siteData) {
+  const pages = siteData.pages;
+  pages["our-work"].intro = siteData.ourWork.intro;
+  pages.about.sections.push({ title: siteData.founders.names, paragraphs: siteData.founders.paragraphs });
+
+  // One page per pillar, built from siteData.ourWork so the hub and pillar pages never drift
+  // apart. views/partials/pillar.ejs draws the page body from `pillarId`.
+  for (const pillar of siteData.ourWork.pillars) {
+    pillar.href = "/our-work/" + pillar.id;
+    pages[pillar.href.slice(1)] = {
+      navKey: "our-work",
+      title: pillar.title,
+      intro: pillar.intro,
+      partial: "pillar",
+      pillarId: pillar.id,
+    };
+  }
+
+  // Business pages use the same descriptions and statuses as the directory.
+  const directory = pages["our-businesses"];
+  for (const business of directory.sections) {
+    const href = "/our-businesses/" + business.id;
+    pages[href.slice(1)] = {
+      navKey: "our-businesses",
+      title: business.title,
+      intro: business.paragraphs[0],
+      sections: [{
+        title: directory.profile.statusHeading,
+        status: business.status,
+        paragraphs: [directory.profile.statusText],
+      }],
+      link: { href: siteData.pageLinks.businesses, label: directory.profile.supportLink },
+    };
+    business.link = { href, label: directory.profile.directoryLink };
+  }
+  return siteData;
+}
+
+const siteData = finishSiteData(createSiteData());
+
+// Server: require("public/js/data.js") gives the default text, plus create/finish (hidden from
+// Object.keys and JSON) so lib/site-content.js can rebuild it with staff edits.
+if (typeof module === "object" && module.exports) {
+  module.exports = siteData;
+  Object.defineProperties(module.exports, {
+    create: { value: createSiteData },
+    finish: { value: finishSiteData },
+  });
+}
+// Browser: the page normally loads /js/site-data.js (defaults + published edits) instead; this
+// file still works on its own as the fallback.
+if (typeof window !== "undefined" && !window.SRCA_DATA) window.SRCA_DATA = siteData;
+})();

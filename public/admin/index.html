@@ -29,9 +29,7 @@
     Classic deferred scripts, in order: data → helpers → app shell → screens.
     (Not ES modules: browsers block modules on file://, and this prototype opens from disk.)
   -->
-  <script src="../shared/js/mock-data.js" defer></script>
   <!-- The public site's content object, so the Content editor edits the real home-page text. -->
-  <script src="../js/data.js" defer></script>
   <script src="../shared/js/icons.js" defer></script>
   <script src="../shared/js/ui.js" defer></script>
   <!-- Talks to the server's JSON API (sign-in, dashboard…). -->
@@ -42,12 +40,10 @@
   <script src="js/screens/crm-live.js" defer></script>
   <script src="js/screens/crm.js" defer></script>
   <script src="js/screens/field-review.js" defer></script>
-  <script src="js/screens/content.js" defer></script>
-  <script src="js/screens/stories.js" defer></script>
   <script src="js/screens/projects.js" defer></script>
-  <script src="js/screens/university.js" defer></script>
-  <script src="js/screens/donor-updates.js" defer></script>
+  <script src="js/screens/content.js" defer></script>
   <script src="js/screens/system.js" defer></script>
+  <script src="js/screens/university.js" defer></script>
 </head>
 <body class="admin-body">
   <a class="skip-link" href="#main">Skip to content</a>

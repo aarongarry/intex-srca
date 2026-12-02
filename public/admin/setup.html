@@ -4,26 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Set up staff access | SR&amp;C</title>
+  <title>Create your password | SR&amp;C</title>
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/shared/css/app.css">
   <script src="/admin/js/staff-setup.js" defer></script>
 </head>
 <body>
   <main class="container section">
-    <section class="card" aria-labelledby="setup-title" style="max-width:36rem;margin-inline:auto">
-      <h1 class="section-title" id="setup-title">Set up staff access</h1>
+    <section class="card" aria-labelledby="setup-title" style="max-width:28rem;margin-inline:auto;display:grid;gap:1rem">
+      <h1 id="setup-title" style="font-size:clamp(1.75rem, 5vw, 2.25rem);line-height:1.15">Create your password</h1>
       <p>Choose a password with at least 15 characters.</p>
       <form id="staff-setup" method="post" hidden>
-        <label class="field"><span class="field__label">Password</span>
-          <input class="input" type="password" name="password" autocomplete="new-password" minlength="15" required>
-        </label>
-        <label class="field"><span class="field__label">Confirm password</span>
-          <input class="input" type="password" name="confirmation" autocomplete="new-password" required>
-        </label>
-        <button class="btn btn--primary" type="submit">Set Password</button>
+        <div style="display:grid;gap:1rem">
+          <label class="field"><span class="field__label">Password</span>
+            <input class="input" type="password" name="password" autocomplete="new-password" minlength="15" required>
+          </label>
+          <label class="field"><span class="field__label">Confirm password</span>
+            <input class="input" type="password" name="confirmation" autocomplete="new-password" required>
+          </label>
+          <button class="btn btn--primary" type="submit">Create password</button>
+        </div>
       </form>
-      <p role="status" id="setup-status"></p>
+      <div role="status" id="setup-status"></div>
       <p><a href="/admin/">Go to staff sign-in</a></p>
       <noscript>Enable JavaScript to finish setup.</noscript>
     </section>
