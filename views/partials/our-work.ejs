@@ -62,7 +62,9 @@
 
 <section class="ow-section ow-band" aria-labelledby="ow-where-title">
   <h2 class="section-title" id="ow-where-title"><%= L.whereHeading %></h2>
-  <p><%= L.whereLead %> <%= data.impactLocations.map((place) => place.name).join(", ").replace(/, ([^,]*)$/, " and $1") %>.</p>
+  <%# Towns come from public projects in the database (lib/public-map.js), same as the Impact Map. %>
+  <% const towns = map ? map.communities.map((place) => place.name) : []; %>
+  <% if (towns.length) { %><p><%= L.whereLead %> <%= towns.join(", ").replace(/, ([^,]*)$/, " and $1") %>.</p><% } %>
   <div class="ow-actions">
     <a class="btn btn--primary" href="/get-involved"><%= L.getInvolvedButton %></a>
     <a class="btn btn--outline" href="/impact-map"><%= L.mapButton %></a>

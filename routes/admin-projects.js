@@ -3,7 +3,18 @@ const { db } = require("../lib/db");
 const { requireLogin, requireRole } = require("../middleware/auth");
 const { logAudit } = require("../lib/audit");
 
-const { impactLocations } = require("../public/js/data");
+/*
+  Map pins: each project has its own latitude/longitude (projects.latitude/longitude),
+  which the public Impact Map shows (lib/public-map.js). Staff can type them in; if they
+  leave them blank, a project in a community that already has projects gets that
+  community's first pin, so most new projects need no numbers at all. A project in a
+  brand-new community needs its location entered once.
+
+  The check below is the Solomon Islands' bounding box, roughly: it catches the common
+  slips (a missing minus sign on latitude, latitude and longitude swapped) before a pin
+  lands in the wrong ocean.
+*/
+const SOLOMONS = { latMin: -13, latMax: -5, lngMin: 155, lngMax: 171 };
 
 const router = express.Router();
 const statuses = ["Planned", "Active", "Completed", "On hold", "Cancelled"];
@@ -12,7 +23,7 @@ const edit = requireRole("admin", "editor");
 router.use(requireLogin, requireRole("admin", "editor", "viewer"));
 
 router.get("/", async (req, res) => {
-  const [projects, pillars, communities] = await Promise.all([
+  const [projects, pillars, communities, provinces] = await Promise.all([
     db("projects as p").leftJoin("businesses as b", "p.project_id", "b.project_id")
       .select("p.*", "b.business_model", "b.sustainability_goal", "b.target_monthly_revenue", "b.currency_code",
         db.raw("to_char(p.start_date, 'YYYY-MM-DD') as start_date"),
@@ -21,8 +32,9 @@ router.get("/", async (req, res) => {
     db("pillars").select("pillar_id", "pillar_name").orderBy("sort_order"),
     db("communities as c").join("provinces as p", "c.province_id", "p.province_id")
       .select("c.community_id", "c.community_name", "p.province_name").orderBy("c.community_name"),
+    db("provinces").select("province_id", "province_name").orderBy("province_name"),
   ]);
-  res.set("Cache-Control", "no-store").json({ projects, pillars, communities, statuses });
+  res.set("Cache-Control", "no-store").json({ projects, pillars, communities, provinces, statuses });
 });
 
 function validId(value) {
@@ -47,10 +59,40 @@ async function save(req, res) {
   const description = field("description");
   const start = field("start_date");
   const end = field("end_date");
+  /* A new community (town or village) can be added with the project: community_id "new"
+     plus its name and province. Staff need this to start work somewhere new without
+     anyone editing the database. */
+  const newCommunity = input.community_id === "new";
+  const communityName = field("new_community_name").replace(/\s+/g, " ");
+  if (newCommunity && (!communityName || communityName.length > 150 || communityName.includes("\0") ||
+      !validId(input.new_province_id))) {
+    return res.status(400).json({ error: "Enter the new community's name and choose its province." });
+  }
   if (!name || name.length > 150 || !description || description.length > 5000 ||
-      (name + description).includes("\0") || !validId(input.pillar_id) || !validId(input.community_id) ||
+      (name + description).includes("\0") || !validId(input.pillar_id) || (!newCommunity && !validId(input.community_id)) ||
       !validDate(start) || (end && (!validDate(end) || end < start)) || !statuses.includes(input.status)) {
     return res.status(400).json({ error: "Check the project name, pillar, community, description, dates, and status." });
+  }
+
+  // Map location: both numbers, or both blank (= use the community's pin).
+  const latText = field("latitude"), lngText = field("longitude");
+  let pin = null;
+  if (latText || lngText) {
+    const lat = Number(latText), lng = Number(lngText);
+    if (!latText || !lngText || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ error: "Enter both latitude and longitude as numbers, or leave both blank." });
+    }
+    if (lat < SOLOMONS.latMin || lat > SOLOMONS.latMax || lng < SOLOMONS.lngMin || lng > SOLOMONS.lngMax) {
+      return res.status(400).json({ error: "That location isn't in the Solomon Islands. Latitude there is negative (about -5 to -13) and longitude is about 155 to 171. Check for a missing minus sign or swapped numbers." });
+    }
+    pin = { latitude: lat.toFixed(6), longitude: lng.toFixed(6) };
+  }
+
+  // A brand-new community has no pin to borrow, so its location must be given. Checked
+  // here, before the transaction: refusing later would come after the community row was
+  // already inserted, and a plain return inside the transaction would still commit it.
+  if (newCommunity && !pin) {
+    return res.status(400).json({ error: "This is a new community, so enter its map location (latitude and longitude)." });
   }
 
   const business = input.business === true ? {
@@ -69,20 +111,39 @@ async function save(req, res) {
       ? await trx("projects").where("project_id", req.params.id).forUpdate().first("community_id")
       : null;
     if (req.params.id && !existing) return null;
+    let communityId = newCommunity ? null : Number(input.community_id);
+    if (newCommunity) {
+      if (!(await trx("provinces").where("province_id", input.new_province_id).first("province_id"))) return "missing-community";
+      // Same name in the same province (any capitals) = that community already exists: reuse
+      // it instead of making a duplicate ("Gizo" and "gizo" would be two pins in one town).
+      const same = await trx("communities").where("province_id", input.new_province_id)
+        .whereRaw("LOWER(community_name) = LOWER(?)", [communityName]).first("community_id");
+      if (same) {
+        communityId = same.community_id;
+      } else {
+        const [made] = await trx("communities").insert({ community_name: communityName, province_id: input.new_province_id })
+          .returning("community_id");
+        communityId = made.community_id;
+        await logAudit(trx, { userId: req.user.id, action: "create", table: "communities", record: communityId,
+          details: { name: communityName } });
+      }
+    } else if (!(await trx("communities").where("community_id", communityId).first("community_id"))) {
+      return "missing-community";
+    }
     const values = { project_name: name, description, pillar_id: input.pillar_id,
-      community_id: input.community_id, start_date: start, end_date: end || null,
+      community_id: communityId, start_date: start, end_date: end || null,
       status: input.status, is_public: input.is_public === true };
 
-    if (!existing || existing.community_id !== Number(input.community_id)) {
-      const community = await trx("communities").where("community_id", input.community_id).first("community_name");
-      if (!community) return "missing-community";
-      const center = impactLocations.find(place => place.name === community.community_name)?.center;
-      // For communities without a configured map pin, use the oldest project's known location.
-      const reference = center ? null : await trx("projects").where("community_id", input.community_id)
-        .orderBy("project_id").first("latitude", "longitude");
-      if (!center && !reference) return "missing-location";
-      values.latitude = center ? center[0] : reference.latitude;
-      values.longitude = center ? center[1] : reference.longitude;
+    if (pin) {
+      Object.assign(values, pin);
+    } else if (!existing || existing.community_id !== communityId) {
+      // No pin typed: use the community's first project's pin (a kept project keeps its own).
+      // A brand-new community has none, so its first project must give a location.
+      const reference = await trx("projects").where("community_id", communityId)
+        .whereNot("project_id", req.params.id || 0).orderBy("project_id").first("latitude", "longitude");
+      if (!reference) return "missing-location";
+      values.latitude = reference.latitude;
+      values.longitude = reference.longitude;
     }
 
     if (!existing) {
@@ -107,7 +168,7 @@ async function save(req, res) {
     return row.project_id;
   });
   if (id === "missing-community") return res.status(400).json({ error: "Choose an existing community." });
-  if (id === "missing-location") return res.status(400).json({ error: "This community has no saved map location. Ask an administrator to configure one." });
+  if (id === "missing-location") return res.status(400).json({ error: "This is the first project in this community, so enter its map location (latitude and longitude)." });
   if (!id) return res.status(404).json({ error: "Project not found." });
   res.status(req.params.id ? 200 : 201).json({ id });
 }

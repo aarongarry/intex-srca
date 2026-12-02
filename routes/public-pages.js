@@ -1,7 +1,8 @@
 /*
   Public pages. Text comes from lib/site-content.js: data.js defaults plus the edits staff
   published from the admin Content page. Results come from approved records
-  (lib/public-impact.js) and population figures from the World Bank (lib/world-bank-population.js).
+  (lib/public-impact.js), map pins from public projects (lib/public-map.js) and population
+  figures from the World Bank (lib/world-bank-population.js).
 
   GET /js/site-data.js   the same text for the browser (the home page and the shared header
                          and footer are drawn by main.js from window.SRCA_DATA)
@@ -9,6 +10,7 @@
 */
 const express = require("express");
 const { loadImpact } = require("../lib/public-impact");
+const { loadMapProjects } = require("../lib/public-map");
 const { loadPopulation } = require("../lib/world-bank-population");
 const defaults = require("../public/js/data");
 const { getSiteData } = require("../lib/site-content");
@@ -56,7 +58,9 @@ router.get(["/coming-soon", "/coming-soon.html"], async (req, res) => {
 async function pageExtras(page) {
   const impact = page.partial === "our-work" || page.partial === "pillar" ? await loadImpact(true) : null;
   const population = page.partial === "impact-map" ? await loadPopulation() : null;
-  return { impact, population };
+  // The map page draws the pins; Our Work names the same towns in "where we work".
+  const map = page.partial === "impact-map" || page.partial === "our-work" ? await loadMapProjects() : null;
+  return { impact, population, map };
 }
 
 // The set of pages (their addresses) comes from the code; only their text is editable.
