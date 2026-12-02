@@ -49,11 +49,12 @@
           staff = users;
           list.innerHTML = html`<table class="table">
             <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">Account</th>
-              <th scope="col">MFA</th><th scope="col">Last sign-in</th></tr></thead>
+              <th scope="col">MFA</th><th scope="col">Last sign-in</th><th scope="col">Actions</th></tr></thead>
             <tbody>${users.map(u => html`<tr>
-              <td><strong>${u.name}</strong><br><span class="small muted">${u.email}</span></td><td>${u.roleName}${u.role !== "admin" ? html`<br><button type="button" class="btn btn--compact btn--ghost" data-edit-role="${u.id}" aria-label="Edit role for ${u.name}">Edit role</button>` : ""}</td>
+              <td><strong>${u.name}</strong><br><span class="small muted">${u.email}</span></td><td>${u.roleName}</td>
               <td>${u.pending ? html`Awaiting setup<br><button type="button" class="btn btn--compact btn--ghost" data-renew="${u.id}">New setup link</button>` : u.active ? "Active" : "Inactive"}</td>
               <td>${u.mfa ? "On" : "Off"}</td><td>${u.lastLogin ? ui.date(u.lastLogin.slice(0, 10)) : "—"}</td>
+              <td>${u.role !== "admin" ? html`<button type="button" class="btn btn--compact btn--ghost" data-edit-role="${u.id}" aria-label="Edit role for ${u.name}">Edit role</button>` : ""}</td>
             </tr>`)}</tbody>
           </table>`;
           notice.textContent = "";

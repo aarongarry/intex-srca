@@ -870,7 +870,6 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 }
 .live-crm__directory { margin-top: 16px; }
 .live-crm__record { border-top: 1px solid var(--line); padding: 10px 0; }
-.live-crm__record > summary > span { margin-left: 6px; }
 .live-crm__form { margin: 12px 0 16px; }
 .live-crm__actions { grid-column: 1 / -1; }
 .live-crm__follow-up { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
@@ -881,4 +880,42 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 }
 @media (max-width: 480px) {
   .live-crm__form { grid-template-columns: 1fr; }
+}
+
+.live-crm__directory > section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.live-crm__directory .card__title { margin-bottom: 12px; }
+.live-crm__add { margin-bottom: 12px; }
+.live-crm__add > summary { width: fit-content; cursor: pointer; list-style: none; }
+.live-crm__add > summary::-webkit-details-marker { display: none; }
+.live-crm__record > summary > span {
+  display: block;
+  margin-left: 0;
+}
+.live-crm__record[open] > summary { margin-bottom: 8px; }
+
+@media (min-width: 1100px) {
+  .kpis--dashboard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.dashboard-details > summary { cursor: pointer; font-weight: 700; }
+.dashboard-details > .dash-grid { margin-top: 16px; }
+
+.website-inbox__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.website-inbox__mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
 }
