@@ -3,7 +3,7 @@
 
   GET  /                                  SR&C's built-in photos + photos staff uploaded for the website
   POST /                                  { title, alt, width, height, showsPeople, consent }  -> { id, needs }
-  PUT  /:id/file?part=full|small|consent  raw JPEG body: the photo (≤1600px), its 800px copy, or a
+  PUT  /:id/file?part=full|small|consent  raw JPEG body: the photo (≤2560px), its 800px copy, or a
                                           photo of the signed consent form
   GET  /:id/consent-form                  that consent form photo (Admins and Editors only)
 
@@ -38,8 +38,9 @@ router.use(requireLogin, requireRole("admin", "editor", "viewer"));
 const edit = requireRole("admin", "editor");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// The browser shrinks photos before sending (≈150–400 KB); these are generous ceilings.
-const MAX_BYTES = { full: 3 * 1024 * 1024, small: 1024 * 1024, consent: 3 * 1024 * 1024 };
+// The browser redraws photos before sending (full ≤2560px at high quality, often 0.5–3 MB: the
+// website has no bandwidth limit, so photos stay sharp); these are generous ceilings.
+const MAX_BYTES = { full: 8 * 1024 * 1024, small: 1024 * 1024, consent: 3 * 1024 * 1024 };
 
 function problem(status, message) {
   return Object.assign(new Error(message), { status, expose: true });
