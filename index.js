@@ -45,9 +45,11 @@ app.use("/api", express.json({ limit: "100kb" }));
 // One exception: the field app uploads photos (raw JPEG) and voice notes (raw audio) as
 // they are; sending them as JSON text would make every file a third bigger on costly data. Browsers can't send an image/jpeg
 // body cross-site without a CORS preflight either, so the protection still holds.
+// The admin photo library (website photos and consent forms) uploads raw JPEG the same way.
 app.use("/api", (req, res, next) => {
   const photoUpload = req.method === "PUT" &&
     ((req.path.startsWith("/field/media/") && req.is("image/jpeg")) ||
+     (req.path.startsWith("/admin/photos/") && req.is("image/jpeg")) ||
      (req.path.startsWith("/field/voice/") && req.is(["audio/webm", "audio/ogg", "audio/mp4"])));
   if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !req.is("application/json") && !photoUpload) {
     return res.status(415).json({ error: "Requests must be sent as JSON." });
@@ -91,6 +93,7 @@ app.use("/api/admin/field-entries", require("./routes/admin-field-review"));
 app.use("/api/admin/audit", require("./routes/admin-audit"));
 const content = require("./routes/admin-content");
 app.use("/api/admin/content", content.api);
+app.use("/api/admin/photos", require("./routes/admin-photos")); // photo library for the Content page
 
 
 app.use("/api/admin", require("./routes/admin-dashboard"));

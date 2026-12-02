@@ -6,6 +6,7 @@
 | `02_seed_sample.sql` | Sample/demo data: 5 staff logins, CRM accounts/contacts/inquiries, projects, SRCA's real baseline totals, sample field entries, published pages. | Local + demo. **Remove the demo users before real handoff.** |
 | `04_content_pages.sql` | Lets the admin Content page edit the Our Work, Impact Map and Our Businesses pages (adds 3 page types). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
 | `04_university_board.sql` | Adds university projects, applications and milestones. Apply after the base schema and before deploying the board. | Everywhere (local + AWS) |
+| `05_website_photos.sql` | Lets staff attach a photo of a signed consent form when they upload a website photo (adds `consents.document_key`). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
 | `reset.sql` | Drops everything so you can rebuild. | **Local only. Never on AWS.** |
 
 ## Setup / rebuild (local)

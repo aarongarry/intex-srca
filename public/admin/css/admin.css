@@ -920,3 +920,68 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 .website-inbox__search .field { flex: 1 1 220px; }
 
 .kpi__action { align-self: flex-start; margin-top: auto; }
+
+/* ---------- Photos on the Content page (js/photo-picker.js, screens/content.js) ----------
+   A photo field shows the photo in that spot now; the picker is a wide dialog with a grid of
+   photos, and an upload form that asks about people and consent before anything is sent. */
+.field--photo { gap: 8px; }
+.photo-field { display: flex; gap: 14px; align-items: flex-start; }
+.photo-field__thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 120px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--sand);
+  color: var(--ink-soft);
+}
+.photo-field__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.photo-field__info { display: grid; gap: 4px; min-width: 0; }
+.photo-field__title { font-weight: 700; }
+.photo-field .btn-row { margin-top: 4px; }
+
+.dlg--wide { width: min(960px, calc(100vw - 32px)); border-radius: var(--radius-md); max-height: calc(100vh - 32px); }
+.dlg--wide .dlg__body { overflow-y: auto; max-height: calc(100vh - 120px); }
+.picker-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.picker-search { flex: 1 1 200px; min-width: 0; }
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px;
+  list-style: none;
+  padding: 0;
+}
+.photo-tile { display: grid; gap: 4px; align-content: start; }
+.photo-tile__pick {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  text-align: left;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.photo-tile__pick:hover { border-color: var(--line-strong); }
+.photo-tile.is-current .photo-tile__pick { border-color: var(--forest); }
+.photo-tile.is-blocked .photo-tile__pick { cursor: not-allowed; }
+.photo-tile.is-blocked .photo-tile__img img { opacity: 0.45; filter: grayscale(1); }
+.photo-tile__img { display: block; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--sand); }
+.photo-tile__img img { width: 100%; height: 100%; object-fit: cover; }
+.photo-tile__title { font-weight: 700; font-size: 0.9rem; line-height: 1.25; }
+.photo-tile__note { display: flex; gap: 4px; align-items: flex-start; font-size: 0.8rem; color: var(--ink-soft); }
+.photo-tile__note .icon { flex: none; margin-top: 2px; }
+.photo-tile .badge { justify-self: start; min-height: 22px; font-size: 0.75rem; padding: 1px 8px; }
+.photo-tile__form { display: inline-flex; gap: 4px; align-items: center; padding-left: 8px; color: var(--forest); }
+
+.upload-form { display: grid; gap: 18px; max-width: 640px; }
+.upload-form > [data-back] { justify-self: start; }
+.upload-form__preview { max-width: 280px; max-height: 210px; border-radius: 8px; object-fit: cover; }
+.upload-form [data-consent], .upload-form [data-consent-details] { display: grid; gap: 18px; }
+.upload-form [hidden] { display: none; }
+.choice { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.choice .segmented { justify-self: start; flex-wrap: wrap; }

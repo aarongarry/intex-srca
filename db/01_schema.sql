@@ -386,6 +386,9 @@ CREATE TABLE consents (
     granted_at         TIMESTAMPTZ  NOT NULL,
     recorded_by        INTEGER      NOT NULL REFERENCES users(user_id),  -- staff member who recorded it
     withdrawn_at       TIMESTAMPTZ,
+    -- Photo of the signed form, for written consent ("consent/<uuid>.jpg" in private
+    -- storage, never public). Added by db/05_website_photos.sql.
+    document_key       TEXT,
     -- Photos of children need a guardian's consent.
     CHECK (NOT is_minor OR (guardian_name IS NOT NULL AND BTRIM(guardian_name) <> '')),
     CHECK (withdrawn_at IS NULL OR withdrawn_at >= granted_at),

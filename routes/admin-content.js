@@ -16,6 +16,10 @@
   the new one Published in a single transaction (the database allows one live version per
   page). Nothing is overwritten, so any version can be restored.
 
+  Photos: a photo field saves a reference ("lib:<id>" built-in, "media:<id>" uploaded; see
+  lib/content-fields.js). Uploads come from routes/admin-photos.js and must still be
+  public-safe when a draft is saved.
+
   Who: Admin, Editor and Viewer can read and preview; Admin and Editor save and publish
   (same as the role descriptions in the Users & Roles screen). Every save, publish and
   restore is written to the audit log.
@@ -40,6 +44,23 @@ function problem(status, message) {
   return Object.assign(new Error(message), { status, expose: true });
 }
 const isVersion = (v) => Number.isInteger(v) && v > 0 && v < 1e6;
+
+// Uploaded photos in a draft must be website photos (not field-report photos) that can be shown
+// publicly (consent on file, not withdrawn). drop: true removes any that can't (used when
+// restoring an old version); otherwise one that can't is an error.
+async function checkPhotos(fields, drop) {
+  const ids = C.mediaIds(fields);
+  if (!ids.length) return fields;
+  const ok = new Set(await db("vw_public_media").whereIn("media_id", ids).whereNull("entry_id").pluck("media_id"));
+  const out = { ...fields };
+  for (const [path, v] of Object.entries(fields)) {
+    const m = typeof v === "string" && /^media:(.+)$/.exec(v);
+    if (!m || ok.has(m[1])) continue;
+    if (!drop) throw problem(400, "One of the chosen photos isn't available for the website (it was withdrawn, its consent was withdrawn, or it isn't a website photo). Choose another photo.");
+    delete out[path];
+  }
+  return out;
+}
 
 /* ---------- Reading ---------- */
 
@@ -165,6 +186,7 @@ api.get("/:key", async (req, res) => {
 api.post("/:key/drafts", edit, async (req, res) => {
   const { fields, errors } = C.cleanFields(req.page, req.body?.fields);
   if (errors.length) return res.status(400).json({ error: errors.slice(0, 5).join(" "), errors });
+  await checkPhotos(fields, false);
   const version = await db.transaction(async (trx) => {
     const item = await lockItem(trx, req.page);
     checkBase(item, req.body.baseVersion);
@@ -204,7 +226,8 @@ api.post("/:key/versions/:version/restore", edit, async (req, res) => {
     const fields = rev && C.readBody(rev.body);
     if (!fields) throw problem(404, "That version can't be restored.");
     // Re-check against today's field list, so a version saved for an older layout restores cleanly.
-    const { fields: clean } = C.cleanFields(req.page, fields);
+    const { fields: cleaned } = C.cleanFields(req.page, fields);
+    const clean = await checkPhotos(cleaned, true);
     return insertDraft(trx, req, req.page, item, clean, { action: "restore", info: { restoredFrom: from } });
   });
   res.status(201).json({ version });
