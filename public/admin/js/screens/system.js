@@ -19,6 +19,7 @@
     admin: "Everything, including exports and managing users.",
     editor: "Edit and publish content, review field entries. No exports or user management.",
     viewer: "Read-only. Good for board members.",
+    field: "Submit reports using the field app.",
   };
   function roleBadge(role) {
     return html`<span class="badge ${role === "admin" ? "badge--solid" : role === "editor" ? "badge--success" : "badge--outline"}">${icon(role === "viewer" ? "eye" : "shield", { size: 15 })}${A.roles[role].label}</span>`;
@@ -83,7 +84,7 @@
         <label class="field"><span class="field__label">Full name</span><input class="input" name="name" maxlength="150" required></label>
         <label class="field"><span class="field__label">Staff email</span><input class="input" name="email" type="email" maxlength="255" required></label>
         <label class="field"><span class="field__label">Role</span><select class="select" name="role">
-          ${["viewer", "editor", "admin"].map(role => html`<option value="${role}">${A.roles[role].label}</option>`)}
+          ${["viewer", "editor", "admin", "field"].map(role => html`<option value="${role}">${A.roles[role].label}</option>`)}
         </select></label><p role="status"></p>
       </form>`,
       foot: html`<button type="submit" class="btn btn--compact btn--primary" form="staff-invite-form">Create Setup Link</button>`,

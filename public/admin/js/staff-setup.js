@@ -33,6 +33,10 @@ if (!token) {
       form.reset();
       form.hidden = true;
       history.replaceState(null, "", location.pathname);
+      if (result.fieldStaff) {
+        location.replace("/field/");
+        return;
+      }
       notice.textContent = "Your account is ready. Sign in with your staff email and new password.";
     } catch {
       notice.textContent = "Could not complete setup. Please try again.";

@@ -5,7 +5,7 @@ const { requireLogin, requireRole, ROLE_KEYS } = require("../middleware/auth");
 const { PREFIX, issueInvitation } = require("../lib/staff-invitation");
 
 const router = express.Router();
-const roles = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+const roles = Object.fromEntries(Object.entries(ROLE_KEYS).map(([name, key]) => [key, name]));
 
 router.use(requireLogin, requireRole("admin"), (req, res, next) => {
   res.set("Cache-Control", "no-store");
