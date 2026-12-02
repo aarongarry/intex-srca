@@ -50,10 +50,14 @@ async function overdueInquiries() {
 
 // Read the same inquiry records as the dashboard, with messages available to staff only.
 router.get("/inquiries", async (req, res) => {
-  const before = req.query.before;
+  const { before, status, mine } = req.query;
   if (before !== undefined &&
       (typeof before !== "string" || !/^\d{1,10}$/.test(before) || Number(before) > 2147483647)) {
     return res.status(400).json({ error: "Invalid inquiry page." });
+  }
+  if ((status !== undefined && (typeof status !== "string" || !status || status.length > 40 || status.includes("\0"))) ||
+      (mine !== undefined && mine !== "1")) {
+    return res.status(400).json({ error: "Invalid inquiry filters." });
   }
   const pageSize = 25;
   const query = db("vw_inquiry_overview as v")
@@ -63,6 +67,8 @@ router.get("/inquiries", async (req, res) => {
     .limit(pageSize + 1)
     .select("v.inquiry_id as id", "v.account_id as accountId", "v.contact_name as name", "v.email", "v.inquiry_type as type",
       "v.account_status as status", "i.message", ts("v.submitted_at").wrap("(", ") as received"));
+  if (status !== undefined) query.where("v.account_status", status);
+  if (mine === "1") query.where("v.owner_user_id", req.user.id);
   if (before !== undefined) query.where("v.inquiry_id", "<", Number(before));
 
   const rows = await query;

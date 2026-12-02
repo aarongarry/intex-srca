@@ -19,6 +19,7 @@
     admin: "Everything, including exports and managing users.",
     editor: "Edit and publish content, review field entries. No exports or user management.",
     viewer: "Read-only. Good for board members.",
+    field: "Submit reports using the field app.",
   };
   function roleBadge(role) {
     return html`<span class="badge ${role === "admin" ? "badge--solid" : role === "editor" ? "badge--success" : "badge--outline"}">${icon(role === "viewer" ? "eye" : "shield", { size: 15 })}${A.roles[role].label}</span>`;
@@ -41,16 +42,19 @@
     mount: function (page) {
       const list = page.querySelector("[data-staff]");
       const notice = page.querySelector("[role=status]");
+      let staff = [];
       async function refresh() {
         try {
           const { users } = await SRCA.api.get("/api/admin/users");
+          staff = users;
           list.innerHTML = html`<table class="table">
             <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">Account</th>
-              <th scope="col">MFA</th><th scope="col">Last sign-in</th></tr></thead>
+              <th scope="col">MFA</th><th scope="col">Last sign-in</th><th scope="col">Actions</th></tr></thead>
             <tbody>${users.map(u => html`<tr>
               <td><strong>${u.name}</strong><br><span class="small muted">${u.email}</span></td><td>${u.roleName}</td>
               <td>${u.pending ? html`Awaiting setup<br><button type="button" class="btn btn--compact btn--ghost" data-renew="${u.id}">New setup link</button>` : u.active ? "Active" : "Inactive"}</td>
               <td>${u.mfa ? "On" : "Off"}</td><td>${u.lastLogin ? ui.date(u.lastLogin.slice(0, 10)) : "—"}</td>
+              <td>${u.role !== "admin" ? html`<button type="button" class="btn btn--compact btn--ghost" data-edit-role="${u.id}" aria-label="Edit role for ${u.name}">Edit role</button>` : ""}</td>
             </tr>`)}</tbody>
           </table>`;
           notice.textContent = "";
@@ -60,6 +64,12 @@
       }
       page.querySelector("[data-invite]").addEventListener("click", () => openInvite(refresh));
       list.addEventListener("click", async event => {
+        const edit = event.target.closest("[data-edit-role]");
+        if (edit) {
+          const user = staff.find(u => String(u.id) === edit.dataset.editRole);
+          if (user) openRoleEditor(user, refresh);
+          return;
+        }
         const button = event.target.closest("[data-renew]");
         if (!button) return;
         button.disabled = true;
@@ -76,6 +86,38 @@
     },
   });
 
+  function openRoleEditor(user, refresh) {
+    A.openDialog({
+      title: "Edit staff role",
+      body: html`<form id="staff-role-form" method="post">
+        <p>${user.name}</p>
+        <label class="field"><span class="field__label">Role</span><select class="select" name="role">
+          ${Object.entries(A.roles).map(([role, info]) => html`<option value="${role}" ${role === user.role ? "selected" : ""}>${info.label}</option>`)}
+        </select></label>
+        <p role="status"></p>
+      </form>`,
+      foot: html`<button type="submit" class="btn btn--compact btn--primary" form="staff-role-form">Save role</button>`,
+      mount: function (dlg) {
+        const form = dlg.querySelector("form");
+        const button = dlg.querySelector("[type=submit]");
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          if (button.disabled) return;
+          button.disabled = true;
+          try {
+            await SRCA.api.put("/api/admin/users/" + user.id + "/role", { role: form.elements.role.value });
+            dlg.close();
+            refresh();
+          } catch (error) {
+            form.querySelector("[role=status]").textContent = error.message;
+          } finally {
+            button.disabled = false;
+          }
+        });
+      },
+    });
+  }
+
   function openInvite(refresh) {
     A.openDialog({
       title: "Invite a User",
@@ -83,7 +125,7 @@
         <label class="field"><span class="field__label">Full name</span><input class="input" name="name" maxlength="150" required></label>
         <label class="field"><span class="field__label">Staff email</span><input class="input" name="email" type="email" maxlength="255" required></label>
         <label class="field"><span class="field__label">Role</span><select class="select" name="role">
-          ${["viewer", "editor", "admin"].map(role => html`<option value="${role}">${A.roles[role].label}</option>`)}
+          ${["viewer", "editor", "admin", "field"].map(role => html`<option value="${role}">${A.roles[role].label}</option>`)}
         </select></label><p role="status"></p>
       </form>`,
       foot: html`<button type="submit" class="btn btn--compact btn--primary" form="staff-invite-form">Create Setup Link</button>`,

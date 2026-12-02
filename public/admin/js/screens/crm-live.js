@@ -59,8 +59,8 @@
     const orgNames = new Map(organizations.map(org => [org.id, org.name]));
     return html`<div class="live-crm__directory">
       <section>
-        <h3>Organizations</h3>
-        ${canEdit ? html`<details class="live-crm__record"><summary>Add organization</summary>${organizationForm()}</details>` : ""}
+        <h3 class="card__title">Organizations</h3>
+        ${canEdit ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add organization</summary>${organizationForm()}</details>` : ""}
         ${organizations.map(org => html`<details class="live-crm__record">
           <summary><strong>${org.name}</strong> <span class="small muted">${org.type}</span></summary>
           ${canEdit ? organizationForm(org) : html`<p>${org.type} · ${org.country}</p>`}
@@ -68,12 +68,13 @@
         ${organizations.length ? "" : html`<p class="small muted">No organizations yet.</p>`}
       </section>
       <section>
-        <h3>Contacts</h3>
-        ${canEdit && organizations.length ? html`<details class="live-crm__record"><summary>Add contact</summary>${contactForm()}</details>` : ""}
+        <h3 class="card__title">Contacts</h3>
+        ${canEdit && organizations.length ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add contact</summary>${contactForm()}</details>` : ""}
         ${contacts.map(contact => html`<details class="live-crm__record">
-          <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${orgNames.get(contact.accountId)}</span></summary>
+          <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${orgNames.get(contact.accountId)} · ${contact.email}</span></summary>
           ${canEdit ? contactForm(contact) : html`<p>${contact.email} · ${contact.country}</p>${contact.phone ? html`<p>${contact.phone}</p>` : ""}`}
         </details>`)}
+        ${canEdit && !organizations.length ? html`<p class="small muted">Add an organization before adding a contact.</p>` : ""}
         ${contacts.length ? "" : html`<p class="small muted">No contacts yet.</p>`}
       </section>
     </div>`;
@@ -166,7 +167,7 @@
       const data = await api.get(path + "/follow-up");
       content.innerHTML = followUp(canEdit, data);
       status.textContent = message || "";
-      onStatus(data.organization.status);
+      onStatus(data.organization.status, data.organization.ownerId);
     }
 
     panel.addEventListener("submit", event => {
@@ -181,7 +182,7 @@
           form.reset();
         } else {
           await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null });
-          onStatus(values.status);
+          onStatus(values.status, values.ownerId);
         }
         try {
           await load(isNote ? "Note added." : "Follow-up saved.");

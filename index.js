@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const express = require("express");
 const session = require("express-session");
 const PgSession = require("connect-pg-simple")(session);
+const { loadImpact } = require("./lib/public-impact");
 const { connection } = require("./lib/db");
 
 const app = express();
@@ -103,8 +104,9 @@ app.use("/api", (err, req, res, next) => {
 app.use("/media", require("./routes/media"));
 
 // Home page. "/index.html" is what the logo and "Back to Home" links point to.
-app.get(["/", "/index.html"], (req, res) => {
-  res.render("index");
+app.get(["/", "/index.html"], async (req, res) => {
+  const impact = await loadImpact();
+  res.render("index", { impact });
 });
 
 app.use(require("./routes/public-pages"));

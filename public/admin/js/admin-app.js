@@ -27,6 +27,7 @@
     admin: { label: "Admin", can: { edit: true, publish: true, approve: true, export: true, users: true } },
     editor: { label: "Editor", can: { edit: true, publish: true, approve: true } },
     viewer: { label: "Viewer", can: {} },
+    field: { label: "Field Staff", can: {} },
   };
   /* ---------- Signed-in user and live shell data ----------
      me     = the signed-in staff member from /api/auth/me (null = signed out).

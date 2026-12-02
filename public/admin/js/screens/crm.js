@@ -90,15 +90,30 @@
     </nav>`;
   }
 
+  var inquiryRequests = new WeakMap();
+
   async function loadWebsiteInquiries(panel, canEdit, before) {
     var results = panel.querySelector("[data-inquiry-results]");
     var older = panel.querySelector("[data-inquiry-older]");
     var status = panel.querySelector("[data-inquiry-load-status]");
     var refresh = panel.querySelector("[data-inquiry-refresh]");
-    older.disabled = refresh.disabled = true;
+    var filters = panel.querySelector("[data-inquiry-filters]");
+    var request = {};
+    inquiryRequests.set(panel, request);
+    var params = new URLSearchParams();
+    var selectedStatus = filters.querySelector('select[name="status"]').value;
+    if (selectedStatus) params.set("status", selectedStatus);
+    if (filters.querySelector('input[name="mine"]').checked) params.set("mine", "1");
+    if (before) params.set("before", before);
+    if (!before) {
+      results.innerHTML = "";
+      older.hidden = true;
+    }
+    older.disabled = refresh.disabled = filters.disabled = true;
     status.textContent = "Loading inquiries…";
     try {
-      var page = await SRCA.api.get("/api/admin/inquiries" + (before ? "?before=" + before : ""));
+      var page = await SRCA.api.get("/api/admin/inquiries?" + params);
+      if (inquiryRequests.get(panel) !== request) return;
       var records = page.inquiries.map(function (item) {
         return html`<details class="website-inquiry" data-account-id="${item.accountId}">
           <summary>
@@ -111,6 +126,7 @@
             </span>
             <span class="website-inquiry__meta">
               <span class="badge badge--outline">${item.type}</span>
+              <span class="small muted" data-crm-inquiry-status>${item.status}</span>
               <span class="small muted website-inquiry__date">${ui.date(item.received)}</span>
             </span>
           </summary>
@@ -129,23 +145,28 @@
       }).join("");
       if (before) results.insertAdjacentHTML("beforeend", records);
       else results.innerHTML = records;
-      status.textContent = page.inquiries.length || before ? "" : "No inquiries yet.";
+      status.textContent = page.inquiries.length || before ? "" : params.size ? "No inquiries match these filters." : "No inquiries yet.";
       older.dataset.before = page.next || "";
       older.hidden = !page.next;
       results.querySelectorAll(".website-inquiry:not([data-follow-up-bound])").forEach(function (record) {
         record.setAttribute("data-follow-up-bound", "");
-        SRCA.crmLive.mountFollowUp(record, canEdit, function (newStatus) {
+        SRCA.crmLive.mountFollowUp(record, canEdit, function (newStatus, ownerId) {
+          if ((params.has("status") && params.get("status") !== newStatus) ||
+              (params.has("mine") && String(A.me()?.id) !== String(ownerId))) {
+            loadWebsiteInquiries(panel, canEdit);
+            return;
+          }
           results.querySelectorAll(".website-inquiry").forEach(function (related) {
             if (related.dataset.accountId === record.dataset.accountId) {
-              related.querySelector("[data-crm-inquiry-status]").textContent = newStatus;
+              related.querySelectorAll("[data-crm-inquiry-status]").forEach(node => { node.textContent = newStatus; });
             }
           });
         });
       });
     } catch {
-      status.textContent = "Could not load inquiries. Select Refresh to try again.";
+      if (inquiryRequests.get(panel) === request) status.textContent = "Could not load inquiries. Select Refresh to try again.";
     } finally {
-      older.disabled = refresh.disabled = false;
+      if (inquiryRequests.get(panel) === request) older.disabled = refresh.disabled = filters.disabled = false;
     }
   }
 
@@ -175,6 +196,16 @@
             <h2 id="website-inquiries-title">Website Inquiries</h2>
             <button type="button" class="btn btn--compact btn--outline" data-inquiry-refresh>Refresh</button>
           </div>
+          <fieldset class="website-inbox__filters" aria-label="Website inquiry filters" data-inquiry-filters>
+            <label class="field">
+              <span class="field__label">Status</span>
+              <select class="select" name="status">
+                <option value="">All statuses</option>
+                ${["New", "Contacted", "In conversation", "Partner/Donor", "Closed"].map(status => html`<option value="${status}">${status}</option>`)}
+              </select>
+            </label>
+            <label class="website-inbox__mine"><input type="checkbox" name="mine" value="1"> My inquiries</label>
+          </fieldset>
           <p class="small muted website-inbox__status" role="status" data-inquiry-load-status></p>
           <div class="website-inbox__list" data-inquiry-results></div>
           <button type="button" class="btn btn--compact btn--outline" data-inquiry-older hidden>Load Older Inquiries</button>
@@ -254,6 +285,8 @@
       var canEdit = ctx.can("edit");
       var refresh = panel.querySelector("[data-inquiry-refresh]");
       var older = panel.querySelector("[data-inquiry-older]");
+      var filters = panel.querySelector("[data-inquiry-filters]");
+      filters.addEventListener("change", function () { loadWebsiteInquiries(panel, canEdit); });
       refresh.addEventListener("click", function () { loadWebsiteInquiries(panel, canEdit); });
       older.addEventListener("click", function () { loadWebsiteInquiries(panel, canEdit, older.dataset.before); });
       loadWebsiteInquiries(panel, canEdit);

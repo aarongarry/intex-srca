@@ -122,7 +122,9 @@ router.post("/setup", setupLimiter, async (req, res) => {
   if (typeof password !== "string" || password.length < 15 || Buffer.byteLength(password, "utf8") > 72) {
     return res.status(400).json({ error: "Choose a password with at least 15 characters and at most 72 UTF-8 bytes." });
   }
-  const user = await db("users").where({ password_hash: stored, is_active: false }).first("user_id");
+  const user = await db("users")
+    .join("roles", "roles.role_id", "users.role_id")
+    .where({ password_hash: stored, is_active: false }).first("user_id", "role_name");
   if (!user) return res.status(400).json(invalid);
   const hash = await bcrypt.hash(password, 12);
   if (!storedToken(token)) return res.status(400).json(invalid);
@@ -135,7 +137,7 @@ router.post("/setup", setupLimiter, async (req, res) => {
     return count;
   });
   if (!activated) return res.status(400).json(invalid);
-  res.json({ activated: true });
+  res.json({ activated: true, fieldStaff: user.role_name === "Field Staff" });
 });
 
 router.post("/mfa", signInLimiter, async (req, res, next) => {

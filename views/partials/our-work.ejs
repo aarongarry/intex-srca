@@ -1,17 +1,12 @@
 <%#
   Our Work hub (/our-work): one row per pillar, then how the work gets done.
-  Content lives in data.ourWork and data.results (public/js/data.js), so staff-facing copy and
-  numbers have a single source. Every value is printed with EJS's escaping output tag.
-%>
-<%
-  // Dates are stored as ISO days; format in UTC so the day never shifts with the server's time zone.
-  const longDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+  Pillar descriptions come from public/js/data.js. Figures come from approved reports.
 %>
 <section class="ow-section" aria-labelledby="ow-pillars-title">
   <h2 class="section-title" id="ow-pillars-title">Three Areas of Work</h2>
   <ul class="ow-rows" role="list">
     <% data.ourWork.pillars.forEach((pillar, i) => {
-         const lead = data.results.items.find((r) => r.pillar === pillar.id); %>
+         const lead = impact.items.find((r) => r.pillar === pillar.id); %>
       <li class="ow-row">
         <div class="ow-row__visual">
           <% if (pillar.image) { %>
@@ -24,7 +19,7 @@
             <p class="ow-row__stat">
               <span class="ow-row__number"><%= lead.value.toLocaleString("en-US") %></span>
               <span><%= lead.label %></span>
-              <span class="ow-asof">As of <%= longDate(lead.asOf) %></span>
+              <span class="ow-asof">As of <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span>
             </p>
           <% } %>
         </div>
@@ -33,7 +28,7 @@
           <p><%= pillar.summary %></p>
           <% if (pillar.image && lead) { %>
             <p class="ow-figure"><strong><%= lead.value.toLocaleString("en-US") %></strong> <%= lead.label %>
-              <span class="ow-asof">· as of <%= longDate(lead.asOf) %></span></p>
+              <span class="ow-asof">· as of <time datetime="<%= lead.asOf %>"><%= lead.dateLabel %></time></span></p>
           <% } else if (!lead && pillar.statusShort) { %>
             <p class="ow-figure"><strong><%= pillar.statusShort %></strong></p>
           <% } %>
