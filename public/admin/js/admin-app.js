@@ -130,6 +130,8 @@
     { path: "university", screen: "university", nav: "university" },
     { path: "users", screen: "users", nav: "users" },
     { path: "audit", screen: "audit", nav: "audit" },
+    // Your own two-step sign-in (MFA), opened from your name in the top bar.
+    { path: "security", screen: "security", nav: null },
   ];
 
   var screens = {};
@@ -187,14 +189,14 @@
         </div>
       </div>
 
-      <div class="me">
+      <a class="me" href="#/security" aria-label="Your account and two-step sign-in">
         <span class="avatar" aria-hidden="true">${ui.initials(me.name)}</span>
         <span class="me__text">
           <span class="me__name">${me.name}</span>
           <span class="badge ${role === "viewer" ? "" : "badge--success"}">${icon(role === "viewer" ? "eye" : "shield", { size: 15 })}${ROLES[role].label}</span>
         </span>
         <span class="visually-hidden">Signed in as ${me.name}, role ${ROLES[role].label}</span>
-      </div>`);
+      </a>`);
   }
 
   /* ---------- Rendering a route ---------- */
@@ -215,6 +217,9 @@
     var isAuthRoute = !!(match && match.route.auth);
     if (!me && !isAuthRoute) { location.replace("#/login"); return; }
     if (me && isAuthRoute) { location.replace("#/dashboard"); return; }
+    // REQUIRE_ADMIN_MFA is on and this Admin hasn't set up MFA: the server refuses every
+    // other admin API until they do (middleware/auth.js), so send them straight to setup.
+    if (me && me.mfaSetupRequired && !(match && match.route.screen === "security")) { location.replace("#/security"); return; }
 
     var app = document.querySelector("[data-admin-app]");
     var view = document.querySelector("[data-view]");
@@ -447,6 +452,13 @@
     render();
   });
 
+  // An API call refused with "set up MFA first" (the server's check): go to the setup screen.
+  document.addEventListener("srca:mfa-required", function () {
+    if (!me) return;
+    me.mfaSetupRequired = true;
+    location.hash = "#/security";
+  });
+
   window.addEventListener("hashchange", render);
 
   /* ---------- Public API for screens ---------- */
@@ -469,6 +481,13 @@
     me: function () { return me; },
     shell: function () { return shell; },
     reloadShell: function () { return loadShell().then(render); },
+    // The Two-Step Sign-In screen calls this after MFA is turned on (fresh user from the server).
+    updateMe: function (user) {
+      setUser(user);
+      return loadShell().then(function () {
+        if (location.hash === "#/security") render(); else location.hash = "#/security";
+      });
+    },
     // Called by the sign-in screen once the server accepts the password (and MFA code).
     signedIn: function (user) {
       setUser(user);

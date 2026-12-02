@@ -989,3 +989,19 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 .upload-form [hidden] { display: none; }
 .choice { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .choice .segmented { justify-self: start; flex-wrap: wrap; }
+
+/* Your name in the top bar is a link to Two-Step Sign-In (screens/security.js). */
+a.me { color: inherit; text-decoration: none; border-radius: var(--radius-sm); padding: 4px 6px; }
+a.me:hover { background: var(--sand); }
+
+/* Two-Step Sign-In screen (screens/security.js) */
+.mfa-card { display: grid; gap: 14px; max-width: 640px; }
+.mfa-card__title { display: flex; align-items: center; gap: 10px; }
+.mfa-steps { display: grid; gap: 20px; padding-left: 1.25em; margin: 0; }
+.mfa-steps > li { display: grid; gap: 8px; }
+.mfa-steps p { margin: 0; }
+.mfa-qr { width: 200px; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.mfa-qr svg { display: block; width: 100%; height: auto; }
+.mfa-key code { font-size: 1rem; letter-spacing: 0.08em; word-spacing: 0.4em; overflow-wrap: anywhere; }
+.mfa-confirm { display: grid; gap: 8px; max-width: 320px; }
+.mfa-actions { display: flex; gap: 10px; justify-content: flex-end; }
