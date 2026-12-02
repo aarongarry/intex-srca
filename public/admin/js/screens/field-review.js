@@ -13,6 +13,11 @@
   - #/field-review/<entry id>                       same list + a detail drawer (dialog)
   - #/field-review/<entry id>/conflict              two versions side by side (sync conflict)
 
+  Voice notes: workers can record one instead of typing (often in Pijin). The drawer plays
+  each one and lets an Admin or Editor type what was said, so the words can be searched,
+  quoted and used in donor updates. Transcripts are typed by staff, never by an AI service,
+  because a story's voice note can name the people in it.
+
   Rules shown: rejecting needs a reason (it goes back to the field officer); children in
   photos need a guardian's consent; Viewers can look but not approve or reject.
 */
@@ -84,6 +89,58 @@
     if (!e.metrics.length) return "Site check (no numbers recorded)";
     return e.metrics.map(metricValue).join(" · ");
   }
+  // "1 voice note · not typed up yet": shown on the card so staff can spot the ones to do.
+  function voiceLine(e) {
+    if (!e.voice || !e.voice.length) return "";
+    var todo = e.voice.filter(function (v) { return !v.transcript; }).length;
+    return html`<p class="entry__voice small">${icon("mic", { size: 16 })}${ui.plural(e.voice.length, "voice note")}${todo ? " · " + (todo === e.voice.length ? "not typed up yet" : todo + " not typed up yet") : " · typed up"}</p>`;
+  }
+  function secs(n) { n = Math.round(n || 0); return n < 60 ? n + " sec" : Math.floor(n / 60) + " min " + (n % 60) + " sec"; }
+
+  // One voice note in the drawer: a player, then the transcript. Admins and Editors get a
+  // box to type it; Viewers just read it. preload="none" so opening the drawer doesn't
+  // download every recording (they're small, ~15 KB a minute, but office internet in
+  // Honiara isn't fast either).
+  function voiceItem(v, i) {
+    var canType = A.can("edit");
+    return html`<li class="voice-note">
+      <p class="voice-note__head">${icon("mic", { size: 16 })}<b>Voice note ${i + 1}</b><span class="muted small">${secs(v.seconds)}</span></p>
+      <audio controls preload="none" src="/media/voice/${v.id}" aria-label="Voice note ${i + 1}, ${secs(v.seconds)}"></audio>
+      ${canType ? html`
+        <label class="field__label" for="tr-${v.id}">What was said</label>
+        <textarea class="textarea" id="tr-${v.id}" rows="3" maxlength="8000" data-transcript="${v.id}"
+          placeholder="Type what the worker said, in English if you can…">${v.transcript || ""}</textarea>
+        <div class="voice-note__foot">
+          <span class="small muted" data-transcript-status="${v.id}">${v.transcript ? "Typed by " + (v.transcribedBy || "staff") + (v.transcribedAt ? ", " + ui.date(v.transcribedAt.slice(0, 10)) : "") : "Not typed up yet"}</span>
+          <button type="button" class="btn btn--compact btn--outline" data-save-transcript="${v.id}">${icon("check", { size: 16 })}Save</button>
+        </div>`
+      : html`<p class="message">${v.transcript || "Not typed up yet."}</p>`}
+    </li>`;
+  }
+  function voiceSection(e) {
+    if (!e.voice || !e.voice.length) return "";
+    return html`<section aria-labelledby="d-voice"><h3 class="sub-title" id="d-voice">Voice Notes (${e.voice.length})</h3>
+      <ul role="list" class="voice-notes">${e.voice.map(voiceItem)}</ul></section>`;
+  }
+
+  // Save a transcript. Uses the field API's transcript route (routes/field.js), which
+  // re-checks the role (Admin/Editor) and writes the audit log.
+  function saveTranscript(dlg, button, id) {
+    var box = dlg.querySelector('[data-transcript="' + id + '"]');
+    var status = dlg.querySelector('[data-transcript-status="' + id + '"]');
+    button.setAttribute("aria-busy", "true");
+    SRCA.api.put("/api/field/voice/" + id + "/transcript", { transcript: box.value.trim() }).then(function () {
+      status.textContent = box.value.trim() ? "Saved just now" : "Not typed up yet";
+      // Update the cached copy so the card's "not typed up yet" is right without a reload.
+      (cache || []).forEach(function (e) {
+        (e.voice || []).forEach(function (v) { if (v.id === id) v.transcript = box.value.trim() || null; });
+      });
+      A.toast("Transcript saved.");
+    }, function (err) {
+      status.textContent = err.message;
+    }).then(function () { button.removeAttribute("aria-busy"); });
+  }
+
   // Honiara is both a community and its own province: say it once.
   function place(e) { return e.community === e.province ? e.community : e.community + ", " + e.province; }
 
@@ -99,6 +156,7 @@
         <p class="entry__meta">Entry ${shortId(e.id)} · Recorded by ${e.recordedBy} · ${ui.date(e.date)}</p>
         <p class="entry__place">${icon("mapPin", { size: 16 })}${place(e)}</p>
         <p class="entry__metrics">${metricsLine(e)}</p>
+        ${voiceLine(e)}
         <div class="entry__foot">
           ${consentBadge(e)}
           ${hasConflict(e)
@@ -172,6 +230,8 @@
 
       <section aria-labelledby="d-note"><h3 class="sub-title" id="d-note">${e.type === "Success story" ? "The Story" : "Note From the Field"}</h3>
         <p class="message">${e.notes || "No note."}</p></section>
+
+      ${voiceSection(e)}
 
       <section aria-labelledby="d-photos"><h3 class="sub-title" id="d-photos">Photos (${e.photos.length})</h3>${photoList(e)}</section>
 
@@ -250,7 +310,9 @@
         dlg.addEventListener("click", function (ev) {
           var t = ev.target.closest("button");
           if (!t || t.getAttribute("aria-disabled") === "true" || t.getAttribute("aria-busy") === "true") return;
-          if (t.hasAttribute("data-approve")) {
+          if (t.hasAttribute("data-save-transcript")) {
+            saveTranscript(dlg, t, t.getAttribute("data-save-transcript"));
+          } else if (t.hasAttribute("data-approve")) {
             decide(dlg, t, e.id + "/approve", {}, "Approved. It now counts toward the published results.");
           } else if (t.hasAttribute("data-reject")) {
             box.hidden = false;
