@@ -1,5 +1,6 @@
 const express = require("express");
 const { loadImpact } = require("../lib/public-impact");
+const { loadPopulation } = require("../lib/world-bank-population");
 const data = require("../public/js/data");
 
 const router = express.Router();
@@ -18,7 +19,8 @@ router.get(["/coming-soon", "/coming-soon.html"], (req, res) => {
 for (const [key, page] of Object.entries(data.pages)) {
   router.get("/" + key, async (req, res) => {
     const impact = page.partial === "our-work" || page.partial === "pillar" ? await loadImpact(true) : null;
-    res.render("public-page", { data, key, page, impact });
+    const population = page.partial === "impact-map" ? await loadPopulation() : null;
+    res.render("public-page", { data, key, page, impact, population });
   });
 }
 
