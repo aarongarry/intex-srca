@@ -80,6 +80,23 @@ for (const [method, path] of [["post", "/problems"], ["put", "/problems/:id"]]) 
   });
 }
 
+staffRouter.delete("/problems/:id", requireRole("admin"), async (req, res) => {
+  const id = req.params.id;
+  const result = await db.transaction(async trx => {
+    // Serialize deletion with public submissions, which take a shared project lock.
+    const project = await trx("university_problems").where({ id }).forUpdate().first("id");
+    if (!project) return "missing";
+    if (await trx("university_applications").where({ problem_id: id }).first("id")) return "has-applications";
+
+    await trx("university_problems").where({ id }).del();
+    await logAudit(trx, { userId: req.user.id, action: "delete", table: "university_problems", record: id });
+    return "deleted";
+  });
+  if (result === "missing") return missing(res);
+  if (result === "has-applications") return conflict(res, "This project has applications. Set it to Closed to remove it from the public board.");
+  res.json({ deleted: true });
+});
+
 staffRouter.put("/applications/:id", edit, async (req, res) => {
   const { scores, decision, notes } = req.body || {};
   const reviewNotes = text(notes, 2000, true);

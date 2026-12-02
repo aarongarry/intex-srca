@@ -83,6 +83,7 @@
       <p data-board-status role="status">Loading projects…</p><div class="stack" data-board></div>`,
     mount(page, ctx) {
       const canEdit = ctx.can("edit");
+      const canDelete = ctx.role === "admin";
       const board = page.querySelector("[data-board]");
       const status = page.querySelector("[data-board-status]");
       async function load(message = "") {
@@ -98,6 +99,9 @@
                 <summary><strong>${problem.title}</strong> · ${problem.status} · ${teams.length} applications</summary>
                 <div class="stack">
                   ${canEdit ? problemForm(problem) : html`<p>${problem.description}</p>`}
+                  ${canDelete && (teams.length
+                    ? html`<p class="small muted">Set the project to Closed to take it off the public board and keep its applications.</p>`
+                    : html`<div><button type="button" class="btn btn--compact btn--outline" data-delete-project="${problem.id}">Delete project</button></div>`)}
                   <h3>Applications</h3>
                   ${teams.length ? teams.map(app => applicationCard(app, milestones.filter(m => m.application_id === app.id), rubric, canEdit)) : html`<p>No applications yet.</p>`}
                 </div>
@@ -109,6 +113,18 @@
           status.textContent = error.message;
         }
       }
+      board.addEventListener("click", async event => {
+        const button = event.target.closest("[data-delete-project]");
+        if (!canDelete || !button || !window.confirm("Permanently delete this university project?")) return;
+        button.disabled = true;
+        try {
+          await api.del(base + "/problems/" + button.dataset.deleteProject);
+          await load("Project deleted.");
+        } catch (error) {
+          status.textContent = error.message;
+          button.disabled = false;
+        }
+      });
       board.addEventListener("submit", async event => {
         const form = event.target;
         if (!canEdit || !form.matches("form[data-path]")) return;
