@@ -18,7 +18,6 @@
   "use strict";
 
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
-  var M = window.SRCA_MOCK;
 
   /* ---------- Roles ----------
      What each role can do in the UI. The real check is on the server (middleware/auth.js):
@@ -32,7 +31,7 @@
   /* ---------- Signed-in user and live shell data ----------
      me     = the signed-in staff member from /api/auth/me (null = signed out).
      shell  = small live payload for the sidebar badges and the bell (/api/admin/shell).
-     Screens not yet connected to the database still read SRCA_MOCK; these two are real. */
+     The server supplies both values. */
   var me = null;
   var role = "viewer";
   var sessionChecked = false; // don't draw anything until we know whether someone is signed in
@@ -66,34 +65,6 @@
     if (perm === "users") return "Only Admins can manage users and roles.";
     return "Your role can't do this.";
   }
-
-  /* ---------- Look-ups and business rules shared by screens ---------- */
-  function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
-  var data = {
-    user: function (id) { return byId(M.users, id); },
-    staff: function (id) { return byId(M.fieldStaff, id); },
-    person: function (id) { return byId(M.users, id) || byId(M.fieldStaff, id); },
-    project: function (id) { return byId(M.projects, id); },
-    business: function (id) { return byId(M.businesses, id); },
-    crm: function (id) { return byId(M.crm, id); },
-    entry: function (id) { return byId(M.fieldEntries, id); },
-    place: function (key) { var p = M.places[key]; return p ? p.town + ", " + p.province : ""; },
-    pillar: function (key) { for (var i = 0; i < M.pillars.length; i++) if (M.pillars[i].key === key) return M.pillars[i].label; return "—"; },
-    // What the entry is about: a project or a business.
-    subject: function (entry) { var s = entry.projectId ? byId(M.projects, entry.projectId) : byId(M.businesses, entry.businessId); return s ? s.name : "—"; },
-    entryType: function (t) { return { "project-visit": "Project visit", "people-served": "People served", "business-metrics": "Business metrics", story: "Story" }[t] || t; },
-
-    // Brief rule: overdue = no reply after 5 business days (spam and closed records don't count).
-    waitingDays: function (r) { return ui.businessDaysBetween(r.received, M.meta.today); },
-    isOverdue: function (r) {
-      return !r.spam && !r.lastResponse && r.status !== "closed" && ui.businessDaysBetween(r.received, M.meta.today) > 5;
-    },
-    overdue: function () {
-      return M.crm.filter(data.isOverdue).sort(function (a, b) { return a.received < b.received ? -1 : 1; });
-    },
-    // Field entries that need a reviewer: pending ones plus sync conflicts.
-    awaitingReview: function () { return M.fieldEntries.filter(function (e) { return e.status === "pending" || e.status === "conflict"; }); },
-  };
 
   /* ---------- Gated controls ----------
      Allowed → a normal button. Not allowed → the same button marked aria-disabled (still
@@ -137,41 +108,23 @@
     { key: "dashboard", label: "Dashboard", icon: "grid" },
     { key: "crm", label: "Website Inquiries", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
     { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: shell.awaitingReview, label: "awaiting review" }; } },
-    { key: "content", label: "Content", icon: "file" },
-    { key: "stories", demo: true, label: "Stories & Photos", icon: "image" },
     { key: "projects", label: "Projects & Businesses", icon: "briefcase" },
-    { key: "university", demo: true, label: "University Board", icon: "cap" },
-    { key: "donor-updates", demo: true, label: "Donor Updates", icon: "mail" },
     { key: "users", label: "Users & Roles", icon: "shield", adminOnly: true },
     { key: "audit", label: "Audit Log", icon: "list" },
-    { key: "system", demo: true, label: "System", icon: "server" },
   ];
 
-  // Every route in the app. Screens not built yet fall back to a "next in the build" card.
+  // Routes available to staff.
   var ROUTES = [
     { path: "login", screen: "login", auth: true },
     { path: "login/mfa", screen: "login", auth: true },
     { path: "dashboard", screen: "dashboard", nav: "dashboard" },
     { path: "crm", screen: "crm", nav: "crm" },
-    { path: "crm/board", screen: "crm-board", nav: "crm" },
-    { path: "crm/:id", screen: "crm-detail", nav: "crm" },
     { path: "field-review", screen: "field-review", nav: "field-review" },
     { path: "field-review/:id", screen: "field-review", nav: "field-review" },
     { path: "field-review/:id/conflict", screen: "field-conflict", nav: "field-review" },
-    { path: "content", screen: "content", nav: "content" },
-    { path: "content/:page", screen: "content-editor", nav: "content" },
-    { path: "stories", screen: "stories", nav: "stories" },
-    { path: "stories/:id", screen: "stories", nav: "stories" },
     { path: "projects", screen: "projects", nav: "projects" },
-    { path: "projects/business/:id", screen: "business", nav: "projects" },
-    { path: "university", screen: "university", nav: "university" },
-    { path: "university/teams", screen: "university-teams", nav: "university" },
-    { path: "university/:problem", screen: "university-problem", nav: "university" },
-    { path: "university/:problem/score/:app", screen: "university-score", nav: "university" },
-    { path: "donor-updates", screen: "donor-updates", nav: "donor-updates" },
     { path: "users", screen: "users", nav: "users" },
     { path: "audit", screen: "audit", nav: "audit" },
-    { path: "system", screen: "system", nav: "system" },
   ];
 
   var screens = {};
@@ -194,11 +147,7 @@
       </a>
       <nav class="side-nav" aria-label="Admin">
         <ul role="list">
-          ${items.filter(n => !n.demo).map(navItem)}
-          <li><details class="side-nav__previews" ${items.some(n => n.demo && n.key === activeNav) ? ui.raw("open") : ""}>
-            <summary>Demo previews</summary>
-            <ul role="list">${items.filter(n => n.demo).map(navItem)}</ul>
-          </details></li>
+          ${items.map(navItem)}
         </ul>
       </nav>
       <div class="sidebar__foot">
@@ -232,7 +181,7 @@
           <p class="popover__title">${icon("warning", { size: 18 })} Overdue: no reply after 5 business days</p>
           <ul role="list">
             ${overdue.map(function (r) {
-              return html`<li><a href="#/crm/${r.accountId}"><span><b>${r.name}</b><br><span class="small muted">${r.type} · ${r.org || "Individual"}</span></span>
+              return html`<li><a href="#/crm?inquiry=${encodeURIComponent(r.name.trim())}"><span><b>${r.name}</b><br><span class="small muted">${r.type} · ${r.org || "Individual"}</span></span>
                 <span class="badge badge--warning">${icon("clock", { size: 15 })}${r.waitingDays} days</span></a></li>`;
             })}
           </ul>
@@ -278,7 +227,6 @@
     if (!match) { match = { route: { screen: "not-found", nav: null }, params: {} }; }
     var route = match.route;
     var screen = screens[route.screen] || screens["not-found"];
-    if (!screens[route.screen] && route.screen !== "not-found") screen = soonScreen(route);
 
     // Users & roles is Admin-only: other roles see an explanation, not the screen.
     if (route.nav === "users" && !can("users")) screen = blockedScreen();
@@ -377,21 +325,6 @@
 
   /* ---------- Badges shared by several screens (icon + words, never colour alone) ---------- */
   var badges = {
-    crmStatus: function (r) {
-      var map = {
-        "new": ["New", "dot", "badge--outline"],
-        "contacted": ["Contacted", "mail", "badge--moss"],
-        "in-conversation": ["In conversation", "users", ""],
-        "partner-donor": [r.kind === "donor" ? "Donor" : "Partner", "checkCircle", "badge--solid"],
-        "closed": ["Closed", "lock", "badge--outline"],
-      };
-      var m = map[r.status];
-      return html`<span class="badge ${m[2]}">${icon(m[1], { size: 15 })}${m[0]}</span>`;
-    },
-    pillar: function (key) {
-      if (!key) return "";
-      return html`<span class="badge badge--moss pillar-badge">${data.pillar(key)}</span>`;
-    },
     entryStatus: function (e) {
       var map = {
         pending: ["Pending review", "clock", "badge--warning"],
@@ -426,19 +359,6 @@
 
   function backLink(href, label) {
     return html`<a class="back-link" href="${href}">${icon("chevronLeft", { size: 18 })}${label}</a>`;
-  }
-
-  // Placeholder for screens later in the build order.
-  function soonScreen(route) {
-    var nav = NAV.filter(function (n) { return n.key === route.nav; })[0];
-    var name = nav ? nav.label : "This screen";
-    return {
-      title: name,
-      render: function () {
-        return html`<div class="page-head"><div><h1 class="page-title">${name}</h1><p class="page-sub">Coming in the next step of the build.</p></div></div>
-          <div class="card soon-card"><p>This screen is built after you've checked the dashboard style. Use the sidebar to get back to the <a href="#/dashboard">dashboard</a>.</p></div>`;
-      },
-    };
   }
 
   function blockedScreen() {
@@ -543,7 +463,6 @@
     register: register,
     can: can,
     role: function () { return role; },
-    data: data,
     gatedButton: gatedButton,
     reasonFor: reasonFor,
     toast: toast,

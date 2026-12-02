@@ -936,9 +936,4 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 }
 .website-inbox__search .field { flex: 1 1 220px; }
 
-.side-nav__previews > summary {
-  padding: 10px 12px;
-  cursor: pointer;
-}
-.side-nav__previews > ul { padding-inline-start: 12px; }
 .kpi__action { align-self: flex-start; margin-top: auto; }

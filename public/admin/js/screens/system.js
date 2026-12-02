@@ -13,7 +13,7 @@
 (function () {
   "use strict";
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
-  var A = SRCA.admin, D = A.data, M = window.SRCA_MOCK;
+  var A = SRCA.admin;
 
   var ROLE_HELP = {
     admin: "Everything, including exports and managing users.",
@@ -291,78 +291,6 @@
         }, function (err) { A.toast(err.message, "warning"); })
           .then(function () { exp.removeAttribute("aria-busy"); });
       });
-    },
-  });
-
-  /* ================= System ================= */
-  var aiDown = false; // demo switch: shows what happens when the AI service is unavailable
-
-  A.register("system", {
-    title: "System",
-    render: function () {
-      var S = M.system, acc = S.aiAccuracy;
-      var tot = acc.byField.reduce(function (t, f) { return { a: t.a + f.accepted, o: t.o + f.overridden }; }, { a: 0, o: 0 });
-      var pct = Math.round((tot.a / (tot.a + tot.o)) * 100);
-      return html`
-        <div class="page-head"><div>
-          <h1 class="page-title">System</h1>
-          <p class="page-sub">Sample operational information. Confirm production backups, email and costs in the infrastructure handoff.</p>
-        </div></div>
-
-        <div class="sys-grid">
-          <section class="card" aria-labelledby="ai-title">
-            <div class="card__head"><h2 class="card__title" id="ai-title">AI service preview</h2>
-              ${aiDown ? html`<span class="badge badge--danger">${icon("xCircle", { size: 15 })}Unavailable</span>` : html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}Simulated</span>`}</div>
-            <dl class="dl dl--stack">
-              <dt>Provider</dt><dd>${S.ai.provider}</dd>
-              <dt>Estimated cost</dt><dd>${S.ai.monthlyCost}</dd>
-              <dt>What it receives</dt><dd><ul class="ticks">${S.ai.receives.map(function (x) { return html`<li>${icon("check", { size: 15 })}${x}</li>`; })}</ul></dd>
-              <dt>Never sent to it</dt><dd><ul class="ticks ticks--no">${S.ai.never.map(function (x) { return html`<li>${icon("close", { size: 15 })}${x}</li>`; })}</ul></dd>
-            </dl>
-            ${aiDown ? html`<p class="notice notice--warning">${icon("warning")}<span><b>Fallback is on.</b> Staff write replies by hand, triage suggestions are hidden, and donor updates start from a blank template. Nothing else stops working.</span></p>` : ""}
-            <label class="switch small" style="margin-top:10px"><input type="checkbox" id="ai-switch" data-ai-switch ${aiDown ? ui.raw("checked") : ""}><span class="switch__track"></span>Simulate "AI unavailable" (demo)</label>
-          </section>
-
-          <section class="card" aria-labelledby="acc-title">
-            <div class="card__head"><h2 class="card__title" id="acc-title">AI Accuracy</h2><span class="badge badge--outline">${icon("info", { size: 15 })}Sample data</span></div>
-            <p><b class="big-num">${pct}%</b> of suggestions accepted <span class="small muted">(${ui.number(tot.a)} accepted, ${ui.number(tot.o)} overridden · ${acc.period})</span></p>
-            <ul role="list" class="acc-list">${acc.byField.map(function (f) {
-              var p = Math.round((f.accepted / (f.accepted + f.overridden)) * 100);
-              return html`<li><span class="acc-list__top"><span>${f.field}</span><span class="small"><b>${p}%</b> accepted · ${f.overridden} overridden</span></span>
-                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${f.field}: ${p}% accepted"><div class="progress__bar" style="--value:${p / 100}"></div></div></li>`;
-            })}</ul>
-            <p class="small muted">Example acceptance rates for a future AI integration.</p>
-          </section>
-
-          <section class="card" aria-labelledby="bk-title">
-            <div class="card__head"><h2 class="card__title" id="bk-title">Backups</h2></div>
-            <p>Check the infrastructure handoff for production backup settings and restore-test evidence.</p>
-          </section>
-
-          <section class="card" aria-labelledby="em-title">
-            <div class="card__head"><h2 class="card__title" id="em-title">Email Domain Health</h2></div>
-            <ul role="list" class="health">${S.emailHealth.map(function (h) {
-              var ok = h.status === "pass";
-              return html`<li><span class="health__key">${h.key}</span>
-                ${ok ? html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}Pass</span>` : html`<span class="badge badge--warning">${icon("warning", { size: 15 })}Needs attention</span>`}
-                <span class="small muted health__detail">${h.detail}</span></li>`;
-            })}</ul>
-            <p class="small muted">These stop SR&amp;C's emails landing in spam and stop others pretending to be SR&amp;C.</p>
-          </section>
-
-          <section class="card sys-wide" aria-labelledby="cost-title">
-            <div class="card__head"><h2 class="card__title" id="cost-title">Running Costs</h2><span class="badge badge--outline">${icon("info", { size: 15 })}Placeholders</span></div>
-            <div class="table-wrap"><table class="table">
-              <caption class="visually-hidden">Monthly running costs (to be confirmed)</caption>
-              <thead><tr><th scope="col">Item</th><th scope="col">Notes</th><th scope="col" class="num">Per month (USD)</th></tr></thead>
-              <tbody>${S.costs.map(function (c) { return html`<tr><td>${c.item}</td><td class="muted">${c.note}</td><td class="num muted">To be confirmed</td></tr>`; })}</tbody>
-            </table></div>
-          </section>
-        </div>`;
-    },
-    mount: function (page) {
-      var sw = page.querySelector("[data-ai-switch]");
-      sw.addEventListener("change", function () { aiDown = sw.checked; A.refresh(); });
     },
   });
 })();
