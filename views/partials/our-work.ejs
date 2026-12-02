@@ -12,9 +12,11 @@
       <li class="ow-row">
         <div class="ow-row__visual">
           <% if (pillar.image) { %>
-            <%# Only the first photo loads straight away; the rest wait until they are scrolled near (data costs). %>
-            <%# srcSmall: the 800px copy (built-in photos and uploads both have one; id is the older form). %>
+            <%# Only the first photo loads straight away; the rest wait until they are scrolled near.
+                src is the 800px copy; srcset adds the full file for large and retina screens. %>
+            <% const set = photoSrcset(pillar.image); %>
             <img src="<%= pillar.image.srcSmall || `/assets/img/srca/${pillar.image.id}-800.webp` %>" width="<%= pillar.image.width %>"
+              <% if (set) { %>srcset="<%= set %>" sizes="(min-width: 900px) 50vw, 100vw"<% } %>
               height="<%= pillar.image.height %>" alt="<%= pillar.image.alt %>" decoding="async"
               loading="<%= i === 0 ? "eager" : "lazy" %>">
           <% } else if (lead) { %>
@@ -60,7 +62,9 @@
 
 <section class="ow-section ow-band" aria-labelledby="ow-where-title">
   <h2 class="section-title" id="ow-where-title"><%= L.whereHeading %></h2>
-  <p><%= L.whereLead %> <%= data.impactLocations.map((place) => place.name).join(", ").replace(/, ([^,]*)$/, " and $1") %>.</p>
+  <%# Towns come from public projects in the database (lib/public-map.js), same as the Impact Map. %>
+  <% const towns = map ? map.communities.map((place) => place.name) : []; %>
+  <% if (towns.length) { %><p><%= L.whereLead %> <%= towns.join(", ").replace(/, ([^,]*)$/, " and $1") %>.</p><% } %>
   <div class="ow-actions">
     <a class="btn btn--primary" href="/get-involved"><%= L.getInvolvedButton %></a>
     <a class="btn btn--outline" href="/impact-map"><%= L.mapButton %></a>

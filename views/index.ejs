@@ -74,7 +74,11 @@
     <!-- Everything after the hero sits in one "sheet" that scrolls up over the pinned hero. -->
     <div class="page-over">
 
-    <!-- 2. THREE PILLARS -->
+    <!--
+      2. THREE PILLARS ("What We Do"). main.js draws them as cards. On wide screens with motion
+      allowed it swaps the cards for a pinned photo story: the photo stays put while the three
+      pillars scroll past beside it (see setUpPillarStory). Same text, same data, either way.
+    -->
     <section class="section pillars" aria-labelledby="pillars-title">
       <div class="container">
         <div class="section-head reveal">
@@ -111,15 +115,20 @@
       </div>
     </section>
 
-    <section class="section story" aria-labelledby="story-title">
+    <!--
+      4. FEATURED PROJECT: a full-width photo the size of the hero, with the text over its
+      top-right corner (a soft dark shade behind it keeps the white text readable).
+    -->
+    <section class="story" aria-labelledby="story-title">
+      <div class="story__photo">
+        <img data-story-image alt="" width="1600" height="1200" loading="lazy" decoding="async">
+      </div>
       <div class="container story__inner">
-        <div class="story__photo reveal">
-          <img data-story-image alt="" width="600" height="800" loading="lazy" decoding="async">
-        </div>
         <div class="story__quote reveal">
           <h2 id="story-title" class="section-title" data-text="story.heading"></h2>
           <p class="section-intro" data-text="story.body"></p>
-          <a class="btn btn--outline" href="/our-work/basic-needs" data-text="story.linkText">Explore Our Water &amp; Sanitation Work</a>
+          <%# Water and sanitation is part of the Basic Needs pillar, so it links to that page. %>
+          <a class="btn btn--light" href="/our-work/basic-needs" data-text="story.linkText"></a>
         </div>
       </div>
     </section>

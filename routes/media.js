@@ -10,8 +10,8 @@
     on the very next request.
   Anything else gets a plain 404, so outsiders can't even tell a hidden photo exists.
 
-  Small photos matter on Solomon Islands data: pages should use ?size=thumb (≈20 KB)
-  and only load the full photo (≈150 KB) when someone asks to see it larger.
+  Small copies (?size=thumb) are for the field app and staff lists: field staff use slow, costly
+  data. The public website has no bandwidth limit and uses the full photo where it's shown large.
 */
 const express = require("express");
 const { db } = require("../lib/db");

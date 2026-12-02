@@ -62,45 +62,132 @@ if (inquiryForm) {
 
 const impactMap = document.querySelector("[data-impact-map]");
 
-if (impactMap) {
-  const frame = impactMap.querySelector("iframe");
-  const links = impactMap.querySelectorAll("[data-map-location]");
-  const loadMap = impactMap.querySelector("[data-load-map]");
+/*
+  Impact map (views/partials/impact-map.ejs). The list beside it is already on the page;
+  this draws the interactive map with a pin per project site.
 
-  function showMap(url) {
-    frame.src = url;
-    frame.hidden = false;
+  Why Leaflet is loaded here and not in the page's <head>: only this page needs it, and
+  only once the map is actually on screen (IntersectionObserver). On a phone the map sits
+  below the list, so a visitor who just reads the list downloads none of it. Leaflet is
+  served from our own server (/vendor/leaflet, from the npm package: no third-party CDN);
+  the map images come from OpenStreetMap, credited in the map's corner as their licence asks.
+
+  Pins are drawn as small circles (no marker images to download) in each pillar's colour.
+  Projects at exactly the same spot share one pin whose popup lists them all.
+  Popup text is set with textContent, never as HTML, so a project name can't inject markup.
+*/
+if (impactMap && impactMap.querySelector("[data-map]")) {
+  const box = impactMap.querySelector("[data-map]");
+  const loading = impactMap.querySelector("[data-map-loading]");
+  const overview = impactMap.querySelector("[data-map-overview]");
+  const links = impactMap.querySelectorAll("[data-map-location]");
+  const places = JSON.parse(impactMap.querySelector("[data-map-data]").textContent);
+
+  // Pillar colours from the site palette (styles.css), so pins match the pillar badges.
+  const PILLAR_COLOURS = { "Education": "#1E4A34", "Basic Human Needs": "#5E7F4C", "Job Creation": "#D6A24A" };
+
+  let map = null, allBounds = null;
+
+  // Load one file (Leaflet's CSS or JS) and resolve when it's ready.
+  function load(tag, attrs) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement(tag);
+      Object.assign(el, attrs);
+      el.onload = resolve;
+      el.onerror = reject;
+      document.head.appendChild(el);
+    });
   }
 
-  loadMap.addEventListener("click", () => {
-    frame.title = "Map of SR&C project communities in the Solomon Islands";
-    for (const item of links) item.removeAttribute("aria-current");
-    showMap(frame.dataset.src);
-    loadMap.textContent = loadMap.dataset.overviewLabel; // text from data.js (editable)
-  });
-  loadMap.hidden = false;
+  function popupFor(projects) {
+    const div = document.createElement("div");
+    div.className = "map-popup";
+    for (const p of projects) {
+      const name = document.createElement("strong");
+      name.textContent = p.name;
+      const meta = document.createElement("span");
+      meta.textContent = p.pillar + " · " + p.status;
+      const last = document.createElement("span");
+      last.className = "map-popup__muted";
+      // Same editable words as the list (data.js / admin Content page), passed on the map box.
+      last.textContent = p.lastReport ? box.dataset.lastLabel + " " + p.lastReport : box.dataset.noneLabel;
+      div.append(name, meta, last);
+    }
+    return div;
+  }
 
+  function draw() {
+    const L = window.L;
+    map = L.map(box, { scrollWheelZoom: false }); // scroll the page, not the map, until clicked
+    map.on("click", () => map.scrollWheelZoom.enable());
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+
+    // Group projects that share an exact spot into one pin.
+    const spots = new Map();
+    for (const place of places) {
+      for (const p of place.projects) {
+        const key = p.lat.toFixed(5) + "," + p.lng.toFixed(5);
+        if (!spots.has(key)) spots.set(key, []);
+        spots.get(key).push(p);
+      }
+    }
+    const points = [];
+    for (const projects of spots.values()) {
+      const p = projects[0];
+      const colour = PILLAR_COLOURS[p.pillar] || "#1E4A34";
+      L.circleMarker([p.lat, p.lng], {
+        radius: 9, color: "#FFFFFF", weight: 2, fillColor: colour, fillOpacity: 0.95,
+      }).addTo(map).bindPopup(popupFor(projects)).bindTooltip(projects.map((x) => x.name).join(", "));
+      points.push([p.lat, p.lng]);
+    }
+
+    // Start zoomed to fit every pin (with a floor so one town alone isn't street level).
+    allBounds = L.latLngBounds(points);
+    map.fitBounds(allBounds, { padding: [40, 40], maxZoom: 9 });
+    loading.remove();
+  }
+
+  // Clicking a community in the list zooms the map to it.
   for (const link of links) {
     link.addEventListener("click", (event) => {
-      // Keep link actions such as opening the full map in another tab available.
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-
+      if (!map || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // map not ready: let the link open OpenStreetMap
       event.preventDefault();
-      const lat = Number(link.dataset.lat);
-      const lng = Number(link.dataset.lng);
-      const bounds = [lng - 0.12, lat - 0.09, lng + 0.12, lat + 0.09];
-      const url = new URL("https://www.openstreetmap.org/export/embed.html");
-      url.search = new URLSearchParams({
-        bbox: bounds.join(","),
-        layer: "mapnik",
-        marker: lat + "," + lng,
-      });
-      frame.title = "Map centered on " + link.textContent;
-      showMap(url.href);
-      loadMap.textContent = loadMap.dataset.overviewLabel; // text from data.js (editable)
-      frame.scrollIntoView({ block: "nearest" });
+      const place = places[Number(link.dataset.mapLocation)];
+      const bounds = window.L.latLngBounds(place.projects.map((p) => [p.lat, p.lng]));
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
       for (const item of links) item.removeAttribute("aria-current");
       link.setAttribute("aria-current", "location");
+      overview.hidden = false;
+      box.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
+  }
+
+  overview.addEventListener("click", () => {
+    map.fitBounds(allBounds, { padding: [40, 40], maxZoom: 9 });
+    for (const item of links) item.removeAttribute("aria-current");
+    overview.hidden = true;
+  });
+
+  function start() {
+    Promise.all([
+      load("link", { rel: "stylesheet", href: "/vendor/leaflet/leaflet.css" }),
+      load("script", { src: "/vendor/leaflet/leaflet.js" }),
+    ]).then(draw, () => {
+      // No connection, or the file is blocked: the list and the OpenStreetMap link still work.
+      loading.textContent = box.dataset.failedLabel;
+    });
+  }
+
+  // Load when the map box comes on screen (straight away on a desktop, where it's at the top).
+  if ("IntersectionObserver" in window) {
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { watch.disconnect(); start(); }
+    }, { rootMargin: "200px" });
+    watch.observe(box);
+  } else {
+    start();
   }
 }

@@ -4,10 +4,10 @@
   1. Render: builds the shared header/footer and fills every section from
      window.SRCA_DATA (js/data.js). Text is always set with textContent, never
      innerHTML, so content coming from a future database can't inject markup.
-  2. Interact: phone menu, sticky-header shadow.
+  2. Interact: phone menu, sticky-header shadow (on the home page the bar turns forest green past the hero, beige over green sections).
   3. Animate: hero photo slideshow (with pause button) and word reveal, hero pinned behind the scrolling page (fades to
-     dark, near black-and-white), scroll reveals, result count-up. All of it is
-     skipped when the visitor prefers reduced motion; then everything simply shows.
+     dark, near black-and-white), "What We Do" pinned photo story, scroll reveals, result
+     count-up. All of it is skipped when the visitor prefers reduced motion; then everything simply shows.
 
   No framework and no build step, on purpose (see CLAUDE.md): any teammate can
   open this file and follow it top to bottom.
@@ -294,7 +294,9 @@
   }
 
   function renderStory() {
-    setImage(document.querySelector("[data-story-image]"), D.story.image, "(max-width: 899px) 92vw, 56vw");
+    // The photo spans the full screen width (the size of the hero), so large and retina screens
+    // get the full-size file and phones the 800px copy.
+    setImage(document.querySelector("[data-story-image]"), D.story.image, "100vw");
   }
 
   function renderHelp() {
@@ -387,17 +389,140 @@
   function setUpHeaderShadow() {
     var header = document.querySelector(".site-header");
     if (!header) return;
+    var isHome = document.body.classList.contains("page-home");
     var sheet = document.querySelector(".page-over");
-    var threshold = 8;
+    // Home page: past the hero the bar turns forest green (.is-dark), keeping the white logo and
+    // links it has over the photo (styles.css, "Home page bar"). While it's over a section that is
+    // itself forest green (the results band, the footer) it switches to the beige bar instead
+    // (.is-scrolled, dark text), so it never blends into the green below it.
+    var greens = isHome ? Array.prototype.slice.call(document.querySelectorAll(".results, .site-footer")) : [];
+    var threshold = 8, headerH = 0, ranges = [];
+    // Layout is read only here (load, resize, page height changes), never while scrolling.
     function measure() {
-      threshold = sheet ? sheet.getBoundingClientRect().top + window.scrollY - header.offsetHeight - 1 : 8;
+      headerH = header.offsetHeight;
+      threshold = sheet ? sheet.getBoundingClientRect().top + window.scrollY - headerH - 1 : 8;
+      ranges = greens.map(function (g) {
+        var r = g.getBoundingClientRect();
+        return [r.top + window.scrollY, r.bottom + window.scrollY];
+      });
       update();
     }
-    function update() { header.classList.toggle("is-scrolled", window.scrollY > threshold); }
+    function update() {
+      var y = window.scrollY;
+      if (!isHome) { header.classList.toggle("is-scrolled", y > threshold); return; }
+      var past = y > threshold;
+      var line = y + headerH / 2; // what's behind the middle of the bar
+      var onGreen = past && ranges.some(function (r) { return line >= r[0] && line < r[1]; });
+      header.classList.toggle("is-dark", past && !onGreen);
+      header.classList.toggle("is-scrolled", onGreen);
+    }
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", measure);
     window.addEventListener("load", measure);
+    if ("ResizeObserver" in window) new ResizeObserver(measure).observe(document.body); // photos and fonts arriving can move sections
     measure();
+  }
+
+  // "What We Do" as a pinned photo story, laid out like the Squarespace section it is modelled
+  // on. On wide screens the photo stays pinned on the right while four steps scroll past on the
+  // left, one screen each: first the section title ("What We Do" + intro) beside the team photo,
+  // then Education, Basic Needs and Job Creation. When a step reaches the middle of the screen it
+  // brightens and the photo crossfades to its picture; steps already passed fade back.
+  // Phones (no room for two columns), reduced motion and no-JS keep the title and simple cards,
+  // which renderPillars has already drawn. Only one version is ever shown, so its photos are the
+  // only ones downloaded (hidden lazy images aren't fetched).
+  function setUpPillarStory() {
+    var list = document.querySelector("[data-pillars]");
+    var section = list && list.closest("section");
+    var head = section && section.querySelector(".section-head");
+    var items = D.pillars.items;
+    if (!list || !head || !items || !items.length || reduceMotion || !("IntersectionObserver" in window)) return;
+    var wide = window.matchMedia("(min-width: 900px)");
+    var story, firstStep;
+
+    function addImage(frame, data) {
+      var img = el("img", "wwd__img");
+      img.loading = "lazy";
+      img.decoding = "async";
+      setImage(img, data, "(min-width: 1440px) 660px, 49vw"); // the frame's width in CSS
+      frame.appendChild(img);
+      return img;
+    }
+
+    function build() {
+      // Built outside .container (as the section's last child) so it can use the reference's
+      // own page margins (40px on wide screens) instead of the site's wider ones.
+      story = el("div", "wwd");
+      var steps = el("ol", "wwd__steps");
+      steps.setAttribute("role", "list");
+      var media = el("div", "wwd__media");
+      var sticky = el("div", "wwd__sticky");
+      var frame = el("div", "wwd__frame");
+      var stepEls = [];
+      var imgEls = [];
+
+      // Step 1: the section title itself (moved in by apply()) beside the team photo.
+      firstStep = el("li", "wwd__step wwd__step--intro");
+      steps.appendChild(firstStep);
+      stepEls.push(firstStep);
+      imgEls.push(addImage(frame, D.pillars.image || items[0].image));
+
+      items.forEach(function (p) {
+        var li = el("li", "wwd__step");
+        // One fixed-width block per step, centred in the space left of the photo, so the text's
+        // left edge stays put from step to step.
+        var content = el("div", "wwd__content");
+        content.appendChild(el("h3", "wwd__title", p.title));
+        content.appendChild(el("p", "wwd__line", p.line));
+        var link = el("a", "wwd__link", p.linkText);
+        link.href = pageUrl(p.key);
+        var arrow = el("span", "wwd__arrow", "\u2192"); // "→", decorative
+        arrow.setAttribute("aria-hidden", "true");
+        link.appendChild(arrow);
+        content.appendChild(link);
+        li.appendChild(content);
+        steps.appendChild(li);
+        stepEls.push(li);
+        imgEls.push(addImage(frame, p.image));
+      });
+
+      function show(n) {
+        stepEls.forEach(function (s, i) { s.classList.toggle("is-active", i === n); });
+        imgEls.forEach(function (img, i) { img.classList.toggle("is-active", i === n); });
+      }
+
+      // A step becomes current when it crosses the horizontal line through the middle of the screen.
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) show(stepEls.indexOf(entry.target));
+        });
+      }, { rootMargin: "-50% 0px -50% 0px" });
+      stepEls.forEach(function (s) { io.observe(s); });
+      show(0);
+
+      sticky.appendChild(frame);
+      media.appendChild(sticky);
+      story.appendChild(steps);
+      story.appendChild(media);
+      section.appendChild(story);
+    }
+
+    function apply() {
+      if (wide.matches) {
+        if (!story) build();
+        firstStep.appendChild(head); // the title becomes the first step
+        section.classList.add("has-story");
+        story.hidden = false;
+        list.hidden = true;
+      } else if (story) {
+        list.parentNode.insertBefore(head, list); // back above the cards
+        section.classList.remove("has-story");
+        story.hidden = true;
+        list.hidden = false;
+      }
+    }
+    wide.addEventListener("change", apply); // e.g. rotating a tablet or resizing a window
+    apply();
   }
 
   // Hero 1 "Slow tide": crossfades through the photos with a slow zoom.
@@ -600,6 +725,7 @@
   renderPartners();
 
   setUpHeaderShadow();
+  setUpPillarStory(); // right after renderPillars has drawn the cards, before anything paints
   setUpSlideshow();
   setUpHeroScroll();
   setUpReveals();

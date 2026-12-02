@@ -44,20 +44,21 @@ const siteData = {
     interval: 6000, // ms each photo stays before fading to the next
     pauseLabel: "Pause slideshow",
     playLabel: "Play slideshow",
-    // 3–4 photos. The first one loads straight away; it should be the strongest.
+    // 3–4 photos. The first one loads straight away; it should be the strongest. Full-size files
+    // (up to 2880px): the slideshow fills the screen, so it needs them to look sharp on retina screens.
     // `position` picks which part of the photo stays in frame when it's cropped to the screen.
     slides: [
       {
         src: "assets/img/srca/stilt-village-wharf.webp",
-        width: 1600,
-        height: 1200,
+        width: 2048,
+        height: 1536,
         position: "center 58%",
         alt: "A timber wharf beside houses built over the water",
       },
       {
-        src: "assets/img/hillside-coast-800.webp",
-        width: 800,
-        height: 1200,
+        src: "assets/img/hillside-coast.webp",
+        width: 1400,
+        height: 2100,
         position: "center 62%",
         alt: "Homes scattered across a green hillside above a calm blue sea",
       },
@@ -74,6 +75,15 @@ const siteData = {
   pillars: {
     title: "What We Do",
     intro: "Supporting families through education, basic needs and opportunities to earn a living.",
+    // Shown beside the "What We Do" title on wide screens, before the three pillars scroll past
+    // (main.js setUpPillarStory). The team photo: who does the work. Landscape, no children.
+    image: {
+      src: "/assets/img/srca/office-team.webp",
+      srcSmall: "/assets/img/srca/office-team-800.webp",
+      width: 2880,
+      height: 2160,
+      alt: "The SR&C office team, about fifteen people, posing together in their office",
+    },
     items: [
       {
         key: "education",
@@ -85,8 +95,9 @@ const siteData = {
         // Full-size file because the 4:5 card crops away the sides of this landscape shot.
         image: {
           src: "assets/img/srca/education-classroom.webp",
-          width: 1600,
-          height: 1200,
+          srcSmall: "assets/img/srca/education-classroom-800.webp", // phones; retina screens get the full file
+          width: 2048,
+          height: 1536,
           alt: "Primary school students in green uniforms at their desks while a visitor helps with their work",
         },
       },
@@ -96,9 +107,10 @@ const siteData = {
         line: "Clean water, safer homes and practical help for families.",
         linkText: "Our Water & Shelter Work",
         image: {
-          src: "assets/img/srca/tank-on-block-stand-800.webp",
-          width: 600,
-          height: 800,
+          src: "assets/img/srca/tank-on-block-stand.webp",
+          srcSmall: "assets/img/srca/tank-on-block-stand-800.webp", // phones; retina screens get the full file
+          width: 2160,
+          height: 2880,
           alt: "A water tank on a concrete-block stand among banana plants",
         },
       },
@@ -112,8 +124,9 @@ const siteData = {
         // No children in it, so it's cleared for public use (see docs/materials/README.md).
         image: {
           src: "assets/img/srca/small-business-class.webp",
-          width: 1600,
-          height: 1200,
+          srcSmall: "assets/img/srca/small-business-class-800.webp", // phones; retina screens get the full file
+          width: 2048,
+          height: 1536,
           alt: "A group of women around a table with workbooks and phones during an SR&C small business class",
         },
       },
@@ -128,15 +141,19 @@ const siteData = {
     unavailable: "Impact results are temporarily unavailable.",
   },
 
+  // Featured project in the middle of the home page. Its photo fills the screen edge to edge
+  // (the size of the hero) with this text over its top-right corner, so it needs a wide, sharp
+  // landscape photo with a calm top-right area: the banana trees beside a new tank and sink.
   story: {
     heading: "Clean Water Close to Home",
     body: "SR&C installs water tanks and washing sinks and helps families improve sanitation at home. A water, sanitation and hygiene station can bring a tank, sink, shower and toilet together in one place.",
     linkText: "Explore Our Water & Sanitation Work",
     image: {
-      src: "/assets/img/srca/tank-on-block-stand-800.webp",
-      width: 600,
-      height: 800,
-      alt: "A water tank installed on a concrete-block stand on a hillside",
+      src: "/assets/img/srca/water-tank-sink.webp",
+      srcSmall: "/assets/img/srca/water-tank-sink-800.webp",
+      width: 2048,
+      height: 1536,
+      alt: "Two women standing in front of a new water tank, with a concrete washing sink beside the house",
     },
   },
 
@@ -411,9 +428,13 @@ siteData.pages = {
     title: "Impact Map",
     intro: "Explore the communities associated with SR&C’s education, housing, water, food support and business projects. Markers show approximate town locations.",
     listHeading: "Project Communities",
-    loadMapButton: "Load Interactive Map",
-    overviewMapButton: "Map Overview", // the same button once a town is zoomed in
-    openMapLink: "Open in OpenStreetMap",
+    overviewMapButton: "Show All Communities", // appears once a town is zoomed in
+    mapLoading: "Loading the map…",
+    mapFailed: "The map couldn't load right now. The list of communities beside it still works.",
+    lastReportLabel: "Last field report", // followed by a date
+    noReportsLabel: "No field reports yet",
+    mapEmpty: "Project locations will appear here once projects are published.",
+    mapUnavailable: "The project list can't be shown right now. Please try again later.",
     populationLabel: "Solomon Islands population:", // followed by the World Bank figure
     partial: "impact-map",
   },
@@ -492,12 +513,6 @@ siteData.pages = {
 
 // These are town centers from the project seed. Group projects by town so the
 // map never presents placeholder coordinates as exact households or work sites.
-siteData.impactLocations = [
-  { name: "Honiara", center: [-9.4319, 159.9556], projects: ["School Fees & Essentials", "Food Support", "Café & Shave Ice (planned; site pending)"] },
-  { name: "Tenaru", center: [-9.425, 160.05], projects: ["Water, Sanitation & Hygiene Stations", "Farming & Gardens (planned)"] },
-  { name: "Auki", center: [-8.7676, 160.7034], projects: ["Student Mentoring", "Home Repairs"] },
-];
-
 siteData.notFound = {
   title: "Page Not Found",
   intro: "We couldn’t find that page.",
