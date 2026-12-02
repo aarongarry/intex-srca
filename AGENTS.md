@@ -6,8 +6,8 @@ No framework, no build step.
 
 ## Start here: the knowledge graph
 
-`graphify-out/` holds a knowledge graph of this repo's code **and** its docs (755 nodes,
-60 communities). Use it before searching the codebase:
+`graphify-out/` holds a knowledge graph of this repo's code **and** its docs (756 nodes,
+58 communities). Use it before searching the codebase:
 
 1. Read **`graphify-out/GRAPH_REPORT.md`** first. It lists the communities (what each part of
    the code does), the most connected functions, cross-file links and open questions.
@@ -51,6 +51,10 @@ file (`source_file` + `source_location`) before editing. After code changes, ref
 - **Content:** use verified public facts from `docs/` and the real baseline rows identified in `db/02_seed_sample.sql`. Don't publish demo activity or invent facts about SR&C.
 - **Photos:** 15 of SR&C's photos show identifiable children. SR&C confirmed (Dec 2, 2026) that consent is on file for everyone in its photos, including a guardian's for children, so all 41 are in `public/assets/img/srca/` and marked `consentOnFile` in `lib/photo-library.js`. Any NEW photo of people needs consent before it goes on a public page: uploads through the Content page record it (the public site only shows uploads listed in `vw_public_media`), and a built-in photo of children without `consentOnFile` can't be chosen in the picker.
 - **Comments:** the class requires comments that explain *why*. Keep existing ones and add them.
+- **Bandwidth:** only the field app (`public/field/`) has a data budget: field staff use slow,
+  costly connections, so keep it small and offline-first. The public website and admin site have
+  **no bandwidth limit**: use full-quality photos (sharp on high-density screens). Still lazy-load
+  photos below the fold, for speed rather than to save data.
 - **Secrets:** never print or commit `.env`. `node_modules/` and the raw
   `Solomon Rises materials…/` folder are git-ignored on purpose.
 - **Run it:** `npm install`, then `npm start` → http://localhost:3000 (`/admin/`, `/field/`).

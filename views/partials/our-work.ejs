@@ -12,9 +12,11 @@
       <li class="ow-row">
         <div class="ow-row__visual">
           <% if (pillar.image) { %>
-            <%# Only the first photo loads straight away; the rest wait until they are scrolled near (data costs). %>
-            <%# srcSmall: the 800px copy (built-in photos and uploads both have one; id is the older form). %>
+            <%# Only the first photo loads straight away; the rest wait until they are scrolled near.
+                src is the 800px copy; srcset adds the full file for large and retina screens. %>
+            <% const set = photoSrcset(pillar.image); %>
             <img src="<%= pillar.image.srcSmall || `/assets/img/srca/${pillar.image.id}-800.webp` %>" width="<%= pillar.image.width %>"
+              <% if (set) { %>srcset="<%= set %>" sizes="(min-width: 900px) 50vw, 100vw"<% } %>
               height="<%= pillar.image.height %>" alt="<%= pillar.image.alt %>" decoding="async"
               loading="<%= i === 0 ? "eager" : "lazy" %>">
           <% } else if (lead) { %>

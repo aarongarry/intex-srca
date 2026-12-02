@@ -24,6 +24,8 @@ app.set("trust proxy", 1);
 // EJS views for the public site
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
+// Available in every template: the 800px + full-size srcset for a photo (lib/photo-library.js).
+app.locals.photoSrcset = require("./lib/photo-library").srcsetFor;
 
 // Compress text responses (HTML, CSS, JS, JSON) before sending: they shrink to about a
 // quarter. On slow, expensive Solomon Islands data that's the cheapest speed-up there is.

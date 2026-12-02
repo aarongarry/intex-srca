@@ -294,8 +294,9 @@
   }
 
   function renderStory() {
-    // Full screen width on phones; on wide screens the photo covers the left ~half of the section.
-    setImage(document.querySelector("[data-story-image]"), D.story.image, "(max-width: 899px) 100vw, 54vw");
+    // The photo spans the full screen width (the size of the hero), so large and retina screens
+    // get the full-size file and phones the 800px copy.
+    setImage(document.querySelector("[data-story-image]"), D.story.image, "100vw");
   }
 
   function renderHelp() {

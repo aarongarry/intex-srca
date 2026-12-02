@@ -1,12 +1,13 @@
 /*
   Admin site: shrink a photo in the browser before it's uploaded for the public website.
 
-  A phone or camera photo is often 3–8 MB; the website never shows anything that big, and the
-  public site has to stay under 1 MB per page on slow Solomon Islands connections. So the photo
-  is redrawn here as two JPEG copies, and only those are sent:
-    - full:  longest side 1600 px (≈200–450 KB)  for large spots like the home page slideshow
-    - small: longest side 800 px  (≈60–150 KB)   for phones and small spots (stored as the "thumb")
-  A photo of a signed consent form is redrawn the same way (1600 px), so it stays readable but small.
+  The website has no bandwidth limit (only the field app does), so photos are kept sharp enough
+  for high-density (retina) screens: a full-width photo on a laptop needs about 2560 px. The
+  photo is still redrawn here, because a camera original can be 5–10 MB and carries hidden data,
+  and only these copies are sent:
+    - full:  longest side 2560 px, quality 0.88  for large spots like the home page slideshow
+    - small: longest side 800 px                 for the photo picker and small spots (the "thumb")
+  A photo of a signed consent form is redrawn the same way (1600 px): readable, and no hidden data.
 
   Redrawing on a canvas also drops the photo's hidden metadata (EXIF), including the GPS
   position where it was taken: photos of people's homes shouldn't carry a map pin.
@@ -17,8 +18,8 @@ window.SRCA = window.SRCA || {};
 SRCA.photoPrep = (function () {
   "use strict";
 
-  var FULL = { max: 1600, quality: 0.8, target: 450 * 1024 };
-  var SMALL = { max: 800, quality: 0.75 };
+  var FULL = { max: 2560, quality: 0.88 };
+  var SMALL = { max: 800, quality: 0.8 };
   var FORM = { max: 1600, quality: 0.7 };
 
   // Decode the picture, turned the right way up (cameras store the rotation in EXIF).
@@ -56,7 +57,6 @@ SRCA.photoPrep = (function () {
   function prepare(file) {
     return decode(file).then(function (img) {
       return toJpeg(img, FULL.max, FULL.quality)
-        .then(function (full) { return full.blob.size > FULL.target ? toJpeg(img, FULL.max, 0.65) : full; })
         .then(function (full) {
           return toJpeg(img, SMALL.max, SMALL.quality).then(function (small) {
             if (img.close) img.close(); // free the decoded image's memory

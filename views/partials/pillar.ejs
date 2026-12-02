@@ -11,8 +11,9 @@
   const next = pillars[(pillars.indexOf(pillar) + 1) % pillars.length];
   // Results come from recorded figures, never typed into the page (brief: "results from data").
   const results = impact.items.filter((r) => r.pillar === pillar.id);
-  // A photo's 800px copy. Photos chosen on the admin Content page carry their own address
+  // A photo's 800px copy (the src). Photos chosen on the admin Content page carry their own address
   // (srcSmall, which also covers uploaded photos); data.js's defaults name a built-in photo by id.
+  // photoSrcset (index.js) adds the full file, so large and retina screens get the sharp one.
   const photo = (img) => img.srcSmall || `/assets/img/srca/${img.id}-800.webp`;
 %>
 <nav class="ow-switcher" aria-label="Our Work areas">
@@ -84,6 +85,7 @@
         <% for (const img of [pillar.feature.before, pillar.feature.after]) { %>
           <figure>
             <img src="<%= photo(img) %>" width="<%= img.width %>" height="<%= img.height %>"
+              <% if (photoSrcset(img)) { %>srcset="<%= photoSrcset(img) %>" sizes="(min-width: 700px) 50vw, 100vw"<% } %>
               alt="<%= img.alt %>" loading="lazy" decoding="async">
             <figcaption><%= img.caption %></figcaption>
           </figure>
@@ -97,6 +99,7 @@
             <figure>
               <%# Lazy: on a slow, costly connection only the photos someone scrolls to are downloaded. %>
               <img src="<%= photo(img) %>" width="<%= img.width %>" height="<%= img.height %>"
+                <% if (photoSrcset(img)) { %>srcset="<%= photoSrcset(img) %>" sizes="(min-width: 900px) 25vw, 50vw"<% } %>
                 alt="<%= img.alt %>" loading="lazy" decoding="async">
               <figcaption><%= img.caption %></figcaption>
             </figure>

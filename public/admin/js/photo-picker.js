@@ -153,7 +153,7 @@ SRCA.photoPicker = (function () {
           <div class="field">
             <label class="field__label" for="up-file">Photo</label>
             <input class="input" id="up-file" type="file" accept="image/jpeg,image/png,image/webp" required data-file>
-            <span class="field__hint">It's made smaller before uploading (about 1600 pixels wide), and any location data is removed.</span>
+            <span class="field__hint">It's kept sharp (up to 2560 pixels wide) and any location data is removed before uploading.</span>
             <img class="upload-form__preview" alt="" hidden data-preview>
           </div>
           <div class="field">

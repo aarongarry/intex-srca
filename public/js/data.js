@@ -44,20 +44,21 @@ const siteData = {
     interval: 6000, // ms each photo stays before fading to the next
     pauseLabel: "Pause slideshow",
     playLabel: "Play slideshow",
-    // 3–4 photos. The first one loads straight away; it should be the strongest.
+    // 3–4 photos. The first one loads straight away; it should be the strongest. Full-size files
+    // (up to 2880px): the slideshow fills the screen, so it needs them to look sharp on retina screens.
     // `position` picks which part of the photo stays in frame when it's cropped to the screen.
     slides: [
       {
         src: "assets/img/srca/stilt-village-wharf.webp",
-        width: 1600,
-        height: 1200,
+        width: 2048,
+        height: 1536,
         position: "center 58%",
         alt: "A timber wharf beside houses built over the water",
       },
       {
-        src: "assets/img/hillside-coast-800.webp",
-        width: 800,
-        height: 1200,
+        src: "assets/img/hillside-coast.webp",
+        width: 1400,
+        height: 2100,
         position: "center 62%",
         alt: "Homes scattered across a green hillside above a calm blue sea",
       },
@@ -79,8 +80,8 @@ const siteData = {
     image: {
       src: "/assets/img/srca/office-team.webp",
       srcSmall: "/assets/img/srca/office-team-800.webp",
-      width: 1600,
-      height: 1200,
+      width: 2880,
+      height: 2160,
       alt: "The SR&C office team, about fifteen people, posing together in their office",
     },
     items: [
@@ -94,9 +95,9 @@ const siteData = {
         // Full-size file because the 4:5 card crops away the sides of this landscape shot.
         image: {
           src: "assets/img/srca/education-classroom.webp",
-          srcSmall: "assets/img/srca/education-classroom-800.webp", // the 660px "What We Do" frame only needs this
-          width: 1600,
-          height: 1200,
+          srcSmall: "assets/img/srca/education-classroom-800.webp", // phones; retina screens get the full file
+          width: 2048,
+          height: 1536,
           alt: "Primary school students in green uniforms at their desks while a visitor helps with their work",
         },
       },
@@ -106,9 +107,10 @@ const siteData = {
         line: "Clean water, safer homes and practical help for families.",
         linkText: "Our Water & Shelter Work",
         image: {
-          src: "assets/img/srca/tank-on-block-stand-800.webp",
-          width: 600,
-          height: 800,
+          src: "assets/img/srca/tank-on-block-stand.webp",
+          srcSmall: "assets/img/srca/tank-on-block-stand-800.webp", // phones; retina screens get the full file
+          width: 2160,
+          height: 2880,
           alt: "A water tank on a concrete-block stand among banana plants",
         },
       },
@@ -122,9 +124,9 @@ const siteData = {
         // No children in it, so it's cleared for public use (see docs/materials/README.md).
         image: {
           src: "assets/img/srca/small-business-class.webp",
-          srcSmall: "assets/img/srca/small-business-class-800.webp", // the 660px "What We Do" frame only needs this
-          width: 1600,
-          height: 1200,
+          srcSmall: "assets/img/srca/small-business-class-800.webp", // phones; retina screens get the full file
+          width: 2048,
+          height: 1536,
           alt: "A group of women around a table with workbooks and phones during an SR&C small business class",
         },
       },
@@ -149,8 +151,8 @@ const siteData = {
     image: {
       src: "/assets/img/srca/water-tank-sink.webp",
       srcSmall: "/assets/img/srca/water-tank-sink-800.webp",
-      width: 1600,
-      height: 1200,
+      width: 2048,
+      height: 1536,
       alt: "Two women standing in front of a new water tank, with a concrete washing sink beside the house",
     },
   },
