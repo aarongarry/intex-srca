@@ -402,13 +402,19 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 
 /* Home page bar: the height of the Squarespace bar it is modelled on (80px on wide screens,
    72px on smaller laptops; phones keep their size). See-through over the hero photo, then a
-   near-black grey once the page scrolls past the hero (main.js adds .is-dark there instead of
-   .is-scrolled, so the white logo, links and Staff Login outline stay). An open phone menu
-   still gets the paper header. */
+   forest green (the footer and results band colour) once the page scrolls past the hero
+   (main.js adds .is-dark there instead of .is-scrolled, so the white logo, links and Staff Login
+   outline stay), and beige again while it's over one of those green sections. An open phone
+   menu still gets the paper header. */
 .page-home { --header-h: 80px; }
 @media (max-width: 1279px) { .page-home { --header-h: 72px; } }
 @media (max-width: 1199px) { .page-home { --header-h: 66px; } }
-.page-home .site-header::before { background: #141414; }
+.page-home .site-header::before { background: var(--forest); transition: opacity 0.3s, background-color 0.3s; }
+/* Over a green section (main.js adds .is-scrolled there): the beige bar with dark text, so the bar
+   stands apart from the green below it. The colours ease across instead of snapping. */
+.page-home .site-header.is-scrolled::before { background: var(--paper); }
+.page-home .site-header :is(.brand, .site-nav a, .menu-toggle) { transition: color 0.3s; }
+.page-home .site-header .staff-login { transition: transform 0.25s var(--ease-out), color 0.3s, box-shadow 0.3s, background-color 0.3s; }
 .page-home:not(.menu-open) .site-header.is-dark::before { opacity: 1; }
 .page-home:not(.menu-open) .site-header.is-dark :is(.brand, .site-nav a, .menu-toggle) { text-shadow: none; }
 .page-home.menu-open .site-header::before { background: var(--paper); }
@@ -1356,6 +1362,12 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .motion-ok .hero__word {
   opacity: 0;
   transform: translateY(0.45em);
+  /* The fill only paints inside the word's box, and with the headline's tight line height the
+     tails of g/j/p/q/y, accents and the curl of f reach outside it. So the box is enlarged on every
+     side (padding) and pulled back by the same amount (negative margin): the fill covers every
+     letter, whatever the headline says, and the words sit exactly where they did. */
+  padding: 0.35em 0.15em;
+  margin: -0.35em -0.15em;
   color: transparent;
   -webkit-text-stroke: 1px #fff;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 200' preserveAspectRatio='none'%3E%3Cpath d='M0 100 C 12 92 38 92 50 100 S 88 108 100 100 V200 H0 Z' fill='%23fff'/%3E%3C/svg%3E");
@@ -1365,12 +1377,13 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   -webkit-background-clip: text;
           background-clip: text;
   text-shadow: none; /* a shadow would be painted over the clipped fill; the title's drop-shadow replaces it */
+  /* The fill is deliberately unhurried (2.52 s per word, one word starting every 0.168 s). */
   animation:
     rise-in 0.9s var(--ease-out) forwards,
-    wave-fill 1.8s cubic-bezier(0.45, 0, 0.3, 1) forwards;
+    wave-fill 2.52s cubic-bezier(0.45, 0, 0.3, 1) forwards;
   animation-delay:
     calc(0.15s + var(--i, 0) * 0.09s),
-    calc(1s + var(--i, 0) * 0.12s);
+    calc(1s + var(--i, 0) * 0.168s);
 }
 /* Soft shadow behind the words (instead of text-shadow, which doesn't mix with clipped fills). */
 .motion-ok .hero__title > [aria-hidden] { filter: drop-shadow(0 2px 22px rgb(0 0 0 / 0.25)); }

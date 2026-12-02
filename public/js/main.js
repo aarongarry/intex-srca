@@ -4,7 +4,7 @@
   1. Render: builds the shared header/footer and fills every section from
      window.SRCA_DATA (js/data.js). Text is always set with textContent, never
      innerHTML, so content coming from a future database can't inject markup.
-  2. Interact: phone menu, sticky-header shadow (on the home page the bar turns near-black past the hero).
+  2. Interact: phone menu, sticky-header shadow (on the home page the bar turns forest green past the hero, beige over green sections).
   3. Animate: hero photo slideshow (with pause button) and word reveal, hero pinned behind the scrolling page (fades to
      dark, near black-and-white), "What We Do" pinned photo story, scroll reveals, result
      count-up. All of it is skipped when the visitor prefers reduced motion; then everything simply shows.
@@ -388,19 +388,37 @@
   function setUpHeaderShadow() {
     var header = document.querySelector(".site-header");
     if (!header) return;
-    // Home page: instead of turning paper-coloured, the bar turns near-black (.is-dark), so it
-    // keeps the white logo and links it has over the photo (styles.css, "Home page bar").
-    var solidClass = document.body.classList.contains("page-home") ? "is-dark" : "is-scrolled";
+    var isHome = document.body.classList.contains("page-home");
     var sheet = document.querySelector(".page-over");
-    var threshold = 8;
+    // Home page: past the hero the bar turns forest green (.is-dark), keeping the white logo and
+    // links it has over the photo (styles.css, "Home page bar"). While it's over a section that is
+    // itself forest green (the results band, the footer) it switches to the beige bar instead
+    // (.is-scrolled, dark text), so it never blends into the green below it.
+    var greens = isHome ? Array.prototype.slice.call(document.querySelectorAll(".results, .site-footer")) : [];
+    var threshold = 8, headerH = 0, ranges = [];
+    // Layout is read only here (load, resize, page height changes), never while scrolling.
     function measure() {
-      threshold = sheet ? sheet.getBoundingClientRect().top + window.scrollY - header.offsetHeight - 1 : 8;
+      headerH = header.offsetHeight;
+      threshold = sheet ? sheet.getBoundingClientRect().top + window.scrollY - headerH - 1 : 8;
+      ranges = greens.map(function (g) {
+        var r = g.getBoundingClientRect();
+        return [r.top + window.scrollY, r.bottom + window.scrollY];
+      });
       update();
     }
-    function update() { header.classList.toggle(solidClass, window.scrollY > threshold); }
+    function update() {
+      var y = window.scrollY;
+      if (!isHome) { header.classList.toggle("is-scrolled", y > threshold); return; }
+      var past = y > threshold;
+      var line = y + headerH / 2; // what's behind the middle of the bar
+      var onGreen = past && ranges.some(function (r) { return line >= r[0] && line < r[1]; });
+      header.classList.toggle("is-dark", past && !onGreen);
+      header.classList.toggle("is-scrolled", onGreen);
+    }
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", measure);
     window.addEventListener("load", measure);
+    if ("ResizeObserver" in window) new ResizeObserver(measure).observe(document.body); // photos and fonts arriving can move sections
     measure();
   }
 
