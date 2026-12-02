@@ -78,6 +78,9 @@ app.use(
   })
 );
 
+const university = require("./routes/university");
+app.use("/api/university", university.publicRouter);
+app.use("/api/admin/university", university.staffRouter);
 app.use("/api/inquiries", require("./routes/inquiries"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin/users", require("./routes/admin-users"));

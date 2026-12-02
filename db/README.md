@@ -5,6 +5,7 @@
 | `01_schema.sql` | Creates all 33 tables, constraints, indexes and 9 views, plus confirmed reference data (roles, pillars, support types, metric types, provinces, SRCA's contact details, founders, 2 confirmed accounts). | Everywhere (local + AWS) |
 | `02_seed_sample.sql` | Sample/demo data: 5 staff logins, CRM accounts/contacts/inquiries, projects, SRCA's real baseline totals, sample field entries, published pages. | Local + demo. **Remove the demo users before real handoff.** |
 | `04_content_pages.sql` | Lets the admin Content page edit the Our Work, Impact Map and Our Businesses pages (adds 3 page types). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
+| `04_university_board.sql` | Adds university projects, applications and milestones. Apply after the base schema and before deploying the board. | Everywhere (local + AWS) |
 | `reset.sql` | Drops everything so you can rebuild. | **Local only. Never on AWS.** |
 
 ## Setup / rebuild (local)
@@ -18,6 +19,7 @@ psql -U postgres -d srca -f db/reset.sql
 psql -U postgres -d srca -f db/01_schema.sql
 psql -U postgres -d srca -f db/02_seed_sample.sql
 psql -U postgres -d srca -f db/03_field_app.sql
+psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/04_university_board.sql
 ```
 (Or open each file in pgAdmin's Query Tool on the `srca` database and run it, in that order.)
 

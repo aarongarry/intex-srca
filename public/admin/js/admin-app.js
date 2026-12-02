@@ -110,6 +110,7 @@
     { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: shell.awaitingReview, label: "awaiting review" }; } },
     { key: "projects", label: "Projects & Businesses", icon: "briefcase" },
     { key: "content", label: "Website Content", icon: "file" },
+    { key: "university", label: "University Projects", icon: "cap" },
     { key: "users", label: "Users & Roles", icon: "shield", adminOnly: true },
     { key: "audit", label: "Audit Log", icon: "list" },
   ];
@@ -126,6 +127,7 @@
     { path: "projects", screen: "projects", nav: "projects" },
     { path: "content", screen: "content", nav: "content" },
     { path: "content/:page", screen: "content-editor", nav: "content" },
+    { path: "university", screen: "university", nav: "university" },
     { path: "users", screen: "users", nav: "users" },
     { path: "audit", screen: "audit", nav: "audit" },
   ];

@@ -22,9 +22,11 @@ For a **new local database**, use a local PostgreSQL role with permission to cre
 createdb -h localhost -U postgres srca
 psql -h localhost -U postgres -d srca -v ON_ERROR_STOP=1 -f db/01_schema.sql
 psql -h localhost -U postgres -d srca -v ON_ERROR_STOP=1 -f db/02_seed_sample.sql
+psql -h localhost -U postgres -d srca -v ON_ERROR_STOP=1 -f db/03_field_app.sql
+psql -h localhost -U postgres -d srca -v ON_ERROR_STOP=1 -f db/04_university_board.sql
 ```
 
-In pgAdmin, create the database, open its Query Tool, then run `db/01_schema.sql` followed by `db/02_seed_sample.sql`. The sample seed creates demo users and records. Use it only in a disposable local or isolated demo database. For schema details, see [Database setup](db/README.md).
+In pgAdmin, create the database, open its Query Tool, then run `db/01_schema.sql` followed by `db/02_seed_sample.sql`, `db/03_field_app.sql`, and `db/04_university_board.sql`. The sample seed creates demo users and records. Use it only in a disposable local or isolated demo database. For schema details, see [Database setup](db/README.md).
 
 ### 3. Configure and start the app
 

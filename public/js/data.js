@@ -477,7 +477,7 @@ siteData.pages = {
       {
         id: "universities", title: "Universities",
         paragraphs: ["Tell us about your program and what your students hope to learn or contribute through a partnership."],
-        link: { href: "/get-involved?topic=University#inquiry", label: "Ask About a University Partnership" },
+        link: { href: "/university-projects", label: "Browse University Projects" },
       },
       {
         id: "businesses", title: "Businesses",
