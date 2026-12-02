@@ -143,8 +143,7 @@ router.delete("/contacts/:id", requireRole("admin"), async (req, res) => {
   res.json({ deleted: true });
 });
 
-// Inquiry follow-up is attached to the account in the existing schema. Inquiries
-// from contacts in that account share its status, owner and staff notes.
+// Relationship ownership and shared notes are managed from the directory.
 router.get("/organizations/:id/follow-up", async (req, res) => {
   const id = req.params.id;
   const organization = await findAccount(db, id)
@@ -188,6 +187,83 @@ router.post("/organizations/:id/notes", edit, async (req, res) => {
       account_id: req.params.id, user_id: req.user.id, note_text: note,
     }).returning("note_id");
     await audit(trx, req, "create", "account_notes", row.note_id);
+  });
+  res.status(201).json({ saved: true });
+});
+
+// Public messages from the same contact can be triaged independently.
+const findInquiry = (conn, id) => conn("inquiries").where({ inquiry_id: id, is_spam: false });
+
+router.get("/inquiry-filters", async (req, res) => {
+  const [owners, pillars] = await Promise.all([
+    eligibleOwners(db).select("u.user_id as id", db.raw("concat_ws(' ', u.first_name, u.last_name) as name")).orderBy("name"),
+    db("pillars").select("pillar_id as id", "pillar_name as name").orderBy("sort_order"),
+  ]);
+  res.json({ owners, pillars, statuses });
+});
+
+router.get("/inquiries/:id/follow-up", async (req, res) => {
+  const id = req.params.id;
+  const inquiry = await db("vw_inquiry_overview as v")
+    .leftJoin("users as owner", "owner.user_id", "v.owner_user_id")
+    .where({ "v.inquiry_id": id, "v.is_spam": false })
+    .first("v.account_id as accountId", "v.inquiry_status as status", "v.owner_user_id as ownerId",
+      db.raw("concat_ws(' ', owner.first_name, owner.last_name) as \"ownerName\""));
+  if (!inquiry) throw problem(404, "Inquiry not found.");
+  const [owners, notes, pillars, selectedPillars] = await Promise.all([
+    eligibleOwners(db).select("u.user_id as id", db.raw("concat_ws(' ', u.first_name, u.last_name) as name")).orderBy("name"),
+    db("inquiry_notes as n").join("users as u", "u.user_id", "n.user_id")
+      .where("n.inquiry_id", id).orderBy("n.note_id", "desc")
+      .select("n.note_id as id", "n.note_text as text", db.raw("concat_ws(' ', u.first_name, u.last_name) as author"),
+        db.raw(`to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') as created`)),
+    db("pillars").select("pillar_id as id", "pillar_name as name").orderBy("sort_order"),
+    db("inquiry_pillars").where("inquiry_id", id).pluck("pillar_id"),
+  ]);
+  res.json({ inquiry, owners, notes, statuses, pillars, selectedPillars });
+});
+
+router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
+  const id = req.params.id;
+  const { status, ownerId, pillarIds } = req.body || {};
+  if (!statuses.includes(status) || (ownerId !== null && !positiveId(ownerId)) ||
+      !Array.isArray(pillarIds) || pillarIds.length > 10 || !pillarIds.every(positiveId)) {
+    throw problem(400, "Choose a valid status, owner, and pillars.");
+  }
+  const selected = [...new Set(pillarIds.map(Number))];
+  await db.transaction(async (trx) => {
+    const inquiry = await findInquiry(trx, id).forUpdate().first("owner_user_id");
+    if (!inquiry) throw problem(404, "Inquiry not found.");
+    if (ownerId !== null && Number(ownerId) !== inquiry.owner_user_id &&
+        !await eligibleOwners(trx).where("u.user_id", ownerId).forShare("u").first("u.user_id")) {
+      throw problem(400, "Choose an active admin or editor.");
+    }
+    const pillars = await trx("pillars").whereIn("pillar_id", selected).forKeyShare().pluck("pillar_id");
+    if (pillars.length !== selected.length) throw problem(400, "Choose a valid pillar.");
+    await findInquiry(trx, id).update({
+      status, owner_user_id: ownerId,
+      // Staff replies sent outside the app are recorded when staff mark the message contacted.
+      marked_responded_at: status === "New" ? null : status === "Closed"
+        ? trx.ref("marked_responded_at") : trx.raw("coalesce(marked_responded_at, now())"),
+    });
+    await trx("inquiry_pillars").where("inquiry_id", id).whereNotIn("pillar_id", selected).del();
+    if (selected.length) {
+      await trx("inquiry_pillars").insert(selected.map(pillarId => ({ inquiry_id: id, pillar_id: pillarId })))
+        .onConflict(["inquiry_id", "pillar_id"]).ignore();
+    }
+    await audit(trx, req, "update", "inquiries", id, { status, ownerId, pillarIds: selected });
+  });
+  res.json({ saved: true });
+});
+
+router.post("/inquiries/:id/notes", edit, async (req, res) => {
+  const note = field(req.body || {}, "text", "Note", 2000, true);
+  await db.transaction(async (trx) => {
+    const inquiry = await findInquiry(trx, req.params.id).forKeyShare().first("inquiry_id");
+    if (!inquiry) throw problem(404, "Inquiry not found.");
+    const [row] = await trx("inquiry_notes").insert({
+      inquiry_id: req.params.id, user_id: req.user.id, note_text: note,
+    }).returning("note_id");
+    await audit(trx, req, "create", "inquiry_notes", row.note_id, { inquiryId: req.params.id });
   });
   res.status(201).json({ saved: true });
 });

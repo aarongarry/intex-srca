@@ -106,7 +106,7 @@
   /* ---------- Navigation ---------- */
   var NAV = [
     { key: "dashboard", label: "Dashboard", icon: "grid" },
-    { key: "crm", label: "Website Inquiries", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
+    { key: "crm", label: "CRM", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
     { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: shell.awaitingReview, label: "awaiting review" }; } },
     { key: "projects", label: "Projects & Businesses", icon: "briefcase" },
     { key: "content", label: "Website Content", icon: "file" },
@@ -182,7 +182,7 @@
           <p class="popover__title">${icon("warning", { size: 18 })} Overdue: no reply after 5 business days</p>
           <ul role="list">
             ${overdue.map(function (r) {
-              return html`<li><a href="#/crm?inquiry=${encodeURIComponent(r.name.trim())}"><span><b>${r.name}</b><br><span class="small muted">${r.type} · ${r.org || "Individual"}</span></span>
+              return html`<li><a href="#/crm?item=${r.inquiryId}"><span><b>${r.name}</b><br><span class="small muted">${r.type} · ${r.org || "Individual"}</span></span>
                 <span class="badge badge--warning">${icon("clock", { size: 15 })}${r.waitingDays} days</span></a></li>`;
             })}
           </ul>
@@ -480,14 +480,26 @@
     refresh: render,
     me: function () { return me; },
     shell: function () { return shell; },
-    reloadShell: function () { return loadShell().then(render); },
+    updateShell: function () {
+      return loadShell().then(function () {
+        var match = ui.matchRoute(ROUTES, ui.parseHash().path);
+        if (me && match && !match.route.auth) {
+          renderSidebar(match.route.nav);
+          renderTopbar();
+        }
+      });
+    },
+    reloadShell: function () {
+      SRCA.admin.invalidateDashboard?.();
+      return loadShell().then(render);
+    },
     // The Two-Step Sign-In screen calls this after MFA is turned on (fresh user from the server).
     updateMe: function (user) {
       setUser(user);
       return loadShell().then(function () {
         if (location.hash === "#/security") render(); else location.hash = "#/security";
       });
-    },
+    }, main
     // Called by the sign-in screen once the server accepts the password (and MFA code).
     signedIn: function (user) {
       setUser(user);

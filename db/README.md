@@ -4,9 +4,11 @@
 |---|---|---|
 | `01_schema.sql` | Creates all 33 tables, constraints, indexes and 9 views, plus confirmed reference data (roles, pillars, support types, metric types, provinces, SRCA's contact details, founders, 2 confirmed accounts). | Everywhere (local + AWS) |
 | `02_seed_sample.sql` | Sample/demo data: 5 staff logins, CRM accounts/contacts/inquiries, projects, SRCA's real baseline totals, sample field entries, published pages. | Local + demo. **Remove the demo users before real handoff.** |
+| `03_field_app.sql` | Adds project metrics, voice notes, and offline-field upload metadata. | Everywhere (local + AWS) |
 | `04_content_pages.sql` | Lets the admin Content page edit the Our Work, Impact Map and Our Businesses pages (adds 3 page types). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
 | `04_university_board.sql` | Adds university projects, applications and milestones. Apply after the base schema and before deploying the board. | Everywhere (local + AWS) |
 | `05_website_photos.sql` | Lets staff attach a photo of a signed consent form when they upload a website photo (adds `consents.document_key`). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
+| `06_inquiry_follow_up.sql` | Adds inquiry-level assignment, status, notes and inbox views. Run before starting the updated admin app. Safe to re-run. | Everywhere (local + AWS) |
 | `reset.sql` | Drops everything so you can rebuild. | **Local only. Never on AWS.** |
 
 ## Setup / rebuild (local)
@@ -21,12 +23,21 @@ psql -U postgres -d srca -f db/01_schema.sql
 psql -U postgres -d srca -f db/02_seed_sample.sql
 psql -U postgres -d srca -f db/03_field_app.sql
 psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/04_university_board.sql
+psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/05_website_photos.sql
+psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/06_inquiry_follow_up.sql
 ```
 (Or open each file in pgAdmin's Query Tool on the `srca` database and run it, in that order.)
 
 **Demo logins:** `ana.talo@example.org` (Admin), `ben.mara@example.org` (Editor), `grace.pita@example.org` (Viewer), `lia.koa@example.org` / `peter.sau@example.org` (Field Staff). Password for all: `SrcaDemo2026!`
 
-For IS 402's "one script that creates and populates" deliverable, submit `01_schema.sql` + `02_seed_sample.sql` (or concatenate them).
+For the IS 402 submission, combine the app's schema, field upgrades, and university tables in dependency order. The sample seed is for a disposable grading or demo database.
+
+```sh
+cat db/01_schema.sql db/02_seed_sample.sql db/03_field_app.sql db/04_content_pages.sql db/04_university_board.sql db/05_website_photos.sql db/06_inquiry_follow_up.sql > SRCA_setup.sql
+psql -X -v ON_ERROR_STOP=1 -d srca_grading -f SRCA_setup.sql
+```
+
+Create an empty grading database before running the combined script. Use the same schema for the ERD and normalization workbook.
 
 ---
 
@@ -89,7 +100,7 @@ For IS 402's "one script that creates and populates" deliverable, submit `01_sch
 
 ## Still to do (outside the SQL)
 - Update the ERD and the Excel normalization workbook to match this version (table/column names above).
-- University project board tables were left out on purpose (scope). Explain that decision in the presentation, or add them later.
+- Include the university project board and offline-field additions when updating the ERD and normalization workbook.
 
 
 ---
