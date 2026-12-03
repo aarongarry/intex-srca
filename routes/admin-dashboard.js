@@ -182,6 +182,13 @@ router.get("/newsletter", requireRole("admin", "editor"), async (req, res) => {
   });
 });
 
+router.get("/newsletter/recipients", requireRole("admin"), async (req, res) => {
+  const rows = await newsletterSubscribers().select("c.email").orderBy("c.email");
+  await logAudit(db, { userId: req.user.id, action: "export", table: "contacts",
+    record: "Newsletter email recipients", details: { rows: rows.length } });
+  res.set("Cache-Control", "no-store").json({ recipients: rows.map(row => row.email) });
+});
+
 router.get("/newsletter/subscribers.csv", requireRole("admin"), async (req, res) => {
   const rows = await newsletterSubscribers().select("c.email").orderBy("c.email");
   await logAudit(db, { userId: req.user.id, action: "export", table: "contacts",
