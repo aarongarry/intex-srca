@@ -6,6 +6,9 @@
   <% if (locals.preview) { %><base href="/"><% } %>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F7F1E5">
+  <%# Fonts: preloaded so the page doesn't redraw in a fallback font a moment later. %>
+  <link rel="preload" href="/shared/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/shared/fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="description" content="<%= page.intro %>">
   <title><%= page.title %> | <%= data.org.shortName %></title>
   <link rel="icon" href="/assets/logo/favicon-32.png" type="image/png" sizes="32x32">
@@ -18,7 +21,7 @@
     <script src="/js/public-page.js" defer></script>
   <% } %>
 </head>
-<body data-public-page="<%= page.navKey || key %>">
+<body class="site" data-public-page="<%= page.navKey || key %>">
   <a class="skip-link" href="#main">Skip to content</a>
   <% if (locals.preview) { %>
     <%# Staff preview of a draft: clearly labelled so nobody mistakes it for the live site. %>
@@ -37,7 +40,8 @@
       <% if (page.sections) { %>
         <div class="info-grid">
           <% for (const section of page.sections) { %>
-            <section class="info-card"<% if (section.id) { %> id="<%= section.id %>"<% } %>>
+            <%# A featured card (data.js: featured) is the page's one green card, beige text on green. %>
+            <section class="info-card<% if (section.featured) { %> info-card--featured<% } %>"<% if (section.id) { %> id="<%= section.id %>"<% } %>>
               <% if (section.status) { %><p class="info-card__status"><%= section.status %></p><% } %>
               <h2><%= section.title %></h2>
               <% for (const paragraph of section.paragraphs) { %>

@@ -4,10 +4,10 @@
   1. Render: builds the shared header/footer and fills every section from
      window.SRCA_DATA (js/data.js). Text is always set with textContent, never
      innerHTML, so content coming from a future database can't inject markup.
-  2. Interact: phone menu, sticky-header shadow (on the home page the bar turns forest green past the hero, beige over green sections).
-  3. Animate: hero photo slideshow (with pause button) and word reveal, hero pinned behind the scrolling page (fades to
-     dark, near black-and-white), "What We Do" pinned photo story, scroll reveals, result
-     count-up. All of it is skipped when the visitor prefers reduced motion; then everything simply shows.
+  2. Interact: phone menu, sticky-header shadow (on the home page only without the 3D: while the
+     3D journey runs, its see-through bar is run by js/home3d/).
+  3. Animate: scroll reveals and the result count-up. Both are skipped when the visitor prefers
+     reduced motion; then everything simply shows. The home page's 3D journey lives in js/home3d/.
 
   No framework and no build step, on purpose (see CLAUDE.md): any teammate can
   open this file and follow it top to bottom.
@@ -19,6 +19,9 @@
   if (!D) return; // data.js failed to load: leave the static page as it is rather than throw
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // iPhone Safari only shows :active (the pressed look on buttons and cards) once the page listens
+  // for touches; an empty listener is enough.
+  document.addEventListener("touchstart", function () {}, { passive: true });
   // Animations in CSS are opt-in through this class, so no-JS and reduced-motion visitors see a still page.
   if (!reduceMotion) document.documentElement.classList.add("motion-ok");
 
@@ -182,6 +185,23 @@
     setUpMenu(toggle, menu);
   }
 
+  // A credit line where [text](https://…) becomes a link. It's built from text nodes and <a>
+  // elements (never innerHTML), so edited text can't inject markup; only http(s) addresses link.
+  function creditLine(text, className) {
+    var p = el("p", className);
+    var re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) p.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var a = el("a", null, m[1]);
+      a.href = m[2];
+      a.rel = "noopener";
+      p.appendChild(a);
+      last = re.lastIndex;
+    }
+    if (last < text.length) p.appendChild(document.createTextNode(text.slice(last)));
+    return p;
+  }
+
   function renderFooter() {
     var footer = document.querySelector("[data-site-footer]");
     if (!footer) return;
@@ -226,6 +246,14 @@
     privacy.href = pageUrl("privacy");
     if (currentKey === "privacy") privacy.setAttribute("aria-current", "page");
     bottom.appendChild(privacy);
+    // The 3D home page's credits: its map data, 3D turtle, water and clouds are used under licences
+    // that require them. Each is a full line under the short items above.
+    if (document.body.classList.contains("page-home")) {
+      if (D.footer.mapCredit) bottom.appendChild(creditLine(D.footer.mapCredit, "footer__credit"));
+      if (D.footer.modelCredit) bottom.appendChild(creditLine(D.footer.modelCredit, "footer__credit"));
+      if (D.footer.waveCredit) bottom.appendChild(creditLine(D.footer.waveCredit, "footer__credit"));
+      if (D.footer.cloudCredit) bottom.appendChild(creditLine(D.footer.cloudCredit, "footer__credit"));
+    }
     wrap.appendChild(bottom);
 
     footer.appendChild(wrap);
@@ -245,40 +273,98 @@
 
   function renderHero() {
     var title = document.querySelector("[data-hero-title]");
-    if (title) {
-      // Screen readers get the sentence once (hidden span); sighted visitors see the
-      // word-by-word version, which is hidden from assistive tech to avoid stutter.
-      title.appendChild(el("span", "visually-hidden", D.hero.headline));
-      var visual = el("span");
-      visual.setAttribute("aria-hidden", "true");
-      D.hero.headline.split(/\s+/).forEach(function (word, i) {
-        var w = el("span", "hero__word", word);
-        w.style.setProperty("--i", i);
-        visual.appendChild(w);
-        visual.appendChild(document.createTextNode(" "));
-      });
-      title.appendChild(visual);
-    }
+    if (title) title.textContent = D.hero.headline;
+    // The journey strand's name for screen readers (its buttons are named by their stops' headings).
+    var journey = document.querySelector("[data-journey]");
+    if (journey && D.journey) journey.setAttribute("aria-label", D.journey.label);
+  }
 
-    // Slideshow photos. Only the first loads at full priority; the rest come in quietly behind it.
-    var media = document.querySelector("[data-hero-slides]");
-    if (media && D.hero.slides) {
-      D.hero.slides.forEach(function (slide, i) {
-        var img = el("img", "hero__slide");
-        img.src = slide.src;
-        img.width = slide.width;
-        img.height = slide.height;
-        img.alt = slide.alt || "";
-        img.decoding = "async";
-        if (slide.position) img.style.objectPosition = slide.position;
-        if (i === 0) {
-          img.fetchPriority = "high";
-        } else {
-          img.fetchPriority = "low";
-          img.setAttribute("aria-hidden", "true"); // only the photo on screen is announced
-        }
-        media.appendChild(img);
+  /* The counting strand (DESIGN.md, "Public world"): each result drawn as a strand of shell-money discs.
+     Every strand in the banner uses the same disc (1, 10 or 100 of what it counts: whichever keeps the
+     longest strand to 100 discs or fewer), so a longer strand always means a bigger number; one key
+     under the numbers says what a disc is worth. The discs lie in rows that turn back on themselves
+     like a coiled strand; every tenth disc is shell white, so tens can be counted at a glance, and the
+     two ends are black clasps. Drawn in SVG, hidden from screen readers (the number above says it all). */
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var STRAND = { perRow: 20, pitch: 10, rowGap: 11, r: 3.6 };
+  function strandUnit(value) {
+    var unit = 1;
+    while (Math.ceil(value / unit) > 100) unit *= 10;
+    return unit;
+  }
+  function buildStrands() {
+    var results = [].slice.call(document.querySelectorAll(".result[data-value]"));
+    var biggest = results.reduce(function (m, r) { return Math.max(m, Number(r.getAttribute("data-value")) || 0); }, 0);
+    if (!(biggest > 0)) return;
+    var unit = strandUnit(biggest);
+    results.forEach(function (result) {
+      var value = Number(result.getAttribute("data-value"));
+      if (!(value > 0) || result.querySelector(".result__strand")) return;
+      // Rounded to the nearest disc, but never none: a small number still gets its one disc.
+      var count = Math.max(1, Math.round(value / unit));
+      var rows = Math.ceil(count / STRAND.perRow), p = STRAND.pitch, g = STRAND.rowGap;
+      var width = (STRAND.perRow - 1) * p + 2 * (g / 2 + STRAND.r) + 2, x0 = g / 2 + STRAND.r + 1;
+      var svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", "result__strand");
+      svg.setAttribute("viewBox", "0 0 " + width.toFixed(1) + " " + (rows * g + 2).toFixed(1));
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("focusable", "false");
+      var points = [], d = "";
+      for (var k = 0; k < count; k++) {
+        var row = Math.floor(k / STRAND.perRow), col = k % STRAND.perRow;
+        if (row % 2) col = STRAND.perRow - 1 - col;              // every other row runs back
+        points.push([x0 + col * p, 1 + g / 2 + row * g]);
+      }
+      // The string: straight along each row, a half-turn at the row's end.
+      points.forEach(function (pt, k) {
+        if (k === 0) { d = "M" + pt[0] + " " + pt[1]; return; }
+        var prev = points[k - 1];
+        if (pt[1] !== prev[1]) d += " A" + g / 2 + " " + g / 2 + " 0 0 " + (prev[0] > x0 ? 1 : 0) + " " + pt[0] + " " + pt[1];
+        else d += " L" + pt[0] + " " + pt[1];
       });
+      var string = document.createElementNS(SVG_NS, "path");
+      string.setAttribute("class", "strand__string");
+      string.setAttribute("d", d);
+      svg.appendChild(string);
+      points.forEach(function (pt, k) {
+        var disc = document.createElementNS(SVG_NS, "circle");
+        var kind = k === 0 || k === count - 1 ? " strand__disc--clasp" : (k + 1) % 10 === 0 ? " strand__disc--white" : "";
+        disc.setAttribute("class", "strand__disc" + kind);
+        disc.setAttribute("cx", pt[0]); disc.setAttribute("cy", pt[1]); disc.setAttribute("r", STRAND.r);
+        svg.appendChild(disc);
+      });
+      var label = result.querySelector(".result__label");
+      result.insertBefore(svg, label ? label.nextSibling : null);
+      result._strand = { unit: unit, value: value, discs: svg.querySelectorAll(".strand__disc"), shown: count };
+    });
+    // The key: a single disc, then what it stands for.
+    var key = document.querySelector("[data-strand-key]");
+    if (key && D.results.discKey) {
+      key.innerHTML = '<svg viewBox="0 0 10 10" width="10" height="10" focusable="false"><circle cx="5" cy="5" r="4" /></svg>';
+      key.appendChild(document.createTextNode(String(D.results.discKey).replace("{n}", formatNumber(unit))));
+      key.hidden = false;
+    }
+  }
+  // Show the discs for a count part-way up (the count-ups call this every frame), so the strand
+  // threads on as the number climbs. Shared with the 3D page's count-up in public/js/home3d/journey.js.
+  function showStrand(result, n) {
+    var s = result && result._strand;
+    if (!s) return;
+    var want = n >= s.value ? s.discs.length : Math.min(s.discs.length, Math.round(n / s.unit));
+    if (want === s.shown) return;
+    for (var k = 0; k < s.discs.length; k++) s.discs[k].classList.toggle("is-unstrung", k >= want);
+    s.shown = want;
+  }
+  window.SRCA_STRANDS = { show: showStrand };
+
+  // The inquiry form picks its topic from the address (?topic=Donor), so a "Support…" or "Ask About
+  // Giving" link lands on the form ready to send.
+  function presetInquiryTopic() {
+    var select = document.querySelector("[data-inquiry-form] select[name=topic]");
+    var topic = new URLSearchParams(location.search).get("topic");
+    if (!select || !topic) return;
+    for (var i = 0; i < select.options.length; i++) {
+      if (select.options[i].value === topic || select.options[i].text === topic) { select.selectedIndex = i; break; }
     }
   }
 
@@ -290,18 +376,20 @@
       var li = tpl.content.firstElementChild.cloneNode(true);
       li.style.setProperty("--i", i);
       li.querySelector("a").href = pageUrl(p.key);
-      setImage(li.querySelector("img"), p.image);
+      // About half a banner wide above the sea (a third of the row on the stacked page); full width on phones.
+      setImage(li.querySelector("img"), p.image, "(min-width: 700px) 520px, 90vw");
       li.querySelector(".pillar__title").textContent = p.title;
       li.querySelector(".pillar__line").textContent = p.line;
       li.querySelector(".pillar__more").textContent = p.linkText; // specific label, e.g. "Our Education Work"
       list.appendChild(li);
     });
+    // The photo beside "What We Do" on the first banner above the sea (about half the banner).
+    setImage(document.querySelector("[data-pillars-image]"), D.pillars.image, "(min-width: 700px) 520px, 90vw");
   }
 
   function renderStory() {
-    // The photo spans the full screen width (the size of the hero), so large and retina screens
-    // get the full-size file and phones the 800px copy.
-    setImage(document.querySelector("[data-story-image]"), D.story.image, "100vw");
+    // The photo on the Clean Water banner: about half the banner on wide screens, full width on phones.
+    setImage(document.querySelector("[data-story-image]"), D.story.image, "(min-width: 800px) 500px, 90vw");
   }
 
   function renderHelp() {
@@ -357,7 +445,7 @@
       label.textContent = "Menu";
       document.body.classList.remove("menu-open");
       // Wait for the fade-out before hiding (instantly if reduced motion).
-      setTimeout(function () { if (toggle.getAttribute("aria-expanded") === "false") menu.hidden = true; }, reduceMotion ? 0 : 300);
+      setTimeout(function () { if (toggle.getAttribute("aria-expanded") === "false") menu.hidden = true; }, reduceMotion ? 0 : 200);
       if (returnFocus) toggle.focus();
     }
 
@@ -388,236 +476,15 @@
     });
   }
 
-  // Adds .is-scrolled (paper background + shadow) to the header. On most pages that's as soon
-  // as you scroll. On the home page the header floats over the photo hero, so it only turns
-  // solid when the page content (.page-over) reaches it; until then it stays see-through.
+  // Adds .is-scrolled (paper background + shadow) to the header as soon as you scroll.
+  // The home page only shows it in still mode (styles.css): while the 3D runs, the bar stays
+  // see-through and public/js/home3d switches its text between dark and white for what's behind it.
   function setUpHeaderShadow() {
     var header = document.querySelector(".site-header");
     if (!header) return;
-    var isHome = document.body.classList.contains("page-home");
-    var sheet = document.querySelector(".page-over");
-    // Home page: past the hero the bar turns forest green (.is-dark), keeping the white logo and
-    // links it has over the photo (styles.css, "Home page bar"). While it's over a section that is
-    // itself forest green (the results band, the footer) it switches to the beige bar instead
-    // (.is-scrolled, dark text), so it never blends into the green below it.
-    var greens = isHome ? Array.prototype.slice.call(document.querySelectorAll(".results, .site-footer")) : [];
-    var threshold = 8, headerH = 0, ranges = [];
-    // Layout is read only here (load, resize, page height changes), never while scrolling.
-    function measure() {
-      headerH = header.offsetHeight;
-      threshold = sheet ? sheet.getBoundingClientRect().top + window.scrollY - headerH - 1 : 8;
-      ranges = greens.map(function (g) {
-        var r = g.getBoundingClientRect();
-        return [r.top + window.scrollY, r.bottom + window.scrollY];
-      });
-      update();
-    }
-    function update() {
-      var y = window.scrollY;
-      if (!isHome) { header.classList.toggle("is-scrolled", y > threshold); return; }
-      var past = y > threshold;
-      var line = y + headerH / 2; // what's behind the middle of the bar
-      var onGreen = past && ranges.some(function (r) { return line >= r[0] && line < r[1]; });
-      header.classList.toggle("is-dark", past && !onGreen);
-      header.classList.toggle("is-scrolled", onGreen);
-    }
+    function update() { header.classList.toggle("is-scrolled", window.scrollY > 8); }
     window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", measure);
-    window.addEventListener("load", measure);
-    if ("ResizeObserver" in window) new ResizeObserver(measure).observe(document.body); // photos and fonts arriving can move sections
-    measure();
-  }
-
-  // "What We Do" as a pinned photo story, laid out like the Squarespace section it is modelled
-  // on. On wide screens the photo stays pinned on the right while four steps scroll past on the
-  // left, one screen each: first the section title ("What We Do" + intro) beside the team photo,
-  // then Education, Basic Needs and Job Creation. When a step reaches the middle of the screen it
-  // brightens and the photo crossfades to its picture; steps already passed fade back.
-  // Phones (no room for two columns), reduced motion and no-JS keep the title and simple cards,
-  // which renderPillars has already drawn. Only one version is ever shown, so its photos are the
-  // only ones downloaded (hidden lazy images aren't fetched).
-  function setUpPillarStory() {
-    var list = document.querySelector("[data-pillars]");
-    var section = list && list.closest("section");
-    var head = section && section.querySelector(".section-head");
-    var items = D.pillars.items;
-    if (!list || !head || !items || !items.length || reduceMotion || !("IntersectionObserver" in window)) return;
-    var wide = window.matchMedia("(min-width: 900px)");
-    var story, firstStep;
-
-    function addImage(frame, data) {
-      var img = el("img", "wwd__img");
-      img.loading = "lazy";
-      img.decoding = "async";
-      setImage(img, data, "(min-width: 1440px) 660px, 49vw"); // the frame's width in CSS
-      frame.appendChild(img);
-      return img;
-    }
-
-    function build() {
-      // Built outside .container (as the section's last child) so it can use the reference's
-      // own page margins (40px on wide screens) instead of the site's wider ones.
-      story = el("div", "wwd");
-      var steps = el("ol", "wwd__steps");
-      steps.setAttribute("role", "list");
-      var media = el("div", "wwd__media");
-      var sticky = el("div", "wwd__sticky");
-      var frame = el("div", "wwd__frame");
-      var stepEls = [];
-      var imgEls = [];
-
-      // Step 1: the section title itself (moved in by apply()) beside the team photo.
-      firstStep = el("li", "wwd__step wwd__step--intro");
-      steps.appendChild(firstStep);
-      stepEls.push(firstStep);
-      imgEls.push(addImage(frame, D.pillars.image || items[0].image));
-
-      items.forEach(function (p) {
-        var li = el("li", "wwd__step");
-        // One fixed-width block per step, centred in the space left of the photo, so the text's
-        // left edge stays put from step to step.
-        var content = el("div", "wwd__content");
-        content.appendChild(el("h3", "wwd__title", p.title));
-        content.appendChild(el("p", "wwd__line", p.line));
-        var link = el("a", "wwd__link", p.linkText);
-        link.href = pageUrl(p.key);
-        var arrow = el("span", "wwd__arrow", "\u2192"); // "→", decorative
-        arrow.setAttribute("aria-hidden", "true");
-        link.appendChild(arrow);
-        content.appendChild(link);
-        li.appendChild(content);
-        steps.appendChild(li);
-        stepEls.push(li);
-        imgEls.push(addImage(frame, p.image));
-      });
-
-      function show(n) {
-        stepEls.forEach(function (s, i) { s.classList.toggle("is-active", i === n); });
-        imgEls.forEach(function (img, i) { img.classList.toggle("is-active", i === n); });
-      }
-
-      // A step becomes current when it crosses the horizontal line through the middle of the screen.
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) show(stepEls.indexOf(entry.target));
-        });
-      }, { rootMargin: "-50% 0px -50% 0px" });
-      stepEls.forEach(function (s) { io.observe(s); });
-      show(0);
-
-      sticky.appendChild(frame);
-      media.appendChild(sticky);
-      story.appendChild(steps);
-      story.appendChild(media);
-      section.appendChild(story);
-    }
-
-    function apply() {
-      if (wide.matches) {
-        if (!story) build();
-        firstStep.appendChild(head); // the title becomes the first step
-        section.classList.add("has-story");
-        story.hidden = false;
-        list.hidden = true;
-      } else if (story) {
-        list.parentNode.insertBefore(head, list); // back above the cards
-        section.classList.remove("has-story");
-        story.hidden = true;
-        list.hidden = false;
-      }
-    }
-    wide.addEventListener("change", apply); // e.g. rotating a tablet or resizing a window
-    apply();
-  }
-
-  // Hero 1 "Slow tide": crossfades through the photos with a slow zoom.
-  // A pause button is required (WCAG 2.2.2: motion over 5 seconds must be stoppable).
-  // Timing is tracked so that pausing and resuming carries on where it left off, in step
-  // with the zoom and the progress dash (which CSS pauses at the same moment).
-  function setUpSlideshow() {
-    var hero = document.querySelector(".hero");
-    var slides = hero ? hero.querySelectorAll(".hero__slide") : [];
-    if (!slides.length) return;
-
-    var interval = D.hero.interval || 6000;
-    var controls = hero.querySelector("[data-hero-controls]");
-    var dotsWrap = hero.querySelector(".hero__dots");
-    var button = hero.querySelector("[data-hero-pause]");
-    var label = hero.querySelector("[data-hero-pause-label]");
-    var dots = [];
-    var current = 0;
-    var timer = null;
-    var startedAt = 0;  // when the current photo's time started counting
-    var elapsed = 0;    // time already spent on the current photo before a pause
-    var playing = false;
-
-    hero.style.setProperty("--slide-interval", interval + "ms");
-
-    function show(n) {
-      var prev = slides[current];
-      if (n !== current) {
-        prev.classList.remove("is-active");
-        prev.classList.add("is-leaving"); // keeps zooming while it fades out
-        prev.setAttribute("aria-hidden", "true");
-        setTimeout(function () { prev.classList.remove("is-leaving"); }, 2000);
-      }
-      current = n;
-      slides[n].classList.add("is-active");
-      slides[n].removeAttribute("aria-hidden");
-      dots.forEach(function (d, i) { d.classList.toggle("is-active", i === n); });
-      startedAt = performance.now();
-      elapsed = 0;
-    }
-
-    function next() {
-      show((current + 1) % slides.length);
-      schedule(interval);
-    }
-    function schedule(ms) {
-      clearTimeout(timer);
-      timer = setTimeout(next, Math.max(0, ms));
-    }
-
-    function pause() {
-      if (!playing) return;
-      playing = false;
-      clearTimeout(timer);
-      elapsed += performance.now() - startedAt;
-      hero.classList.add("is-paused");
-      label.textContent = D.hero.playLabel;
-    }
-    function play() {
-      if (playing) return;
-      playing = true;
-      startedAt = performance.now();
-      hero.classList.remove("is-paused");
-      label.textContent = D.hero.pauseLabel;
-      schedule(interval - elapsed);
-    }
-
-    // Reduced motion or a single photo: show the first photo, still, with no controls.
-    if (reduceMotion || slides.length < 2) {
-      slides[0].classList.add("is-active");
-      slides[0].removeAttribute("aria-hidden");
-      return;
-    }
-
-    slides.forEach(function () { dots.push(dotsWrap.appendChild(el("span", "hero__dot"))); });
-    controls.hidden = false;
-    button.addEventListener("click", function () { playing ? pause() : play(); });
-
-    // Don't run the timer in a background tab: resume (if it was playing) when the visitor comes back.
-    var pausedByTab = false;
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden && playing) { pause(); pausedByTab = true; }
-      else if (!document.hidden && pausedByTab) { pausedByTab = false; play(); }
-    });
-
-    // Next frame, so the first photo fades in from the dark background instead of popping in.
-    requestAnimationFrame(function () {
-      show(0);
-      play();
-    });
+    update();
   }
 
   /* ---------------------------------------------------------------
@@ -641,61 +508,18 @@
     items.forEach(function (n) { io.observe(n); });
   }
 
-  // Hero pinned behind a sliding sheet: works out how far the sheet (.page-over) has covered
-  // the hero and writes it to --p (0 to 1). CSS turns --p into the fade, shrink and dark,
-  // almost black-and-white shade. Layout is measured only on load/resize, never while scrolling;
-  // each scroll frame does a little arithmetic and sets one custom property.
-  function setUpHeroScroll() {
-    var hero = document.querySelector(".hero");
-    var sheet = document.querySelector(".page-over");
-    var header = document.querySelector(".site-header");
-    if (!hero || !sheet || reduceMotion) return; // reduced motion: the hero just scrolls away
-
-    var sheetTop = 0;  // the sheet's distance from the top of the document
-    var headerH = 0;
-    var viewH = 0;
-    var ticking = false;
-
-    function measure() {
-      viewH = document.documentElement.clientHeight;
-      headerH = header ? header.offsetHeight : 0;
-      // The hero pins at the very top (the header floats over it). If it's ever taller than
-      // the screen, it pins by its bottom edge instead (negative top), so the
-      // Get Involved button is always seen before the sheet covers it.
-      hero.style.setProperty("--hero-top", Math.min(0, viewH - hero.offsetHeight) + "px");
-      sheetTop = sheet.getBoundingClientRect().top + window.scrollY;
-      update();
-    }
-
-    function update() {
-      ticking = false;
-      // 0 when the sheet's top edge is at the bottom of the screen, 1 when it reaches the header.
-      var top = sheetTop - window.scrollY;
-      var p = (viewH - top) / Math.max(1, viewH - headerH);
-      p = Math.min(1, Math.max(0, p));
-      hero.style.setProperty("--p", p.toFixed(3));
-      hero.classList.toggle("is-covered", p >= 1); // fully hidden: CSS freezes the photo zoom to save work
-    }
-
-    window.addEventListener("scroll", function () {
-      if (!ticking) { ticking = true; requestAnimationFrame(update); } // at most one update per frame
-    }, { passive: true });
-    window.addEventListener("resize", measure);
-    window.addEventListener("load", measure); // fonts and images can change the hero's height
-    if ("ResizeObserver" in window) new ResizeObserver(measure).observe(hero);
-    measure();
-  }
-
   // The results "standout moment": numbers count from 0 when the section scrolls into view.
   function setUpCountUp() {
     var list = document.querySelector("[data-results]");
     if (!list || reduceMotion || !("IntersectionObserver" in window)) return; // numbers already show their final value
 
     var results = list.querySelectorAll(".result");
-    results.forEach(function (r) { r.classList.add("is-counting"); });
+    results.forEach(function (r) { r.classList.add("is-counting"); showStrand(r, 0); });
 
     var io = new IntersectionObserver(function (entries) {
       if (!entries[0].isIntersecting) return;
+      // The 3D home page counts these itself, as its results banner slides in above the sea.
+      if (document.documentElement.classList.contains("home3d-live")) return;
       io.disconnect();
       results.forEach(function (r, i) {
         var target = Number(r.dataset.value);
@@ -708,6 +532,7 @@
           var p = Math.min(Math.max((t - start) / duration, 0), 1);
           var eased = 1 - Math.pow(1 - p, 3); // ease-out: fast start, gentle landing on the real number
           out.textContent = formatNumber(target * eased);
+          showStrand(r, target * eased);
           if (p < 1) requestAnimationFrame(frame);
           else r.classList.remove("is-counting");
         }
@@ -724,15 +549,14 @@
   renderFooter();
   fillTextBindings();
   renderHero();
+  buildStrands();
+  presetInquiryTopic();
   renderPillars();
   renderStory();
   renderHelp();
   renderPartners();
 
   setUpHeaderShadow();
-  setUpPillarStory(); // right after renderPillars has drawn the cards, before anything paints
-  setUpSlideshow();
-  setUpHeroScroll();
   setUpReveals();
   setUpCountUp();
 })();

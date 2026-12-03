@@ -36,47 +36,21 @@ const siteData = {
   // Staff Login uses the existing admin entry point.
   staffLogin: { label: "Staff Login", href: "/admin/#/login" },
 
-  // Hero 1 "Slow tide": full-screen photos that crossfade with a slow zoom.
-  // One-line mission headline + one button, so there's no extra intro text here.
+  // The top of the 3D home page (DESIGN.md section 7): "The Solomon Islands" above the islands,
+  // then SR&C's own tagline (company profile), a line saying what it does and where (the towns are
+  // the ones in siteData.impactLocations), and one button.
   hero: {
-    headline: "Rising together, one island at a time.",
-    cta: "Get Involved", // scrolls down to "How You Can Help" on this page
-    interval: 6000, // ms each photo stays before fading to the next
-    pauseLabel: "Pause slideshow",
-    playLabel: "Play slideshow",
-    // 3–4 photos. The first one loads straight away; it should be the strongest. Full-size files
-    // (up to 2880px): the slideshow fills the screen, so it needs them to look sharp on retina screens.
-    // `position` picks which part of the photo stays in frame when it's cropped to the screen.
-    slides: [
-      {
-        src: "assets/img/srca/stilt-village-wharf.webp",
-        width: 2048,
-        height: 1536,
-        position: "center 58%",
-        alt: "A timber wharf beside houses built over the water",
-      },
-      {
-        src: "assets/img/hillside-coast.webp",
-        width: 1400,
-        height: 2100,
-        position: "center 62%",
-        alt: "Homes scattered across a green hillside above a calm blue sea",
-      },
-      {
-        src: "assets/img/sunset-sea.webp",
-        width: 1600,
-        height: 900,
-        position: "center 70%",
-        alt: "Sun setting over the sea in the Solomon Islands, with ships at anchor on the horizon",
-      },
-    ],
+    mapLabel: "The Solomon Islands",
+    headline: "Rising Together, Caring Forever",
+    subhead: "School fees, clean water and safer homes for families in Honiara, Tenaru and Auki.",
+    cta: "Ways to Help", // scrolls down to "How You Can Help" on this page (the menu's Get Involved opens the page)
   },
 
   pillars: {
-    title: "What We Do",
+    title: "School, Clean Water and Steady Work",
     intro: "Supporting families through education, basic needs and opportunities to earn a living.",
-    // Shown beside the "What We Do" title on wide screens, before the three pillars scroll past
-    // (main.js setUpPillarStory). The team photo: who does the work. Landscape, no children.
+    // Shown on the first banner above the sea on the 3D home page, beside the heading, before the
+    // three areas of work. The team photo: who does the work. Landscape, no children.
     image: {
       src: "/assets/img/srca/office-team.webp",
       srcSmall: "/assets/img/srca/office-team-800.webp",
@@ -134,16 +108,20 @@ const siteData = {
   },
 
   results: {
-    title: "What We’ve Done So Far",
-    intro: "Results from approved SR&C field reports.",
+    title: "Counted So Far",
+    intro: "Every number here comes from an approved SR&C field report.",
+    // One date line for all the numbers ({date} becomes the latest approved report's date).
+    asOf: "Latest approved report: {date}",
+    // Under each strand of discs ({n} becomes how many each disc stands for: 1, 10 or 100).
+    discKey: "1 disc = {n}",
     // Shown instead of the numbers (which come from approved field entries, not from this file).
     empty: "Approved results will appear here as they become available.",
     unavailable: "Impact results are temporarily unavailable.",
   },
 
-  // Featured project in the middle of the home page. Its photo fills the screen edge to edge
-  // (the size of the hero) with this text over its top-right corner, so it needs a wide, sharp
-  // landscape photo with a calm top-right area: the banana trees beside a new tank and sink.
+  // Featured project: the banner that floats up past the turtle about 20 m down on the 3D home
+  // page, with the photo on one side and this text on the other. A landscape photo works best:
+  // the banana trees beside a new tank and sink.
   story: {
     heading: "Clean Water Close to Home",
     body: "SR&C installs water tanks and washing sinks and helps families improve sanitation at home. A water, sanitation and hygiene station can bring a tank, sink, shower and toilet together in one place.",
@@ -157,9 +135,12 @@ const siteData = {
     },
   },
 
+  // The strand of discs down the left edge of the 3D home page: one button per stop.
+  journey: { label: "Your place on the journey" },
+
   help: {
-    title: "How You Can Help",
-    intro: "Pick the path that fits you.",
+    title: "Give, Partner or Share What You Know",
+    intro: "Start a conversation with the SR&C team in Honiara.",
     items: [
       {
         key: "donors",
@@ -174,20 +155,20 @@ const siteData = {
         icon: "book",
         title: "Universities",
         line: "Talk with SR&C about a student learning or service partnership.",
-        linkText: "Partner With Us",
+        linkText: "Plan a Student Partnership",
       },
       {
         key: "businesses",
         icon: "store",
         title: "Businesses",
         line: "Explore ways to support local livelihoods through expertise or resources.",
-        linkText: "Work With Us",
+        linkText: "Offer Skills or Resources",
       },
     ],
   },
 
   partners: {
-    title: "Working Alongside",
+    title: "Made Possible By",
     items: [
       { name: "The Lindley Family" },
       { name: "The Church of Jesus Christ of Latter-day Saints" },
@@ -222,7 +203,19 @@ const siteData = {
 
   footer: {
     mission: "Education, basic needs and local livelihoods in the Solomon Islands.",
-    photoCredit: "Photography from SR&C, Unsplash and Pexels.",
+    photoCredit: "Photography by SR&C.", // every photo on the site is SR&C's own
+    // Credits the 3D home page needs (home page only). [text](address) becomes a link.
+    // The map: required by the licence of the elevation data behind the 3D islands (AWS Terrain
+    // Tiles; wording from github.com/tilezen/joerd/blob/master/docs/attribution.md, limited to the
+    // sources that cover the Solomon Islands).
+    mapCredit: "Map: [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/). Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
+    // The turtle: required by its licence (CC BY 4.0: credit the author, link the licence, say it was changed).
+    modelCredit: "3D sea turtle: [“Sea turtle”](https://sketchfab.com/3d-models/sea-turtle-442800e6cfe0447ba51327f863c45d7e) by [C.J..Goldman](https://sketchfab.com/C.J..Goldman), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); reduced and rigged for this page.",
+    // The water: the same licence and the same three things to keep.
+    waveCredit: "3D ocean waves: [“ocean wave”](https://sketchfab.com/3d-models/ocean-wave-f86f444dc7cc4458a0140f05a03c5896) by [Andrea Marziano](https://sketchfab.com/3dartel), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); made to repeat seamlessly and turned into textures for this page.",
+    // The clouds: the same licence again. (The name is as the model's licence file gives it; Sketchfab
+    // now shows the same account as Andrea Marziano.)
+    cloudCredit: "3D clouds: [“Cloud Test”](https://sketchfab.com/3d-models/cloud-test-6d1fff581b3a424d88ee2125f909f3f3) by [Andrey Martyanov](https://sketchfab.com/3dartel), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); recoloured with sunset light and repeated into cloud banks for this page.",
     exploreHeading: "Explore",
   },
 };
@@ -302,7 +295,7 @@ siteData.ourWork = {
       fundedBy: "School fees are funded by the Lindley Family and by Church P-13 education funds, which SR&C is authorized to provide.",
       photos: [],
       stories: [], // Filled from approved field stories that have consent recorded. None are published yet.
-      cta: { href: "/get-involved#donors", label: "Support Education" },
+      cta: { href: "/get-involved?topic=Donor#inquiry", label: "Support Education" },
     },
     {
       id: "basic-needs",
@@ -358,7 +351,7 @@ siteData.ourWork = {
         { id: "tank-crew-bathroom", alt: "Ten men from the work crew posing in front of a new tank and a small teal bathroom block", width: 800, height: 600, caption: "The local crew at a finished tank and bathroom block." },
       ],
       stories: [], // Filled from approved field stories that have consent recorded. None are published yet.
-      cta: { href: "/get-involved#donors", label: "Support Basic Needs" },
+      cta: { href: "/get-involved?topic=Donor#inquiry", label: "Support Basic Needs" },
     },
     {
       id: "job-creation",
@@ -396,7 +389,7 @@ siteData.pageLinks = {
   "education": "/our-work/education",
   "basic-needs": "/our-work/basic-needs",
   "job-creation": "/our-work/job-creation",
-  donors: "/get-involved#donors",
+  donors: "/get-involved?topic=Donor#inquiry",
   universities: "/get-involved#universities",
   businesses: "/get-involved#businesses",
 };
@@ -408,6 +401,7 @@ siteData.pages = {
     sections: [
       {
         title: "Rising Together, Caring Forever",
+        featured: true, // SR&C's mission: the page's one green card (styles.css, .info-card--featured)
         paragraphs: [
           "SR&C was founded by Corey and Janis Lindley with support from Solomon Islanders. The association’s work is guided by faith, compassion and a commitment to helping families become more self-reliant.",
           "Local Church leaders and Relief Society sisters help identify families who need support. A committee makes decisions in consultation with donors and partners.",
@@ -529,6 +523,7 @@ siteData.pages = {
     sections: [
       {
         id: "donors", title: "Donors",
+        featured: true, // donors are the main audience: green, like the donor block on the home page
         paragraphs: ["Ask how your support could help with school fees, water and sanitation, home repairs or another area of work."],
         link: { href: "/get-involved?topic=Donor#inquiry", label: "Ask About Giving" },
       },

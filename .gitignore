@@ -23,3 +23,6 @@ graphify-out/20*/
 uploads/
 # Browser-testing logs and snapshots (playwright-cli)
 .playwright-cli/
+
+# Elevation tiles for the 3D previews: third-party data, re-downloaded by previews/islands3d/get-tiles.sh.
+previews/**/tiles/

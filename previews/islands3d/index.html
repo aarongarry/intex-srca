@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SR&amp;C · Islands to seabed (3D preview)</title>
+<style>
+  :root { --paper: #F7F1E5; --forest: #1E4A34; }
+  html, body { margin: 0; background: #0A3D69; color: var(--paper); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  /* The page is only a tall scroll track; scroll position drives the flight and the dive. */
+  .track { height: 900vh; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .tag { position: fixed; top: 18px; left: 22px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; text-shadow: 0 1px 8px rgb(0 0 0 / .4); }
+  .caption { position: fixed; left: 40px; bottom: 48px; max-width: 460px; text-shadow: 0 2px 16px rgb(0 0 0 / .45); transition: opacity .45s; }
+  .caption h1 { font-family: ui-serif, Georgia, serif; font-weight: 600; font-size: clamp(30px, 3.6vw, 50px); margin: 0 0 6px; line-height: 1.05; }
+  .caption p { margin: 0; font-size: 16px; opacity: .9; }
+  .labels { position: fixed; inset: 0; pointer-events: none; }
+  .label { position: absolute; left: 0; top: 0; margin: -10px 0 0 -40px; width: 80px; text-align: center; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / .55); white-space: nowrap; }
+  .label--marker { margin: -26px 0 0 -40px; font-family: ui-serif, Georgia, serif; font-size: 15px; letter-spacing: .02em; text-transform: none; }
+  .label--marker::after { content: ""; display: block; width: 9px; height: 9px; margin: 6px auto 0; border-radius: 50%; background: #F2C46B; box-shadow: 0 0 0 4px rgb(242 196 107 / .3), 0 0 14px rgb(242 196 107 / .8); }
+  .haze { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, #F3F6F5, #D6E4E4); opacity: 0; }
+  .gauge { position: fixed; right: 34px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; transition: opacity .6s; opacity: 0; }
+  .gauge__bar { width: 3px; height: 38vh; background: rgb(247 241 229 / .25); border-radius: 2px; position: relative; }
+  .gauge__fill { position: absolute; left: 0; top: 0; width: 100%; background: var(--paper); border-radius: 2px; }
+  .gauge__num { font-size: 13px; letter-spacing: .06em; min-width: 52px; text-align: right; }
+  .hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 13px; animation: bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translate(-50%, 6px); } }
+  .credit { position: fixed; right: 14px; bottom: 10px; font-size: 10.5px; opacity: .7; text-shadow: 0 1px 4px rgb(0 0 0 / .5); }
+  .loader { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; letter-spacing: .04em; background: #0A3D69; }
+  .fps { position: fixed; top: 14px; right: 16px; font: 12px ui-monospace, monospace; background: rgb(0 0 0 / .4); padding: 4px 8px; border-radius: 4px; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div class="track"></div>
+<canvas id="scene"></canvas>
+<div class="labels" id="labels" aria-hidden="true"></div>
+<div class="haze" id="haze" aria-hidden="true"></div>
+<div class="tag">SR&amp;C · 3D preview, not part of the website</div>
+<div class="caption" id="caption"><h1>The Solomon Islands</h1><p>Where SR&amp;C works · scroll to fly in</p></div>
+<div class="gauge" id="gauge" aria-hidden="true"><span class="gauge__num" id="depth">0 m</span><div class="gauge__bar"><div class="gauge__fill" id="depthFill"></div></div></div>
+<div class="hint" id="hint">Scroll to fly in ↓</div>
+<div class="credit">Terrain: AWS Terrain Tiles (Mapzen; SRTM, GMTED2010, ETOPO1 and others)</div>
+<div class="fps" id="fps" hidden></div>
+<div class="loader" id="loader">Loading…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
