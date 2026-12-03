@@ -60,8 +60,6 @@ async function listInquiries(req, res, exportCsv = false) {
     return res.status(400).json({ error: "Invalid inquiry filters." });
   }
 
-  const oldestFirst = view === "needs-reply" || view === "overdue";
-  const direction = oldestFirst ? "asc" : "desc";
   const pageSize = 25;
   const effectiveType = "coalesce(triage.staff_review ->> 'type', v.inquiry_type)";
   const query = db("vw_inquiry_overview as v")
@@ -72,7 +70,7 @@ async function listInquiries(req, res, exportCsv = false) {
       select staff_review, spam_flag from ai_suggestions
       where inquiry_id = v.inquiry_id order by suggestion_id desc limit 1
     ) as triage on true`)
-    .orderBy("v.submitted_at", direction).orderBy("v.inquiry_id", direction)
+    .orderBy("v.submitted_at", "desc").orderBy("v.inquiry_id", "desc")
     .select("v.inquiry_id as id", "v.contact_name as name", "v.email", db.raw(effectiveType + " as type"),
       "v.is_spam as confirmedSpam",
       db.raw("coalesce(triage.spam_flag and triage.staff_review is null, false) as \"suspectedSpam\""),
@@ -122,8 +120,7 @@ async function listInquiries(req, res, exportCsv = false) {
 
   query.limit(pageSize + 1);
   if (before !== undefined) {
-    const comparison = oldestFirst ? ">" : "<";
-    query.whereRaw(`(v.submitted_at, v.inquiry_id) ${comparison}
+    query.whereRaw(`(v.submitted_at, v.inquiry_id) <
       (select submitted_at, inquiry_id from inquiries where inquiry_id = ?)`, [before]);
   }
 
