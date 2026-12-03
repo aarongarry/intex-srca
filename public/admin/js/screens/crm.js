@@ -6,6 +6,8 @@
   const api = SRCA.api;
   const views = [["needs-reply", "Needs reply"], ["overdue", "Overdue"], ["all", "All"]];
   const types = ["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"];
+  // Same list and order as the server's (routes/admin-crm.js), which rejects anything else.
+  const statuses = ["New", "Contacted", "In conversation", "Partner/Donor", "Closed"];
 
   function options(items, selected) {
     return items.map(([id, label]) => html`<option value="${id}" ${String(id) === selected ? raw("selected") : ""}>${label}</option>`);
@@ -104,6 +106,9 @@
       const view = inboxView(query);
       const item = query.get("item");
       const statusFilter = query.get("inboxStatus") || "";
+      // Status sits in the main filter row on every tab so staff can find it. Needs reply and
+      // Overdue only ever hold New inquiries, so there it shows "New"; picking anything else
+      // moves to the All tab with that status (see the change handler in mount).
       return html`
         <div class="page-head"><h1 class="page-title">CRM</h1></div>
         <nav class="crm-tabs" aria-label="CRM">
@@ -131,11 +136,13 @@
                 ${options([["", "Everyone"], ["me", "Me"], ["unassigned", "Unassigned"]], "")}
               </select>
             </label>
+            <label class="field"><span class="field__label">Status</span>
+              <select class="select" name="status">${options([["", "All statuses"], ...statuses.map(status => [status, status])], view === "all" ? statusFilter : "New")}</select>
+            </label>
             <button type="submit" hidden>Apply filters</button>
-            <details class="inbox-more" ${statusFilter ? raw("open") : ""}><summary>More filters</summary>
+            <details class="inbox-more"><summary>More filters</summary>
               <div>
                 <label class="field"><span class="field__label">Type</span><select class="select" name="type">${options([["", "All types"], ...types.map(type => [type, type])], "")}</select></label>
-                ${view === "all" ? html`<label class="field"><span class="field__label">Status</span><select class="select" name="status">${options([["", "All statuses"], ...["New", "Contacted", "In conversation", "Partner/Donor", "Closed"].map(status => [status, status])], statusFilter)}</select></label>` : ""}
                 <label class="field"><span class="field__label">Pillar</span><select class="select" name="pillar"><option value="">All pillars</option></select></label>
               </div>
             </details>
@@ -168,6 +175,9 @@
         if (item) return new URLSearchParams({ id: item });
         const params = new URLSearchParams({ view });
         for (const [name, value] of new FormData(form)) if (value.trim()) params.set(name, value.trim());
+        // On Needs reply / Overdue the "New" status is implied by the tab, not a filter the
+        // person chose, so it must not turn the empty message into "No inquiries match these filters."
+        if (view !== "all") params.delete("status");
         return params;
       }
 
@@ -226,7 +236,15 @@
 
       if (form) {
         form.addEventListener("submit", event => { event.preventDefault(); load(); });
-        form.addEventListener("change", event => { if (event.target.name !== "q") load(); });
+        form.addEventListener("change", event => {
+          // Any status other than New can't appear on Needs reply / Overdue: open the All tab
+          // with that status chosen (inboxView treats an inboxStatus link as the All tab).
+          if (event.target.name === "status" && view !== "all") {
+            location.hash = "#/crm?" + new URLSearchParams(event.target.value ? { inboxStatus: event.target.value } : { view: "all" });
+            return;
+          }
+          if (event.target.name !== "q") load();
+        });
         form.elements.q.addEventListener("input", () => {
           clearTimeout(timer);
           timer = setTimeout(() => { if (page.isConnected) load(); }, 300);

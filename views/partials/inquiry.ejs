@@ -95,6 +95,12 @@
     <div class="inquiry__wide">
       <a href="/privacy"><%= data.privacyLink %></a>
     </div>
+    <%# Spam trap (honeypot): people never see or reach this field (off screen, skipped by Tab and
+        hidden from screen readers), but form-filling bots do and fill it in. The server quietly
+        drops any inquiry where it isn't empty. Its label is only read by bots, so it isn't in data.js. %>
+    <div class="inquiry__trap" aria-hidden="true">
+      <label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+    </div>
     <button class="btn btn--primary" type="submit">Send Inquiry</button>
   </form>
   <p data-inquiry-status role="status" aria-live="polite"></p>
