@@ -17,10 +17,10 @@
     </label>`;
   }
 
-  function select(key, label, options) {
+  function select(key, label, options, required = true) {
     return html`<label class="field">
       <span class="field__label">${label}</span>
-      <select class="select" name="${key}" required>${options}</select>
+      <select class="select" name="${key}" ${required ? raw("required") : ""}>${options}</select>
     </label>`;
   }
 
@@ -140,6 +140,30 @@
     }
   }
 
+  function triageReview(canEdit, { triage, owners, pillars }) {
+    if (!triage) return html`<p class="small muted">No automatic triage suggestion is available. Use the follow-up fields below.</p>`;
+    const { original, review } = triage;
+    const current = review || {
+      ...original, owner: owners.some(owner => owner.id === original.owner) ? original.owner : null,
+    };
+    const pillarName = pillars.find(pillar => pillar.id === original.pillar)?.name || "No primary pillar";
+    const ownerName = owners.find(owner => owner.id === original.owner)?.name || "Unassigned or inactive";
+    return html`
+      <h4>Inquiry triage</h4>
+      <p class="small muted">Gemini suggested ${original.type} · ${pillarName} · ${original.value} value · ${original.spam ? "Suspected spam" : "Not spam"}.</p>
+      <p class="small muted">Suggested owner: ${ownerName}. ${review ? "Reviewed by staff." : "Awaiting staff review."}</p>
+      ${canEdit ? html`
+        <form class="live-crm__form" data-crm-triage-form>
+          ${select("type", "Inquiry type", ["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"].map(type => option(type, type, current.type)))}
+          ${select("pillar", "Primary pillar", [option("", "None", current.pillar ?? ""), ...pillars.map(pillar => option(pillar.id, pillar.name, current.pillar))], false)}
+          ${select("value", "Likely value", ["Low", "Medium", "High"].map(value => option(value, value, current.value)))}
+          ${select("owner", "Owner", [option("", "Unassigned", current.owner ?? ""), ...owners.map(owner => option(owner.id, owner.name, current.owner))], false)}
+          ${select("spam", "Spam decision", [option("false", "Not spam", String(current.spam)), option("true", "Spam", String(current.spam))])}
+          <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save triage review</button></div>
+        </form>` : ""}
+    `;
+  }
+
   function followUp(canEdit, { inquiry, organization, owners, notes, statuses, pillars = [], selectedPillars = [] }) {
     const record = inquiry || organization;
     const currentOwner = owners.some(owner => owner.id === record.ownerId);
@@ -181,7 +205,7 @@
     const path = base + "/" + recordType + "/" + panel.dataset.crmFollowUp;
     async function load(message) {
       const data = await api.get(path + "/follow-up");
-      content.innerHTML = followUp(canEdit, data);
+      content.innerHTML = html`${data.inquiry ? triageReview(canEdit, data) : ""}${followUp(canEdit, data)}`;
       status.textContent = message || "";
     }
 
@@ -192,16 +216,20 @@
       const data = new FormData(form);
       const values = Object.fromEntries(data);
       const isNote = form.hasAttribute("data-crm-note-form");
+      const isTriage = form.hasAttribute("data-crm-triage-form");
       save(form, status, async () => {
         if (isNote) {
           await api.post(path + "/notes", values);
           form.reset();
+        } else if (isTriage) {
+          await api.put(path + "/triage", { ...values, pillar: values.pillar || null, owner: values.owner || null, spam: values.spam === "true" });
+          SRCA.admin.toast("Triage review saved.", "checkCircle");
         } else {
           await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null, pillarIds: data.getAll("pillarIds") });
           SRCA.admin.toast("Changes saved.", "checkCircle");
         }
         try {
-          await load(isNote ? "Note added." : "Follow-up saved.");
+          await load(isNote ? "Note added." : isTriage ? "Triage review saved." : "Follow-up saved.");
         } catch {
           status.textContent = "Change saved. Reopen this record to refresh.";
         }

@@ -54,7 +54,7 @@ async function listInquiries(req, res, exportCsv = false) {
   const validText = (value, max) => value === undefined || (typeof value === "string" && value.length <= max && !value.includes("\0"));
   if ([before, id, pillar].some(value => value !== undefined && !validId(value)) ||
       !validText(status, 40) || !validText(type, 50) || !validText(q, 255) ||
-      (view !== undefined && !["needs-reply", "overdue", "all"].includes(view)) ||
+      (view !== undefined && !["needs-reply", "overdue", "all", "spam"].includes(view)) ||
       (owner !== undefined && !["me", "unassigned"].includes(owner) && !validId(owner)) ||
       (mine !== undefined && mine !== "1")) {
     return res.status(400).json({ error: "Invalid inquiry filters." });
@@ -63,27 +63,37 @@ async function listInquiries(req, res, exportCsv = false) {
   const oldestFirst = view === "needs-reply" || view === "overdue";
   const direction = oldestFirst ? "asc" : "desc";
   const pageSize = 25;
+  const effectiveType = "coalesce(triage.staff_review ->> 'type', v.inquiry_type)";
   const query = db("vw_inquiry_overview as v")
     .join("inquiries as i", "i.inquiry_id", "v.inquiry_id")
     .join("accounts as a", "a.account_id", "v.account_id")
     .leftJoin("users as owner", "owner.user_id", "v.owner_user_id")
-    .where("v.is_spam", false)
+    .joinRaw(`left join lateral (
+      select staff_review, spam_flag from ai_suggestions
+      where inquiry_id = v.inquiry_id order by suggestion_id desc limit 1
+    ) as triage on true`)
     .orderBy("v.submitted_at", direction).orderBy("v.inquiry_id", direction)
-    .select("v.inquiry_id as id", "v.contact_name as name", "v.email", "v.inquiry_type as type",
+    .select("v.inquiry_id as id", "v.contact_name as name", "v.email", db.raw(effectiveType + " as type"),
+      "v.is_spam as confirmedSpam",
+      db.raw("coalesce(triage.spam_flag and triage.staff_review is null, false) as \"suspectedSpam\""),
       "v.inquiry_status as status", "v.is_overdue as overdue", "i.message",
       db.raw("case when a.account_type <> 'Individual' then v.account_name end as organization"),
       db.raw("concat_ws(' ', owner.first_name, owner.last_name) as \"ownerName\""),
       ts("v.submitted_at").wrap("(", ") as received"));
   if (id !== undefined) query.where("v.inquiry_id", id);
+  else if (view === "spam") query.whereRaw("(v.is_spam or (triage.spam_flag and triage.staff_review is null))");
+  else query.where("v.is_spam", false);
   if (view === "needs-reply") query.where("v.inquiry_status", "New");
   if (view === "overdue") query.where("v.is_overdue", true);
   if (status) query.where("v.inquiry_status", status);
-  if (type) query.where("v.inquiry_type", type);
+  if (type) query.whereRaw(effectiveType + " = ?", [type]);
   if (owner === "me" || mine === "1") query.where("v.owner_user_id", req.user.id);
   else if (owner === "unassigned") query.whereNull("v.owner_user_id");
   else if (owner !== undefined) query.where("v.owner_user_id", owner);
-  if (pillar !== undefined) query.whereExists(db("inquiry_pillars as ip")
-    .whereColumn("ip.inquiry_id", "v.inquiry_id").where("ip.pillar_id", pillar));
+  if (pillar !== undefined) query.where(function () {
+    this.whereRaw("triage.staff_review ->> 'pillar' = ?", [pillar])
+      .orWhereExists(db("inquiry_pillars as ip").whereColumn("ip.inquiry_id", "v.inquiry_id").where("ip.pillar_id", pillar));
+  });
   if (q?.trim()) {
     const term = q.trim();
     // Treat search as literal text, including percent signs and underscores.

@@ -550,6 +550,9 @@ CREATE TABLE ai_suggestions (
     suggested_pillar_id  INTEGER REFERENCES pillars(pillar_id),
     likely_value         VARCHAR(20)  NOT NULL,
     spam_flag            BOOLEAN      NOT NULL DEFAULT FALSE,
+    staff_review         JSONB,
+    reviewed_by          INTEGER REFERENCES users(user_id),
+    reviewed_at          TIMESTAMPTZ,
     created_at           TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (suggested_type IN ('Donor', 'Funder', 'University', 'Business', 'Volunteer/mentor', 'Other')),
     CHECK (likely_value IN ('Low', 'Medium', 'High'))

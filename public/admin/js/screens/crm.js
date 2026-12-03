@@ -4,7 +4,7 @@
   const { html, date, raw } = SRCA.ui;
   const A = SRCA.admin;
   const api = SRCA.api;
-  const views = [["needs-reply", "Needs reply"], ["overdue", "Overdue"], ["all", "All"]];
+  const views = [["needs-reply", "Needs reply"], ["overdue", "Overdue"], ["all", "All"], ["spam", "Spam review"]];
   const types = ["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"];
   // Same list and order as the server's (routes/admin-crm.js), which rejects anything else.
   const statuses = ["New", "Contacted", "In conversation", "Partner/Donor", "Closed"];
@@ -21,18 +21,18 @@
     return html`<details class="website-inquiry">
       <summary>
         <span class="website-inquiry__sender"><strong>${item.name.trim()}</strong>${item.organization ? html`<small>${item.organization}</small>` : ""}</span>
-        <span class="small ${item.overdue ? "inbox-overdue" : ""}">${item.overdue ? "Overdue" : item.status}</span>
+        <span class="small ${item.overdue ? "inbox-overdue" : ""}">${item.confirmedSpam ? "Spam" : item.suspectedSpam ? "Suspected spam" : item.overdue ? "Overdue" : item.status}</span>
         <span class="small muted">${item.ownerName || "Unassigned"}</span>
         <span class="small muted">${date(item.received)}</span>
       </summary>
       <div class="website-inquiry__detail">
         <p class="small muted">${item.type} · ${item.email}</p>
         <p class="website-inquiry__message">${item.message}</p>
-        <div class="inquiry-reply-actions">
+        ${!item.confirmedSpam ? html`<div class="inquiry-reply-actions">
           <a class="btn btn--compact btn--outline" href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
           ${canDraft ? html`<button type="button" class="btn btn--compact btn--outline" data-generate-draft aria-controls="reply-draft-${item.id}" aria-expanded="false">Draft email with AI</button>` : ""}
-        </div>
-        ${canDraft ? html`
+        </div>` : ""}
+        ${canDraft && !item.confirmedSpam ? html`
           <label class="inquiry-draft-option small"><input type="checkbox" data-include-inquiry-message> Include inquiry message in request to Gemini</label>
           <p class="small muted" role="status" data-draft-status></p>
           <div class="inquiry-draft" id="reply-draft-${item.id}" data-draft-fields hidden>
@@ -127,6 +127,10 @@
             </nav>
             ${role === "admin" ? html`<a class="btn btn--compact btn--outline" href="/api/admin/inquiries/export.csv?view=${view}" data-inquiry-export>Export CSV</a>` : ""}
           </div>
+          <details class="small muted" data-triage-report>
+            <summary>Triage agreement</summary>
+            <p role="status"></p>
+          </details>
           <form class="inbox-controls" role="search" aria-label="Search and filter inquiries">
             <label class="field"><span class="field__label">Search</span>
               <input class="input" name="q" type="search" maxlength="255" value="${(query.get("inquiry") || "").slice(0, 255)}" placeholder="Name, email, or organization">
@@ -171,6 +175,24 @@
       const view = inboxView(ctx.query);
       let request = 0, timer, cursor;
 
+      const report = page.querySelector("[data-triage-report]");
+      async function updateAgreement() {
+        if (!report?.open) return;
+        const summary = report.querySelector("[role=status]");
+        try {
+          const result = await api.get("/api/admin/crm/triage-accuracy");
+          const fields = [["type", "Type"], ["pillar", "Pillar"], ["value", "Value"], ["spam", "Spam"], ["owner", "Owner"]];
+          summary.textContent = result.reviewed
+            ? `Agreement with staff across ${result.reviewed} reviewed inquiries. ` +
+              fields.map(([key, label]) => `${label} ${result[key]}/${result.reviewed}`).join(" · ")
+            : "No triage reviews yet.";
+        } catch {
+          summary.textContent = "Could not load triage agreement.";
+        }
+      }
+      report?.addEventListener("toggle", updateAgreement);
+
+
       function filterParams() {
         if (item) return new URLSearchParams({ id: item });
         const params = new URLSearchParams({ view });
@@ -206,7 +228,8 @@
             const id = record.id;
             mountDraft(row, record);
             SRCA.crmLive.mountFollowUp(row, canEdit, () => {
-              if (!item) load(undefined, id);
+              load(undefined, id);
+              updateAgreement();
               A.invalidateDashboard();
               A.updateShell();
             });
@@ -215,6 +238,7 @@
           });
           if (reopenId && !data.inquiries.some(record => record.id === reopenId)) form.elements.q.focus();
           feedback.textContent = data.inquiries.length || before ? "" : item ? "Inquiry unavailable."
+            : view === "spam" ? "No inquiries are flagged as spam."
             : view === "all" || params.size > 1 ? "No inquiries match these filters."
               : view === "overdue" ? "No overdue inquiries." : "No inquiries need a reply.";
           cursor = data.next;
