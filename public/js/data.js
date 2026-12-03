@@ -36,47 +36,19 @@ const siteData = {
   // Staff Login uses the existing admin entry point.
   staffLogin: { label: "Staff Login", href: "/admin/#/login" },
 
-  // Hero 1 "Slow tide": full-screen photos that crossfade with a slow zoom.
-  // One-line mission headline + one button, so there's no extra intro text here.
+  // The top of the 3D home page (DESIGN.md section 6): "The Solomon Islands" large above the
+  // islands on the beige page, then the one-line headline and one button under them.
   hero: {
+    mapLabel: "The Solomon Islands",
     headline: "Rising together, one island at a time.",
     cta: "Get Involved", // scrolls down to "How You Can Help" on this page
-    interval: 6000, // ms each photo stays before fading to the next
-    pauseLabel: "Pause slideshow",
-    playLabel: "Play slideshow",
-    // 3–4 photos. The first one loads straight away; it should be the strongest. Full-size files
-    // (up to 2880px): the slideshow fills the screen, so it needs them to look sharp on retina screens.
-    // `position` picks which part of the photo stays in frame when it's cropped to the screen.
-    slides: [
-      {
-        src: "assets/img/srca/stilt-village-wharf.webp",
-        width: 2048,
-        height: 1536,
-        position: "center 58%",
-        alt: "A timber wharf beside houses built over the water",
-      },
-      {
-        src: "assets/img/hillside-coast.webp",
-        width: 1400,
-        height: 2100,
-        position: "center 62%",
-        alt: "Homes scattered across a green hillside above a calm blue sea",
-      },
-      {
-        src: "assets/img/sunset-sea.webp",
-        width: 1600,
-        height: 900,
-        position: "center 70%",
-        alt: "Sun setting over the sea in the Solomon Islands, with ships at anchor on the horizon",
-      },
-    ],
   },
 
   pillars: {
     title: "What We Do",
     intro: "Supporting families through education, basic needs and opportunities to earn a living.",
-    // Shown beside the "What We Do" title on wide screens, before the three pillars scroll past
-    // (main.js setUpPillarStory). The team photo: who does the work. Landscape, no children.
+    // Shown at the start of the sideways What We Do strip, inside the cloud on the 3D home page.
+    // The team photo: who does the work. Landscape, no children.
     image: {
       src: "/assets/img/srca/office-team.webp",
       srcSmall: "/assets/img/srca/office-team-800.webp",
@@ -141,9 +113,9 @@ const siteData = {
     unavailable: "Impact results are temporarily unavailable.",
   },
 
-  // Featured project in the middle of the home page. Its photo fills the screen edge to edge
-  // (the size of the hero) with this text over its top-right corner, so it needs a wide, sharp
-  // landscape photo with a calm top-right area: the banana trees beside a new tank and sink.
+  // Featured project: the banner that floats up past the turtle about 20 m down on the 3D home
+  // page, with the photo on one side and this text on the other. A landscape photo works best:
+  // the banana trees beside a new tank and sink.
   story: {
     heading: "Clean Water Close to Home",
     body: "SR&C installs water tanks and washing sinks and helps families improve sanitation at home. A water, sanitation and hygiene station can bring a tank, sink, shower and toilet together in one place.",
@@ -221,6 +193,10 @@ const siteData = {
   footer: {
     mission: "Education, basic needs and local livelihoods in the Solomon Islands.",
     photoCredit: "Photography from SR&C, Unsplash and Pexels.",
+    // Required by the licence of the elevation data behind the 3D islands (AWS Terrain Tiles;
+    // wording from its attribution guide: github.com/tilezen/joerd/blob/master/docs/attribution.md,
+    // limited to the sources that cover the Solomon Islands). Shown on the home page only.
+    mapCredit: "Map: Mapzen Terrain Tiles on AWS. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
     exploreHeading: "Explore",
   },
 };

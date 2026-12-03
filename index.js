@@ -34,6 +34,10 @@ app.use(require("compression")());
 
 // Static files: /css/styles.css, /js/data.js, /js/main.js, /assets/img/…, /assets/logo/…
 app.use(express.static(path.join(__dirname, "public")));
+// The 3D library for the home page, served from our own install (package.json pins the
+// version) instead of a third-party CDN, so the live site never depends on another website.
+// Cached for a week: the file only changes when we upgrade the pinned version.
+app.use("/vendor/three", express.static(path.join(__dirname, "node_modules/three/build"), { maxAge: "7d" }));
 
 /* ---------- Staff API (/api/...) ----------
    The admin site and field app are static pages that talk to these JSON routes. */

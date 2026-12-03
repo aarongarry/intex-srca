@@ -7,13 +7,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Solomon Rise &amp; Care Association (SR&amp;C)</title>
   <meta name="description" content="SR&amp;C helps families across the Solomon Islands with school, clean water and steady work.">
-  <meta name="theme-color" content="#1E4A34">  <!-- matches the dark photo hero at the top of the page -->
+  <meta name="theme-color" content="#F7F1E5">  <!-- matches the beige page the 3D islands start on -->
   <link rel="icon" href="assets/logo/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 
   <!-- Fonts: Young Serif (headlines) + Figtree (text). Preconnect saves a round trip. -->
-  <%# The first slideshow photo (staff can change it on the admin Content page). %>
-  <link rel="preload" as="image" href="<%= data.hero.slides[0].src %>" fetchpriority="high">
+  <%# The 3D home page's terrain, fetched early: it's the first thing the scene needs. %>
+  <link rel="preload" as="fetch" href="/assets/terrain/solomons.bin.gz" crossorigin>
 
   <link rel="stylesheet" href="css/styles.css">
 
@@ -24,6 +24,9 @@
   <%# Default text + published edits from the admin Content page (lib/site-content.js). %>
   <script src="<%= locals.siteDataSrc || "/js/site-data.js" %>" defer></script>
   <script src="js/main.js" defer></script>
+  <%# The 3D library, from our own install (index.js serves node_modules/three/build at /vendor/three). %>
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
+  <script type="module" src="/js/home3d/main.js"></script>
 </head>
 <body class="page-home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -35,132 +38,128 @@
   <!-- Shared header is built by main.js from SRCA_DATA.nav, so every page gets the same one. -->
   <header class="site-header" data-site-header></header>
 
-  <main id="main" tabindex="-1">
+  <!--
+    The 3D journey behind the whole page (public/js/home3d/, DESIGN.md section 6): the Solomon
+    Islands on the beige page, a zoom into a cloud, then the sea off Honiara down to the seabed.
+    Purely decorative, so hidden from screen readers; every word is in the HTML below.
+    Without JavaScript, with reduced motion, or without 3D support, the page is a plain stacked
+    page instead (styles.css, "Home: the 3D journey").
+  -->
+  <div class="home3d" aria-hidden="true">
+    <canvas class="home3d__canvas"></canvas>
+    <div class="home3d__zzz"></div>   <%# the sleeping turtle's Z's, kept over its mouth by home3d %>
+    <div class="home3d__white"></div>
+  </div>
 
-    <!--
-      1. HERO "Slow tide": the page's one bold moment. Full-screen Solomon Islands photos
-      crossfade every few seconds with a slow zoom; the headline rises in word by word.
-      The header floats over the top of it (transparent until you scroll).
-      On scroll the hero stays pinned while the rest of the page slides up over it like a sheet,
-      and the hero fades into a dark, almost black-and-white backdrop (see .hero__shade and main.js).
-    -->
-    <section class="hero" aria-labelledby="hero-title">
-      <!-- Photos are added here by main.js from SRCA_DATA.hero.slides. -->
-      <div class="hero__media" data-hero-slides></div>
-      <!-- Dark gradient behind the text so white type passes contrast on any photo. -->
-      <div class="hero__scrim" aria-hidden="true"></div>
-      <div class="hero__inner container">
-        <h1 class="hero__title" id="hero-title" data-hero-title></h1>
-        <div class="btn-row">
+  <main id="main" tabindex="-1" class="journey">
+
+    <!-- 1. The opening view: "The Solomon Islands" above the islands, the headline below them. -->
+    <section class="j-hero" aria-labelledby="hero-title">
+      <div class="container j-hero__inner">
+        <p class="j-hero__map-title" data-text="hero.mapLabel"></p>
+        <div class="j-hero__bottom">
+          <h1 class="j-hero__title" id="hero-title" data-hero-title></h1>
           <a class="btn btn--primary" href="#help" data-text="hero.cta"></a>
         </div>
       </div>
-      <!--
-        Slideshow controls. The pause button is required: motion that runs longer than
-        5 seconds next to other content must be stoppable (WCAG 2.2.2). The dots only
-        show which photo is on screen, so they're hidden from screen readers.
-      -->
-      <div class="hero__controls" data-hero-controls hidden>
-        <div class="hero__dots" aria-hidden="true"></div>
-        <button class="hero__pause" type="button" data-hero-pause>
-          <span class="hero__pause-icon" aria-hidden="true"></span>
-          <span class="visually-hidden" data-hero-pause-label></span>
-        </button>
-      </div>
-      <!-- Darkening + desaturating layer, faded in by scroll. Purely visual. -->
-      <div class="hero__shade" aria-hidden="true"></div>
     </section>
-
-    <!-- Everything after the hero sits in one "sheet" that scrolls up over the pinned hero. -->
-    <div class="page-over">
+    <%# Travel: empty scroll distance where the camera flies toward Guadalcanal. %>
+    <div class="j-gap j-gap--fly" aria-hidden="true"></div>
 
     <!--
-      2. THREE PILLARS ("What We Do"). main.js draws them as cards. On wide screens with motion
-      allowed it swaps the cards for a pinned photo story: the photo stays put while the three
-      pillars scroll past beside it (see setUpPillarStory). Same text, same data, either way.
+      2. Stop 1, the cloud: a beige rectangle rises from the bottom and stops in the middle of the
+      screen, then its four slides move sideways as you scroll: What We Do, then Education, Basic
+      Needs and Job Creation (home3d sets this section's height to fit the slides). Each stop has a
+      sticky, screen-high inner part: while it's stuck, the 3D holds still so you can read.
     -->
-    <section class="section pillars" aria-labelledby="pillars-title">
-      <div class="container">
-        <div class="section-head reveal">
-          <h2 class="section-title" id="pillars-title" data-text="pillars.title"></h2>
-          <p class="section-intro" data-text="pillars.intro"></p>
-        </div>
-        <ul class="pillars__list" data-pillars role="list"></ul>
-      </div>
-    </section>
-
-    <!-- 3. HEADLINE RESULTS: numbers count up once, when scrolled into view. -->
-    <section class="section results" aria-labelledby="results-title">
-      <div class="container">
-        <div class="section-head reveal">
-          <h2 class="section-title" id="results-title" data-text="results.title"></h2>
-          <p class="section-intro" data-text="results.intro"></p>
-        </div>
-        <% if (impact.items.length) { %>
-          <ul class="results__list" data-results role="list">
-            <% for (const [i, result] of impact.items.entries()) { %>
-              <li class="result reveal" data-value="<%= result.value %>" style="--i:<%= i %>">
-                <p class="result__number">
-                  <span class="result__final"><%= result.value.toLocaleString("en-US") %></span>
-                  <span class="result__count" aria-hidden="true">0</span>
-                </p>
-                <p class="result__label"><%= result.label %></p>
-                <p class="result__asof">Live total · Latest approved report date: <time datetime="<%= result.asOf %>"><%= result.dateLabel %></time></p>
-              </li>
-            <% } %>
-          </ul>
-        <% } else { %>
-          <p><%= impact.unavailable ? data.results.unavailable : data.results.empty %></p>
-        <% } %>
-      </div>
-    </section>
-
-    <!--
-      4. FEATURED PROJECT: a full-width photo the size of the hero, with the text over its
-      top-right corner (a soft dark shade behind it keeps the white text readable).
-    -->
-    <section class="story" aria-labelledby="story-title">
-      <div class="story__photo">
-        <img data-story-image alt="" width="1600" height="1200" loading="lazy" decoding="async">
-      </div>
-      <div class="container story__inner">
-        <div class="story__quote reveal">
-          <h2 id="story-title" class="section-title" data-text="story.heading"></h2>
-          <p class="section-intro" data-text="story.body"></p>
-          <%# Water and sanitation is part of the Basic Needs pillar, so it links to that page. %>
-          <a class="btn btn--light" href="/our-work/basic-needs" data-text="story.linkText"></a>
+    <section class="j-stop j-cloud" data-seg="cloud" aria-labelledby="pillars-title">
+      <div class="j-stop__inner">
+        <div class="j-strip">
+          <div class="j-strip__track">
+            <div class="j-strip__intro">
+              <h2 class="j-title" id="pillars-title" data-text="pillars.title"></h2>
+              <p class="j-intro" data-text="pillars.intro"></p>
+              <span class="j-strip__photo"><img data-pillars-image alt="" loading="lazy" decoding="async"></span>
+            </div>
+            <ul class="j-strip__list" data-pillars role="list"></ul>
+          </div>
         </div>
       </div>
     </section>
+    <div class="j-gap j-gap--emerge" aria-hidden="true"></div>
 
-    <!-- 5. HOW YOU CAN HELP: target of the hero's "Get involved" button. -->
-    <section class="section help" id="help" aria-labelledby="help-title">
-      <div class="container">
-        <div class="section-head reveal">
-          <h2 class="section-title" id="help-title" data-text="help.title"></h2>
-          <p class="section-intro" data-text="help.intro"></p>
+    <!-- 3. Stop 2, the surface off Honiara: the turtle looks up at the results above the island. -->
+    <section class="j-stop j-surface" data-seg="surface" aria-labelledby="results-title">
+      <div class="j-stop__inner">
+        <div class="j-banner j-results">
+          <h2 class="j-title" id="results-title" data-text="results.title"></h2>
+          <p class="j-intro" data-text="results.intro"></p>
+          <% if (impact.items.length) { %>
+            <ul class="results__list" data-results role="list">
+              <% for (const [i, result] of impact.items.entries()) { %>
+                <li class="result reveal" data-value="<%= result.value %>" style="--i:<%= i %>">
+                  <p class="result__number">
+                    <span class="result__final"><%= result.value.toLocaleString("en-US") %></span>
+                    <span class="result__count" aria-hidden="true">0</span>
+                  </p>
+                  <p class="result__label"><%= result.label %></p>
+                  <p class="result__asof">Live total · Latest approved report date: <time datetime="<%= result.asOf %>"><%= result.dateLabel %></time></p>
+                </li>
+              <% } %>
+            </ul>
+          <% } else { %>
+            <p><%= impact.unavailable ? data.results.unavailable : data.results.empty %></p>
+          <% } %>
+        </div>
+      </div>
+    </section>
+    <div class="j-gap j-gap--dive" aria-hidden="true"></div>
+
+    <!-- 4. Stop 3, about 20 m down: the Clean Water banner floats up; the turtle swims behind it. -->
+    <section class="j-stop j-clean" data-seg="clean" aria-labelledby="story-title">
+      <div class="j-stop__inner">
+        <div class="j-banner j-story">
+          <span class="j-story__photo"><img data-story-image alt="" width="1600" height="1200" loading="lazy" decoding="async"></span>
+          <div class="j-story__text">
+            <h2 class="j-title" id="story-title" data-text="story.heading"></h2>
+            <p class="j-intro" data-text="story.body"></p>
+            <%# Water and sanitation is part of the Basic Needs pillar, so it links to that page. %>
+            <a class="btn btn--outline" href="/our-work/basic-needs" data-text="story.linkText"></a>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="j-gap j-gap--deeper" aria-hidden="true"></div>
+
+    <!-- 5. Stop 4, about 30 m down: How You Can Help. Target of the Get Involved button. -->
+    <section class="j-stop j-help" id="help" data-seg="help" aria-labelledby="help-title">
+      <div class="j-stop__inner">
+        <div class="j-help__head">
+          <h2 class="j-title" id="help-title" data-text="help.title"></h2>
+          <p class="j-intro" data-text="help.intro"></p>
         </div>
         <ul class="help__list" data-help role="list"></ul>
       </div>
     </section>
+    <div class="j-gap j-gap--down" aria-hidden="true"></div>
 
-    <!-- 6. PARTNERS -->
-    <section class="section partners" aria-labelledby="partners-title">
-      <div class="container partners__inner reveal">
-        <h2 class="partners__title" id="partners-title" data-text="partners.title"></h2>
-        <ul class="partners__list" data-partners role="list"></ul>
+    <!-- 6. Stop 5, the seabed: the partners, beside the sleeping turtle. -->
+    <section class="j-stop j-seabed" data-seg="seabed" aria-labelledby="partners-title">
+      <div class="j-stop__inner">
+        <div class="j-partners">
+          <h2 class="partners__title" id="partners-title" data-text="partners.title"></h2>
+          <ul class="partners__list" data-partners role="list"></ul>
+        </div>
       </div>
     </section>
-
-    </div><!-- /.page-over -->
   </main>
 
-  <!-- Shared footer, built by main.js. -->
-  <footer class="site-footer" data-site-footer></footer>
+  <!-- Shared footer, built by main.js. On the home page it's beige, and its top edge is the seabed. -->
+  <footer class="site-footer site-footer--home" data-site-footer></footer>
 
   <!-- Templates: the HTML shape of repeated items. main.js clones them and fills in text from SRCA_DATA. -->
   <template id="tpl-pillar">
-    <li class="pillar reveal">
+    <li class="pillar">
       <a class="pillar__link" href="">
         <span class="pillar__photo"><img alt="" loading="lazy" decoding="async"></span>
         <h3 class="pillar__title"></h3>
@@ -171,7 +170,7 @@
   </template>
 
   <template id="tpl-help">
-    <li class="help-card reveal">
+    <li class="help-card">
       <a class="help-card__link" href="">
         <span class="help-card__icon" aria-hidden="true"></span>
         <h3 class="help-card__title"></h3>
