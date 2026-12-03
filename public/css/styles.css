@@ -1662,3 +1662,26 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
   font: inherit;
 }
 .university-projects form button { margin-top: 1rem; }
+
+/* Database-driven facts on About, Accountability and business profiles
+   (views/partials/about.ejs, accountability.ejs, business-profile.ejs). */
+.facts { display: grid; gap: 12px; margin-top: 14px; }
+.facts div { display: grid; gap: 2px; }
+.facts dt { font-size: 0.875rem; color: var(--ink-soft); }
+.facts dd { margin: 0; font-weight: 700; }
+.progress { display: block; height: 10px; margin-top: 10px; border-radius: 999px; background: var(--sand); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--forest); border-radius: inherit; }
+.money-list { display: grid; gap: 14px; margin-top: 14px; }
+.money-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.money-list .progress { grid-column: 1 / -1; margin-top: 4px; }
+.money-list__amount { font-variant-numeric: tabular-nums; font-weight: 700; }
+.doc-list, .partner-list { display: grid; gap: 10px; margin-top: 14px; }
+.muted-note { color: var(--ink-soft); font-size: 0.9375rem; }
+.sample-note { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--sand); font-size: 0.9375rem; }
+
+/* Inquiry form: optional markers and the two checkbox groups (views/partials/inquiry.ejs). */
+.inquiry .optional { font-weight: 400; color: var(--ink-soft); }
+.inquiry [hidden] { display: none !important; }
+.inquiry__choices { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
+.inquiry__choices legend { font-weight: 700; margin-bottom: 8px; width: 100%; }
+.inquiry__choices label { display: flex; align-items: center; gap: 8px; font-weight: 400; }
