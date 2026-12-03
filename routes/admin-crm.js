@@ -191,6 +191,25 @@ router.post("/organizations/:id/notes", edit, async (req, res) => {
 // Public messages from the same contact can be triaged independently.
 const findInquiry = (conn, id) => conn("inquiries").where({ inquiry_id: id });
 
+router.delete("/inquiries/:id", requireRole("admin"), async (req, res) => {
+  const id = req.params.id;
+  await db.transaction(async trx => {
+    // Serialize with triage reviews so a cleared inquiry cannot be deleted from a stale tab.
+    const inquiry = await findInquiry(trx, id).forUpdate().first("is_spam");
+    if (!inquiry) throw problem(404, "Inquiry not found.");
+    if (!inquiry.is_spam) {
+      const suggestion = await trx("ai_suggestions").where("inquiry_id", id)
+        .orderBy("suggestion_id", "desc").first("spam_flag", "staff_review");
+      if (!suggestion?.spam_flag || suggestion.staff_review) {
+        throw problem(409, "Only inquiries in Spam review can be deleted.");
+      }
+    }
+    await findInquiry(trx, id).del();
+    await audit(trx, req, "delete", "inquiries", id, { from: "spam review" });
+  });
+  res.json({ deleted: true });
+});
+
 router.get("/inquiry-filters", async (req, res) => {
   const [owners, pillars] = await Promise.all([
     eligibleOwners(db).select("u.user_id as id", db.raw("concat_ws(' ', u.first_name, u.last_name) as name")).orderBy("name"),
