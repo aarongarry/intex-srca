@@ -499,7 +499,7 @@
       return loadShell().then(function () {
         if (location.hash === "#/security") render(); else location.hash = "#/security";
       });
-    }, main
+    },
     // Called by the sign-in screen once the server accepts the password (and MFA code).
     signedIn: function (user) {
       setUser(user);
