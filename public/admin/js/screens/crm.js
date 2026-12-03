@@ -27,8 +27,10 @@
         <span class="small muted">${date(item.received)}</span>
       </summary>
       <div class="website-inquiry__detail">
-        <p class="small muted">${item.type} · ${item.email}</p>
-        <p class="website-inquiry__message">${item.message}</p>
+        <section class="website-inquiry__message-card" aria-label="Inquiry message">
+          <p class="website-inquiry__message">${item.message}</p>
+          <p class="website-inquiry__message-meta small muted">${item.type} · ${item.email}</p>
+        </section>
         <div data-crm-triage-summary></div>
         ${!item.confirmedSpam ? html`<div class="inquiry-reply-actions">
           <a class="btn btn--compact btn--outline" href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
