@@ -1,6 +1,7 @@
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { db } = require("../lib/db");
+const { notifyNewInquiry } = require("../lib/notify");
 
 const router = express.Router();
 const topics = new Set(["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"]);
@@ -28,7 +29,7 @@ router.post("/", limitSubmissions, async (req, res) => {
     return res.status(400).json({ error: "Enter your name, a valid email, an inquiry type and a message, and confirm that SR&C can contact you." });
   }
 
-  await db.transaction(async (trx) => {
+  const inquiryId = await db.transaction(async (trx) => {
     // Serialize first-time signups for the same email so concurrent inquiries
     // share a contact and never leave behind an unused account.
     await trx.raw("select pg_advisory_xact_lock(hashtextextended(?, 0))", ["inquiry:" + email]);
@@ -47,15 +48,19 @@ router.post("/", limitSubmissions, async (req, res) => {
       }).returning("contact_id");
     }
 
-    await trx("inquiries").insert({
+    const [inquiry] = await trx("inquiries").insert({
       contact_id: contact.contact_id,
       inquiry_type: body.topic,
       message,
       source_page: sourcePage,
       contact_consent: true,
-    });
+    }).returning("inquiry_id");
+    return inquiry.inquiry_id;
   });
 
+  // Email the owner (or the Admins) only after the inquiry is saved. Not awaited, so a slow or
+  // failed email never delays or breaks the visitor's form.
+  notifyNewInquiry(inquiryId);
   res.status(201).json({ received: true });
 });
 

@@ -1,6 +1,7 @@
 const express = require("express");
 const { db } = require("../lib/db");
 const { logAudit } = require("../lib/audit");
+const { notifyAssigned } = require("../lib/notify");
 const { requireLogin, requireRole } = require("../middleware/auth");
 
 const router = express.Router();
@@ -230,9 +231,12 @@ router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
     throw problem(400, "Choose a valid status, owner, and pillars.");
   }
   const selected = [...new Set(pillarIds.map(Number))];
+  // Remembered so the new owner is emailed only when the owner actually changed.
+  let previousOwner = null;
   await db.transaction(async (trx) => {
     const inquiry = await findInquiry(trx, id).forUpdate().first("owner_user_id");
     if (!inquiry) throw problem(404, "Inquiry not found.");
+    previousOwner = inquiry.owner_user_id;
     if (ownerId !== null && Number(ownerId) !== inquiry.owner_user_id &&
         !await eligibleOwners(trx).where("u.user_id", ownerId).forShare("u").first("u.user_id")) {
       throw problem(400, "Choose an active admin or editor.");
@@ -252,6 +256,8 @@ router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
     }
     await audit(trx, req, "update", "inquiries", id, { status, ownerId, pillarIds: selected });
   });
+  // After the commit, so nobody is emailed about a change that was rolled back. Not awaited.
+  if (ownerId !== null && Number(ownerId) !== previousOwner) notifyAssigned(id, ownerId, req.user.id);
   res.json({ saved: true });
 });
 
