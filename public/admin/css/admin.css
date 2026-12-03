@@ -803,7 +803,8 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 
 /* ---------- Donor updates ---------- */
 .du-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px; margin-bottom: 20px; }
-.du-controls .field { min-width: 220px; }
+.du-controls [hidden], .newsletter [hidden] { display: none; }
+.newsletter [data-newsletter-fields] .field { margin-block: 12px; }
 .newsletter { max-width: 760px; padding: clamp(24px, 3vw, 40px); }
 .newsletter__meta { display: grid; gap: 4px; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
 .newsletter__title { font-family: var(--font-display); font-weight: 400; font-size: 1.8rem; line-height: 1.15; color: var(--forest); margin-bottom: 16px; }
