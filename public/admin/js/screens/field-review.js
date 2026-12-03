@@ -90,6 +90,27 @@
     if (!e.metrics.length) return "Site check (no numbers recorded)";
     return e.metrics.map(metricValue).join(" · ");
   }
+  /*
+    Running totals (routes/admin-field-review.js totalChanges): approving this report would
+    change a public total. A big jump (to under half, or over double) is shown as a warning,
+    because it's usually a visit count typed as a total ("1" instead of 977) or an extra zero.
+  */
+  function changeText(c) { return c.name + ": " + metricValue({ value: c.from, unit: c.unit }) + " → " + metricValue({ value: c.to, unit: c.unit }); }
+  function changeLine(e) {
+    var big = (e.totalChanges || []).filter(function (c) { return c.big; });
+    if (!big.length) return "";
+    return html`<p class="entry__warn">${icon("warning", { size: 16 })}<span>Big change to a public total: ${big.map(changeText).join(" · ")}</span></p>`;
+  }
+  function changeNotice(e) {
+    if (!e.totalChanges || !e.totalChanges.length) return "";
+    var big = e.totalChanges.some(function (c) { return c.big; });
+    return html`<div class="notice ${big ? "notice--warning" : "notice--info"}">${icon(big ? "warning" : "info")}<span>
+      <b>${big ? "Check this before approving." : "Approving updates a public total."}</b>
+      These numbers are running totals, so the public site will show the new number in place of the old one:
+      ${e.totalChanges.map(function (c) { return html`<br>${changeText(c)}`; })}
+      ${big ? html`<br>If the worker counted only what they saw on this visit, reject it with a note asking for the whole project's total.` : ""}</span></div>`;
+  }
+
   // "1 voice note · not typed up yet": shown on the card so staff can spot the ones to do.
   function voiceLine(e) {
     if (!e.voice || !e.voice.length) return "";
@@ -157,6 +178,7 @@
         <p class="entry__meta">Entry ${shortId(e.id)} · Recorded by ${e.recordedBy} · ${ui.date(e.date)}</p>
         <p class="entry__place">${icon("mapPin", { size: 16 })}${place(e)}</p>
         <p class="entry__metrics">${metricsLine(e)}</p>
+        ${changeLine(e)}
         ${voiceLine(e)}
         <div class="entry__foot">
           ${consentBadge(e)}
@@ -221,6 +243,7 @@
     var hasChild = e.people.some(function (c) { return c.isMinor; });
     return html`
       <div class="entry__badges">${typeBadge(e)}${pillarBadge(e)}${statusBadge(e)}</div>
+      ${changeNotice(e)}
       <dl class="dl">
         <dt>Project or business</dt><dd>${e.project}</dd>
         <dt>Recorded by</dt><dd>${e.recordedBy}</dd>

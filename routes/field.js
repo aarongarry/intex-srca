@@ -78,10 +78,25 @@ async function projectsWithMetrics(conn, projectId) {
       db.raw("(b.project_id is not null) as \"isBusiness\""), "b.currency_code as currency"
     );
   if (projectId) q = q.where("p.project_id", projectId);
-  const [projects, mapped, types] = await Promise.all([
+  /*
+    Running totals ("Latest" metrics: students supported, food support recipients, employees):
+    the public site shows each project's MOST RECENT approved value, so a report saying "1"
+    replaces a total of 977. The phone gets each project's last approved total so the form
+    can say "Last approved: 977. Leave empty if it hasn't changed" instead of inviting a
+    visit count. Counts that add up ("Sum" metrics) don't need this.
+  */
+  const [projects, mapped, types, totals] = await Promise.all([
     q,
     conn("project_metrics").orderBy("sort_order").select("project_id", "metric_type_id"),
     conn("metric_types").select("metric_type_id", "metric_name"),
+    conn.raw(`
+      select distinct on (fe.project_id, m.metric_type_id)
+             fe.project_id, m.metric_type_id, m.metric_value::float as value,
+             to_char(fe.entry_date, 'YYYY-MM-DD') as as_of
+      from field_entry_metrics m
+      join field_entries fe on fe.entry_id = m.entry_id and fe.review_status = 'Approved'
+      join metric_types mt on mt.metric_type_id = m.metric_type_id and mt.aggregation_method = 'Latest'
+      order by fe.project_id, m.metric_type_id, m.period_end desc, fe.entry_date desc`).then((r) => r.rows),
   ]);
   const idByName = Object.fromEntries(types.map((t) => [t.metric_name, t.metric_type_id]));
   for (const p of projects) {
@@ -90,6 +105,9 @@ async function projectsWithMetrics(conn, projectId) {
       ? own
       : (p.isBusiness ? DEFAULT_METRICS.business : DEFAULT_METRICS[p.pillar] || ["People served"])
           .map((n) => idByName[n]).filter(Boolean);
+    // { "<metric id>": { value, asOf } } for this project's running totals.
+    p.totals = Object.fromEntries(totals.filter((t) => t.project_id === p.id)
+      .map((t) => [t.metric_type_id, { value: t.value, asOf: t.as_of }]));
   }
   return projects;
 }
@@ -100,7 +118,8 @@ router.get("/setup", async (req, res, next) => {
     const [projects, metricTypes] = await Promise.all([
       projectsWithMetrics(db),
       db("metric_types").orderBy("metric_type_id")
-        .select("metric_type_id as id", "metric_name as name", "unit", "description"),
+        .select("metric_type_id as id", "metric_name as name", "unit", "description",
+          "aggregation_method as aggregation"), // "Latest" = running total, "Sum" = adds up
     ]);
     res.set("Cache-Control", "no-store").json({ me: req.user, projects, metricTypes, serverTime: new Date().toISOString() });
   } catch (err) {

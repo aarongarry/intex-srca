@@ -978,3 +978,7 @@ a.me:hover { background: var(--sand); }
 .mfa-key code { font-size: 1rem; letter-spacing: 0.08em; word-spacing: 0.4em; overflow-wrap: anywhere; }
 .mfa-confirm { display: grid; gap: 8px; max-width: 320px; }
 .mfa-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* Field Review: a report that would make a big change to a public running total. */
+.entry__warn { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 0.875rem; font-weight: 600; color: var(--ink); background: var(--warning-tint); border-radius: 6px; padding: 4px 8px; }
+.entry__warn .icon { flex: none; margin-top: 2px; }

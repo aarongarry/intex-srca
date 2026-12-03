@@ -157,15 +157,33 @@
      words. Keyed by metric name; a metric not listed here simply shows no hint (the label
      is enough), so a new metric added by the office never shows something wrong. */
   var FIELD_HINTS = {
-    "Students supported": "Children whose school fees are paid now",
+    // These two ADD UP on approval (db/07_students_food_add_up.sql), so ask for new people only.
+    "Students supported": "Only students who started getting support since the last report. Don't count students already supported.",
     "WASH stations completed": "Finished water tanks, toilets, showers or sinks",
     "People with clean water": "People who now have clean water",
-    "Food support recipients": "Widows and single mothers getting food now",
+    "Food support recipients": "Only people added to food support since the last report. Don't count people already getting food.",
     "People served": "People you helped on this visit",
     "Employees": "Workers at this business",
     "Monthly revenue": "Money that came in this month",
     "Monthly expenses": "Money spent this month",
   };
+  /*
+    A running total ("Latest" metric, not money): the public site shows the newest approved
+    number as THE total, so typing what you saw today ("1 student") would replace "977". So
+    these are labelled as totals, show the last approved total for this project (from the
+    project list the phone downloaded), and empty means "no change". Money figures are
+    monthly amounts, not running totals, so they keep their normal wording.
+  */
+  function isTotal(m) { return m.aggregation === "Latest" && m.unit !== "SBD"; }
+  // Headcounts that ADD UP on approval: labelled so nobody re-counts people already counted.
+  var NEW_ONLY = ["Students supported", "Food support recipients"];
+  function isNewOnly(m) { return m.aggregation === "Sum" && NEW_ONLY.indexOf(m.name) >= 0; }
+  function totalHint(m, p) {
+    var last = p.totals && p.totals[m.id];
+    return (last ? "Last approved total: " + ui.number(last.value) + ". " : "") +
+      "Enter the total for the whole project now, not just today. Leave empty if it hasn't changed.";
+  }
+
   function fieldHint(m, business) {
     // Hours depend on the report: a month for Business numbers, the day for a visit.
     if (m.name === "Hours worked") return business ? "Total hours everyone worked this month" : "Total hours everyone worked";
@@ -469,8 +487,9 @@
             var v = d.metrics[m.id] !== undefined ? d.metrics[m.id] : "";
             var money = m.unit === "SBD";
             return html`<div class="field metric">
-              <label class="field__label" for="m-${m.id}">${m.name}${money ? " (SBD)" : ""}</label>
+              <label class="field__label" for="m-${m.id}">${m.name}${money ? " (SBD)" : ""}${isTotal(m) ? " (total now)" : ""}${isNewOnly(m) ? " (new since last report)" : ""}</label>
               ${fieldHint(m, business) ? html`<span class="field__hint">${fieldHint(m, business)}</span>` : ""}
+              ${isTotal(m) ? html`<span class="field__hint field__hint--total">${totalHint(m, p)}</span>` : ""}
               <div class="stepper ${money ? "stepper--money" : ""}">
                 ${money ? "" : html`<button type="button" class="stepper__btn" data-step="-1" data-for="${m.id}" aria-label="One less ${m.name}">−</button>`}
                 <input class="input stepper__input" id="m-${m.id}" data-metric="${m.id}" type="number" inputmode="${money ? "decimal" : "numeric"}"
