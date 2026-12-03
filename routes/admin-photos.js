@@ -30,6 +30,7 @@ const express = require("express");
 const { db } = require("../lib/db");
 const storage = require("../lib/storage");
 const library = require("../lib/photo-library");
+const { readBody, mediaIds } = require("../lib/content-fields");
 const { requireLogin, requireRole } = require("../middleware/auth");
 const { logAudit, clientIp } = require("../lib/audit");
 
@@ -174,6 +175,34 @@ router.put("/:id/file", edit, express.raw({ type: "image/jpeg", limit: MAX_BYTES
     ? { thumbnail_key: key }
     : { upload_complete: true, file_bytes: buf.length, uploaded_at: db.fn.now() });
   res.json({ ok: true });
+});
+
+// Delete from the picker by withdrawing the website upload. Keep the file and
+// consent record because historical page versions may still refer to it.
+router.delete("/:id", requireRole("admin"), async (req, res) => {
+  const { id } = req.params;
+  if (!UUID.test(id)) throw problem(400, "Invalid photo ID.");
+  await db.transaction(async trx => {
+    const photo = trx("media").where("media_id", id).whereNull("entry_id");
+    const existing = await photo.clone().forUpdate().first("is_withdrawn");
+    if (!existing) throw problem(404, "Website photo not found.");
+    if (existing.is_withdrawn) return;
+    const current = await trx("content_revisions as cr").select("cr.body").where(function () {
+      this.where("cr.status", "Published").orWhereNotExists(
+        trx("content_revisions as newer").whereColumn("newer.content_id", "cr.content_id")
+          .whereColumn("newer.version_number", ">", "cr.version_number")
+      );
+    });
+    if (current.some(row => mediaIds(readBody(row.body) || {}).includes(id))) {
+      throw problem(409, "This photo is in use on a published page or the latest saved draft. Replace it there before deleting it.");
+    }
+    await photo.update({
+      is_withdrawn: true, withdrawn_at: trx.fn.now(), withdrawn_by: req.user.id,
+    });
+    await logAudit(trx, { userId: req.user.id, action: "withdraw", table: "media", record: id,
+      details: { websitePhoto: true }, ip: clientIp(req) });
+  });
+  res.json({ deleted: true });
 });
 
 /* ---------- GET /:id/consent-form: the signed form (private) ---------- */

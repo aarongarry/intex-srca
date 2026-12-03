@@ -260,6 +260,7 @@
         SRCA.photoPicker.open({
           current: ed.values[f.path],
           canUpload: ctx.can("edit"),
+          canDelete: ctx.role === "admin",
           onPick: function (photo) {
             ed.values[f.path] = photo.ref;
             // The page's own description box for this photo (if it has one) takes the new
@@ -342,35 +343,49 @@
       drawer: true,
       title: "Version History · " + d.page.label,
       body: html`
-        <p class="muted small">Every save is kept. Restoring copies an old version into a new draft; nothing is overwritten.</p>
+        <p class="muted small">Preview any saved version. Restore as draft to edit it, or restore and publish to put it back on the website.</p>
         ${d.history.length ? html`<ol class="versions-list" role="list">
           ${d.history.map(function (v) {
             // Only the newest draft is "the" draft; older ones were replaced by a later save.
             var s = !v.usable ? ["Older format · not used by the site", "badge--outline", "info"]
-              : v.status !== "Published" && v.version !== d.latestVersion ? ["Earlier draft", "badge--outline", "clock"]
+              : v.status === "Draft" && v.version !== d.latestVersion ? ["Earlier draft", "badge--outline", "clock"]
               : VSTATE[v.status] || VSTATE.Archived;
             return html`<li class="versions-list__item">
               <div class="versions-list__top"><b>Version ${v.version}</b><span class="badge ${s[1]}">${icon(s[2], { size: 15 })}${s[0]}</span></div>
               <p class="small muted">Saved by ${v.savedBy} · ${when(v.savedAt)}${v.publishedAt ? html`<br>Published by ${v.publishedBy} · ${when(v.publishedAt)}` : ""}</p>
               ${v.usable ? html`<div class="btn-row">
                 <a class="btn btn--compact btn--ghost" href="${previewSrc(d, v.version)}" target="_blank" rel="noopener">${icon("eye", { size: 16 })}Preview</a>
-                ${v.version !== d.latestVersion ? A.gatedButton("edit", { label: "Restore", icon: "refresh", cls: "btn--compact btn--outline", attrs: 'data-restore="' + v.version + '"' }) : ""}
+                ${v.version !== d.latestVersion ? A.gatedButton("edit", { label: "Restore as draft", icon: "refresh", cls: "btn--compact btn--outline", attrs: 'data-restore="' + v.version + '"' }) : ""}
+                ${v.version !== d.latestVersion && v.status !== "Published" ? A.gatedButton("publish", { label: "Restore and publish", cls: "btn--compact btn--primary", attrs: 'data-restore="' + v.version + '" data-restore-live' }) : ""}
               </div>` : ""}
             </li>`;
           })}
-        </ol>` : html`<p>No versions yet. The live page shows the original site text.</p>`}`,
+        </ol>` : html`<p>No versions yet. The live page shows the original site text.</p>`}
+        <p class="small" role="status" data-restore-status></p>`,
       mount: function (dlg) {
         dlg.addEventListener("click", function (e) {
           var t = e.target.closest("[data-restore]");
           if (!t || t.getAttribute("aria-disabled") === "true" || t.getAttribute("aria-busy") === "true") return;
-          if (ed.dirty && !window.confirm("Restoring replaces the text you haven't saved. Continue?")) return;
+          const publish = t.hasAttribute("data-restore-live");
+          if (publish && !window.confirm("Publish version " + t.dataset.restore + " of " + d.page.label + " to the website?" +
+            (ed.dirty ? " This also replaces unsaved edits." : ""))) return;
+          if (!publish && ed.dirty && !window.confirm("Restoring replaces unsaved edits. Continue?")) return;
+          const status = dlg.querySelector("[data-restore-status]");
+          status.textContent = publish ? "Restoring and publishing…" : "Restoring draft…";
+          const actions = [...dlg.querySelectorAll("[data-restore]")];
+          actions.forEach(button => { button.disabled = true; });
           t.setAttribute("aria-busy", "true");
-          SRCA.api.post(API + "/" + encodeURIComponent(key) + "/versions/" + t.dataset.restore + "/restore", { baseVersion: d.latestVersion })
+          SRCA.api.post(API + "/" + encodeURIComponent(key) + "/versions/" + t.dataset.restore + "/restore", { baseVersion: d.latestVersion, publish })
             .then(function (r) {
               dlg.close();
-              A.toast("Version " + t.dataset.restore + " restored as draft version " + r.version + ". Publish it to make it live.", "refresh");
+              const result = "Version " + t.dataset.restore + (r.published ? " restored to the live site." : " restored as draft " + r.version + ".");
+              A.toast(result + (r.removedPhotos ? " Unavailable photos were replaced with their defaults." : ""), "refresh");
               list.pages = null; ed.dirty = false; loadPage(key, true);
-            }, function (err) { t.removeAttribute("aria-busy"); A.toast(err.message, "warning"); });
+            }, function (err) {
+              actions.forEach(button => { button.disabled = false; });
+              t.removeAttribute("aria-busy");
+              status.textContent = err.message;
+            });
         });
       },
     });

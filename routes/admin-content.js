@@ -48,10 +48,12 @@ const isVersion = (v) => Number.isInteger(v) && v > 0 && v < 1e6;
 // Uploaded photos in a draft must be website photos (not field-report photos) that can be shown
 // publicly (consent on file, not withdrawn). drop: true removes any that can't (used when
 // restoring an old version); otherwise one that can't is an error.
-async function checkPhotos(fields, drop) {
+async function checkPhotos(trx, fields, drop) {
   const ids = C.mediaIds(fields);
   if (!ids.length) return fields;
-  const ok = new Set(await db("vw_public_media").whereIn("media_id", ids).whereNull("entry_id").pluck("media_id"));
+  // Lock the backing rows so deleting a photo and saving a reference cannot race.
+  await trx("media").whereIn("media_id", ids).orderBy("media_id").forShare().pluck("media_id");
+  const ok = new Set(await trx("vw_public_media").whereIn("media_id", ids).whereNull("entry_id").pluck("media_id"));
   const out = { ...fields };
   for (const [path, v] of Object.entries(fields)) {
     const m = typeof v === "string" && /^media:(.+)$/.exec(v);
@@ -186,14 +188,23 @@ api.get("/:key", async (req, res) => {
 api.post("/:key/drafts", edit, async (req, res) => {
   const { fields, errors } = C.cleanFields(req.page, req.body?.fields);
   if (errors.length) return res.status(400).json({ error: errors.slice(0, 5).join(" "), errors });
-  await checkPhotos(fields, false);
   const version = await db.transaction(async (trx) => {
     const item = await lockItem(trx, req.page);
     checkBase(item, req.body.baseVersion);
+    await checkPhotos(trx, fields, false);
     return insertDraft(trx, req, req.page, item, fields, { action: "update", info: { changedFields: Object.keys(fields).length } });
   });
   res.status(201).json({ version });
 });
+
+async function publishVersion(trx, req, item, version) {
+  // One live version per page: archive the current one first (unique index content_one_published_revision).
+  await trx("content_revisions").where({ content_id: item.id, status: "Published" }).update({ status: "Archived" });
+  await trx("content_revisions").where({ content_id: item.id, version_number: version })
+    .update({ status: "Published", published_by: req.user.id, published_at: trx.fn.now() });
+  await logAudit(trx, { userId: req.user.id, action: "publish", table: "content_revisions",
+    record: `${req.page.label} v${version}`, details: { status: "Published" }, ip: clientIp(req) });
+}
 
 api.post("/:key/publish", edit, async (req, res) => {
   const version = req.body?.version;
@@ -205,12 +216,8 @@ api.post("/:key/publish", edit, async (req, res) => {
     const rev = await trx("content_revisions").where({ content_id: item.id, version_number: version }).first("status", "body");
     if (!rev || !C.readBody(rev.body)) throw problem(404, "That version can't be published.");
     if (rev.status === "Published") throw problem(409, "That version is already live.");
-    // One live version per page: archive the current one first (unique index content_one_published_revision).
-    await trx("content_revisions").where({ content_id: item.id, status: "Published" }).update({ status: "Archived" });
-    await trx("content_revisions").where({ content_id: item.id, version_number: version })
-      .update({ status: "Published", published_by: req.user.id, published_at: trx.fn.now() });
-    await logAudit(trx, { userId: req.user.id, action: "publish", table: "content_revisions",
-      record: `${req.page.label} v${version}`, details: { status: "Published" }, ip: clientIp(req) });
+    await checkPhotos(trx, C.readBody(rev.body), false);
+    await publishVersion(trx, req, item, version);
   });
   siteContent.invalidate();
   res.json({ ok: true });
@@ -218,8 +225,9 @@ api.post("/:key/publish", edit, async (req, res) => {
 
 api.post("/:key/versions/:version/restore", edit, async (req, res) => {
   const from = Number(req.params.version);
+  const publish = req.body?.publish === true;
   if (!isVersion(from)) return res.status(400).json({ error: "Choose a version to restore." });
-  const version = await db.transaction(async (trx) => {
+  const result = await db.transaction(async (trx) => {
     const item = await lockItem(trx, req.page);
     checkBase(item, req.body?.baseVersion);
     const rev = await trx("content_revisions").where({ content_id: item.id, version_number: from }).first("body");
@@ -227,10 +235,13 @@ api.post("/:key/versions/:version/restore", edit, async (req, res) => {
     if (!fields) throw problem(404, "That version can't be restored.");
     // Re-check against today's field list, so a version saved for an older layout restores cleanly.
     const { fields: cleaned } = C.cleanFields(req.page, fields);
-    const clean = await checkPhotos(cleaned, true);
-    return insertDraft(trx, req, req.page, item, clean, { action: "restore", info: { restoredFrom: from } });
+    const clean = await checkPhotos(trx, cleaned, true);
+    const version = await insertDraft(trx, req, req.page, item, clean, { action: "restore", info: { restoredFrom: from } });
+    if (publish) await publishVersion(trx, req, item, version);
+    return { version, removedPhotos: C.mediaIds(cleaned).length - C.mediaIds(clean).length };
   });
-  res.status(201).json({ version });
+  if (publish) siteContent.invalidate();
+  res.status(201).json({ ...result, published: publish });
 });
 
 api.use((err, req, res, next) => {

@@ -55,7 +55,7 @@ SRCA.photoPicker = (function () {
   }
 
   /* ---------- The picker ---------- */
-  function tile(p, current) {
+  function tile(p, current, canDelete) {
     var isCurrent = p.ref === current;
     var people = !p.people ? ""
       : p.people.children ? "Shows children · consent on file"
@@ -69,11 +69,12 @@ SRCA.photoPicker = (function () {
         ${p.blocked ? html`<span class="photo-tile__note">${icon("lock", { size: 14 })}${p.blocked}</span>` : people ? html`<span class="photo-tile__note">${icon("user", { size: 14 })}${people}</span>` : ""}
       </button>
       ${p.people && p.people.hasForm ? html`<a class="photo-tile__form small" href="${API}/${p.id}/consent-form" target="_blank" rel="noopener">${icon("file", { size: 14 })}Consent form</a>` : ""}
+      ${canDelete && p.source === "upload" ? html`<button type="button" class="btn btn--compact btn--ghost" data-remove-photo="${p.id}" aria-label="Delete ${p.title} from library">Delete from library</button>` : ""}
     </li>`;
   }
 
   function open(opts) {
-    var state = { tab: "library", q: "", view: "grid" };
+    var state = { tab: opts.current?.startsWith("media:") ? "uploaded" : "library", q: "", view: "grid" };
     var dlg = SRCA.admin.openDialog({
       cls: "dlg--wide",
       title: "Choose a Photo",
@@ -114,6 +115,7 @@ SRCA.photoPicker = (function () {
           <input class="input picker-search" type="search" placeholder="Search photos" aria-label="Search photos" value="${state.q}" data-picker-search>
           ${opts.canUpload ? html`<button type="button" class="btn btn--compact btn--primary" data-upload>${icon("upload", { size: 18 })}Upload a New Photo</button>` : ""}
         </div>
+        <p class="small" role="status" data-picker-status></p>
         <div data-grid></div>`);
       body().querySelectorAll('input[name="picker-tab"]').forEach(function (r) {
         r.addEventListener("change", function () { state.tab = r.value; drawGrid(); });
@@ -125,11 +127,28 @@ SRCA.photoPicker = (function () {
       if (!box) return;
       var items = list();
       box.innerHTML = String(items.length
-        ? html`<ul class="photo-grid" role="list">${items.map(function (p) { return tile(p, opts.current); })}</ul>`
+        ? html`<ul class="photo-grid" role="list">${items.map(function (p) { return tile(p, opts.current, opts.canDelete); })}</ul>`
         : html`<p class="muted">${state.tab === "uploaded" && !cache.uploaded.length ? "No photos have been uploaded yet." : "No photos match your search."}</p>`);
     }
 
     function onClick(e) {
+      var remove = e.target.closest("[data-remove-photo]");
+      if (remove) {
+        if (!window.confirm("Delete this uploaded photo from the library? Older versions may show a default photo if restored.")) return;
+        remove.disabled = true;
+        var status = body().querySelector("[data-picker-status]");
+        SRCA.api.del(API + "/" + encodeURIComponent(remove.dataset.removePhoto)).then(function () {
+          cache.uploaded = cache.uploaded.filter(function (p) { return p.id !== remove.dataset.removePhoto; });
+          if (!dlg.open) return;
+          drawGrid();
+          status.textContent = "Photo deleted from the library.";
+        }, function (err) {
+          remove.disabled = false;
+          status.textContent = err.message;
+        });
+        return;
+      }
+
       var retry = e.target.closest("[data-picker-retry]");
       if (retry) { retry.disabled = true; loadPhotos(true); return; }
       var pick = e.target.closest("[data-pick]");
