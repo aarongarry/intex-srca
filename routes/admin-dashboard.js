@@ -19,6 +19,8 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 const { db } = require("../lib/db");
 const { requireLogin, requireRole } = require("../middleware/auth");
+const { draftEmail } = require("../lib/gemini-email");
+const { loadImpact } = require("../lib/public-impact");
 const { logAudit } = require("../lib/audit");
 const { toCsv, sendCsv } = require("../lib/csv");
 
@@ -154,35 +156,67 @@ Do not invent projects, deadlines, donation instructions, or commitments.
 Provide a subject and an email body without a greeting. Sign as the SR&C team.`;
 
   try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      signal: AbortSignal.timeout(15_000),
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, ...(message?.trim() ? [{ text: `Inquiry message (quoted): ${JSON.stringify(message)}` }] : [])] }],
-        generationConfig: {
-          maxOutputTokens: 512,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: { subject: { type: "STRING" }, body: { type: "STRING" } },
-            required: ["subject", "body"],
-          },
-        },
-      }),
-    });
-    if (response.status === 429) return res.status(429).json({ error: "Gemini's free quota is temporarily unavailable. Try again later." });
-    if (!response.ok) throw new Error("Gemini request failed");
-    const data = await response.json();
-    const candidate = data.candidates?.[0];
-    if (candidate?.finishReason !== "STOP") throw new Error("Gemini returned an incomplete draft");
-    const draft = JSON.parse(candidate.content.parts.map(part => part.text).join(""));
-    const subject = typeof draft.subject === "string" ? draft.subject.trim().replace(/[\r\n]+/g, " ") : "";
-    const body = typeof draft.body === "string" ? draft.body.trim() : "";
-    if (!subject || !body || subject.length > 200 || body.length > 3000) throw new Error("Gemini returned an invalid draft");
-    return res.json({ subject, body });
+    const parts = [{ text: prompt }];
+    if (message?.trim()) parts.push({ text: `Inquiry message (quoted): ${JSON.stringify(message)}` });
+    const draft = await draftEmail(key, parts);
+    if (!draft) return res.status(429).json({ error: "Gemini's free quota is temporarily unavailable. Try again later." });
+    return res.json(draft);
   } catch {
     return res.status(502).json({ error: "Could not generate a draft. Check the Gemini configuration or try again." });
+  }
+});
+
+// The inquiry records explicit opt-ins even for repeat contacts. The current
+// form paths exclude the sample opt-ins from the seed script.
+function newsletterSubscribers() {
+  return db("contacts as c").whereExists(db("inquiries as i").whereColumn("i.contact_id", "c.contact_id")
+      .where({ "i.newsletter_opt_in": true, "i.is_spam": false }).whereIn("i.source_page", ["/contact", "/get-involved"]));
+}
+
+router.get("/newsletter", requireRole("admin", "editor"), async (req, res) => {
+  const [audience, impact] = await Promise.all([newsletterSubscribers().count("* as total").first(), loadImpact()]);
+  res.set("Cache-Control", "no-store").json({
+    subscribers: Number(audience.total),
+    facts: impact.items,
+    draftEnabled: Boolean(process.env.GEMINI_API_KEY) && impact.items.length > 0,
+  });
+});
+
+router.get("/newsletter/recipients", requireRole("admin"), async (req, res) => {
+  const rows = await newsletterSubscribers().select("c.email").orderBy("c.email");
+  await logAudit(db, { userId: req.user.id, action: "export", table: "contacts",
+    record: "Newsletter email recipients", details: { rows: rows.length } });
+  res.set("Cache-Control", "no-store").json({ recipients: rows.map(row => row.email) });
+});
+
+router.get("/newsletter/subscribers.csv", requireRole("admin"), async (req, res) => {
+  const rows = await newsletterSubscribers().select("c.email").orderBy("c.email");
+  await logAudit(db, { userId: req.user.id, action: "export", table: "contacts",
+    record: "Newsletter subscriber CSV", details: { rows: rows.length } });
+  sendCsv(res, "srca-newsletter-subscribers.csv", toCsv([{ header: "Email", value: row => row.email }], rows));
+});
+
+router.post("/newsletter/draft", requireRole("admin", "editor"), draftLimiter, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(503).json({ error: "Gemini is unavailable." });
+  const { items } = await loadImpact();
+  if (!items.length) return res.status(503).json({ error: "No public impact figures are available for a draft." });
+
+  // Subscriber information and underlying staff reports never enter the prompt.
+  const facts = items.map(({ label, value, asOf }) => ({ label, value, asOf }));
+  const prompt = `Draft a plain-text email newsletter on behalf of Solomon Rise & Care Association for subscribers.
+SR&C works in education, basic human needs and job creation in the Solomon Islands.
+Use only the supplied cumulative and as-of public figures. Keep dates and figures accurate and distinguish them from this month's activity.
+Do not invent stories, people, locations, events, donation instructions, commitments, links or metrics.
+Thank readers for their interest and sign as the SR&C team.
+Public impact figures: ${JSON.stringify(facts)}`;
+  try {
+    const draft = await draftEmail(key, [{ text: prompt }]);
+    if (!draft) return res.status(429).json({ error: "Gemini's quota is temporarily unavailable. Try again later." });
+    return res.json(draft);
+  } catch {
+    return res.status(502).json({ error: "Could not generate a newsletter draft. Try again." });
   }
 });
 
