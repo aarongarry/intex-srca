@@ -140,35 +140,33 @@
     }
   }
 
-  function triageReview(canEdit, { triage, owners, pillars }) {
-    if (!triage) return html`<p class="small muted">No automatic triage suggestion is available. Use the follow-up fields below.</p>`;
+  function triageSummary(canEdit, { triage, owners, pillars }) {
+    if (!triage) return "";
     const { original, review } = triage;
-    const current = review || {
-      ...original, owner: owners.some(owner => owner.id === original.owner) ? original.owner : null,
-    };
-    const pillarName = pillars.find(pillar => pillar.id === original.pillar)?.name || "No primary pillar";
-    const ownerName = owners.find(owner => owner.id === original.owner)?.name || "Unassigned or inactive";
+    const pillar = pillars.find(item => item.id === original.pillar)?.name;
+    const owner = owners.find(item => item.id === original.owner)?.name;
+    const summary = [original.type, pillar, owner && "Assign to " + owner,
+      original.value + " priority", original.spam && "Suspected spam"].filter(Boolean).join(" · ");
     return html`
-      <h4>Inquiry triage</h4>
-      <p class="small muted">Gemini suggested ${original.type} · ${pillarName} · ${original.value} value · ${original.spam ? "Suspected spam" : "Not spam"}.</p>
-      <p class="small muted">Suggested owner: ${ownerName}. ${review ? "Reviewed by staff." : "Awaiting staff review."}</p>
-      ${canEdit ? html`
-        <form class="live-crm__form" data-crm-triage-form>
-          ${select("type", "Inquiry type", ["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"].map(type => option(type, type, current.type)))}
-          ${select("pillar", "Primary pillar", [option("", "None", current.pillar ?? ""), ...pillars.map(pillar => option(pillar.id, pillar.name, current.pillar))], false)}
-          ${select("value", "Likely value", ["Low", "Medium", "High"].map(value => option(value, value, current.value)))}
-          ${select("owner", "Owner", [option("", "Unassigned", current.owner ?? ""), ...owners.map(owner => option(owner.id, owner.name, current.owner))], false)}
-          ${select("spam", "Spam decision", [option("false", "Not spam", String(current.spam)), option("true", "Spam", String(current.spam))])}
-          <div class="live-crm__actions"><button type="submit" class="btn btn--compact btn--primary">Save triage review</button></div>
-        </form>` : ""}
+      <div class="live-crm__actions">
+        <p class="small muted"><strong>AI suggestion</strong> ${summary}</p>
+        ${canEdit && !review ? html`<button type="button" class="btn btn--compact btn--primary" data-apply-suggestion>Apply suggestion</button>` : ""}
+      </div>
     `;
   }
 
-  function followUp(canEdit, { inquiry, organization, owners, notes, statuses, pillars = [], selectedPillars = [] }) {
+  function followUp(canEdit, { inquiry, organization, owners, notes, statuses, pillars = [], selectedPillars = [], triage }) {
     const record = inquiry || organization;
     const currentOwner = owners.some(owner => owner.id === record.ownerId);
+    const review = triage?.review;
     return html`${canEdit ? html`
         <form class="live-crm__form" data-crm-follow-up-form>
+          ${triage ? html`
+            ${select("type", "Inquiry type", ["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"].map(type => option(type, type, review?.type ?? inquiry.type)))}
+            ${select("pillar", "Primary pillar", [option("", "None", review?.pillar ?? ""), ...pillars.map(pillar => option(pillar.id, pillar.name, review?.pillar))], false)}
+            ${select("value", "Follow-up priority", ["Low", "Medium", "High"].map(value => option(value, value, review?.value ?? triage.original.value)))}
+            ${select("spam", "Spam decision", [option("false", "Not spam", String(inquiry.spam)), option("true", "Spam", String(inquiry.spam))])}
+          ` : ""}
           ${select("status", inquiry ? "Inquiry status" : "Relationship status", statuses.map(status => option(status, status, record.status)))}
           <label class="field"><span class="field__label">Assigned to</span>
             <select class="select" name="ownerId">
@@ -202,10 +200,27 @@
     const panel = inquiry.querySelector("[data-crm-follow-up]");
     const status = panel.querySelector("[role=status]");
     const content = panel.querySelector("[data-crm-follow-up-content]");
+    const summary = inquiry.querySelector("[data-crm-triage-summary]");
     const path = base + "/" + recordType + "/" + panel.dataset.crmFollowUp;
     async function load(message) {
       const data = await api.get(path + "/follow-up");
-      content.innerHTML = html`${data.inquiry ? triageReview(canEdit, data) : ""}${followUp(canEdit, data)}`;
+      content.innerHTML = followUp(canEdit, data);
+      if (summary) summary.innerHTML = triageSummary(canEdit, data);
+      const apply = summary?.querySelector("[data-apply-suggestion]");
+      apply?.addEventListener("click", () => {
+        const form = content.querySelector("[data-crm-follow-up-form]");
+        const suggestion = data.triage.original;
+        form.elements.type.value = suggestion.type;
+        form.elements.pillar.value = String(suggestion.pillar ?? "");
+        form.elements.value.value = suggestion.value;
+        form.elements.spam.value = String(suggestion.spam);
+        if (suggestion.owner !== null && data.owners.some(owner => owner.id === suggestion.owner)) {
+          form.elements.ownerId.value = String(suggestion.owner);
+        } else if (suggestion.owner === null) {
+          form.elements.ownerId.value = "";
+        }
+        form.requestSubmit();
+      });
       status.textContent = message || "";
     }
 
@@ -216,20 +231,20 @@
       const data = new FormData(form);
       const values = Object.fromEntries(data);
       const isNote = form.hasAttribute("data-crm-note-form");
-      const isTriage = form.hasAttribute("data-crm-triage-form");
       save(form, status, async () => {
         if (isNote) {
           await api.post(path + "/notes", values);
           form.reset();
-        } else if (isTriage) {
-          await api.put(path + "/triage", { ...values, pillar: values.pillar || null, owner: values.owner || null, spam: values.spam === "true" });
-          SRCA.admin.toast("Triage review saved.", "checkCircle");
         } else {
-          await api.put(path + "/follow-up", { status: values.status, ownerId: values.ownerId || null, pillarIds: data.getAll("pillarIds") });
+          const update = { status: values.status, ownerId: values.ownerId || null, pillarIds: data.getAll("pillarIds") };
+          if (data.has("spam")) {
+            update.triage = { type: values.type, pillar: values.pillar || null, value: values.value, spam: values.spam === "true" };
+          }
+          await api.put(path + "/follow-up", update);
           SRCA.admin.toast("Changes saved.", "checkCircle");
         }
         try {
-          await load(isNote ? "Note added." : isTriage ? "Triage review saved." : "Follow-up saved.");
+          await load(isNote ? "Note added." : "Changes saved.");
         } catch {
           status.textContent = "Change saved. Reopen this record to refresh.";
         }

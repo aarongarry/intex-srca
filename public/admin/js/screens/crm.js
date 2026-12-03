@@ -28,6 +28,7 @@
       <div class="website-inquiry__detail">
         <p class="small muted">${item.type} · ${item.email}</p>
         <p class="website-inquiry__message">${item.message}</p>
+        <div data-crm-triage-summary></div>
         ${!item.confirmedSpam ? html`<div class="inquiry-reply-actions">
           <a class="btn btn--compact btn--outline" href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
           ${canDraft ? html`<button type="button" class="btn btn--compact btn--outline" data-generate-draft aria-controls="reply-draft-${item.id}" aria-expanded="false">Draft email with AI</button>` : ""}
@@ -127,10 +128,6 @@
             </nav>
             ${role === "admin" ? html`<a class="btn btn--compact btn--outline" href="/api/admin/inquiries/export.csv?view=${view}" data-inquiry-export>Export CSV</a>` : ""}
           </div>
-          <details class="small muted" data-triage-report>
-            <summary>Triage agreement</summary>
-            <p role="status"></p>
-          </details>
           <form class="inbox-controls" role="search" aria-label="Search and filter inquiries">
             <label class="field"><span class="field__label">Search</span>
               <input class="input" name="q" type="search" maxlength="255" value="${(query.get("inquiry") || "").slice(0, 255)}" placeholder="Name, email, or organization">
@@ -153,6 +150,10 @@
           </form>`}
           <p class="small muted website-inbox__status" role="status" data-inquiry-load-status></p>
           <div class="website-inbox__list" data-inquiry-results></div>
+          <details class="small muted" data-triage-report>
+            <summary>Triage agreement</summary>
+            <p role="status"></p>
+          </details>
           <button type="button" class="btn btn--compact btn--outline" data-inquiry-more hidden>Load more</button>
         </section>`}
       `;
