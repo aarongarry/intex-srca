@@ -17,7 +17,7 @@
     return views.some(([id]) => id === query.get("view")) ? query.get("view") : (query.has("inquiry") || query.has("inboxStatus")) ? "all" : "needs-reply";
   }
 
-  function inquiryRow(item, canDraft) {
+  function inquiryRow(item, canDraft, canDelete) {
     return html`<details class="website-inquiry">
       <summary>
         <span class="website-inquiry__sender"><strong>${item.name.trim()}</strong>${item.organization ? html`<small>${item.organization}</small>` : ""}</span>
@@ -28,6 +28,7 @@
       <div class="website-inquiry__detail">
         <p class="small muted">${item.type} · ${item.email}</p>
         <p class="website-inquiry__message">${item.message}</p>
+        <div data-crm-triage-summary></div>
         ${!item.confirmedSpam ? html`<div class="inquiry-reply-actions">
           <a class="btn btn--compact btn--outline" href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
           ${canDraft ? html`<button type="button" class="btn btn--compact btn--outline" data-generate-draft aria-controls="reply-draft-${item.id}" aria-expanded="false">Draft email with AI</button>` : ""}
@@ -40,6 +41,11 @@
             <label class="field"><span class="field__label">Message</span><textarea class="input" data-draft-body rows="6" maxlength="3000"></textarea></label>
             <div class="inquiry-reply-actions"><a class="btn btn--compact btn--primary" target="_blank" rel="noopener" data-open-draft>Open in email</a></div>
           </div>` : ""}
+        ${canDelete ? html`
+          <div class="inquiry-reply-actions">
+            <button type="button" class="btn btn--compact btn--outline" data-delete-inquiry>Delete inquiry</button>
+          </div>
+          <p class="small muted" role="status" data-delete-inquiry-status></p>` : ""}
         <div class="live-crm__follow-up" data-crm-follow-up="${item.id}">
           <p class="small muted" role="status"></p>
           <div data-crm-follow-up-content></div>
@@ -127,10 +133,6 @@
             </nav>
             ${role === "admin" ? html`<a class="btn btn--compact btn--outline" href="/api/admin/inquiries/export.csv?view=${view}" data-inquiry-export>Export CSV</a>` : ""}
           </div>
-          <details class="small muted" data-triage-report>
-            <summary>Triage agreement</summary>
-            <p role="status"></p>
-          </details>
           <form class="inbox-controls" role="search" aria-label="Search and filter inquiries">
             <label class="field"><span class="field__label">Search</span>
               <input class="input" name="q" type="search" maxlength="255" value="${(query.get("inquiry") || "").slice(0, 255)}" placeholder="Name, email, or organization">
@@ -153,6 +155,10 @@
           </form>`}
           <p class="small muted website-inbox__status" role="status" data-inquiry-load-status></p>
           <div class="website-inbox__list" data-inquiry-results></div>
+          <details class="small muted" data-triage-report>
+            <summary>Triage agreement</summary>
+            <p role="status"></p>
+          </details>
           <button type="button" class="btn btn--compact btn--outline" data-inquiry-more hidden>Load more</button>
         </section>`}
       `;
@@ -221,12 +227,28 @@
           if (!before && data.inquiries.length && !item) {
             results.innerHTML = '<div class="inbox-columns small muted" aria-hidden="true"><span>Name / organization</span><span>Status</span><span>Assigned to</span><span>Received</span></div>';
           }
-          results.insertAdjacentHTML("beforeend", data.inquiries.map(record => inquiryRow(record, canEdit && data.draftReplyEnabled)).join(""));
+          results.insertAdjacentHTML("beforeend", data.inquiries.map(record => inquiryRow(record, canEdit && data.draftReplyEnabled,
+            ctx.role === "admin" && view === "spam" && (record.confirmedSpam || record.suspectedSpam))).join(""));
           const rows = data.inquiries.length ? [...results.querySelectorAll(".website-inquiry")].slice(-data.inquiries.length) : [];
           rows.forEach((row, index) => {
             const record = data.inquiries[index];
             const id = record.id;
             mountDraft(row, record);
+            const remove = row.querySelector("[data-delete-inquiry]");
+            remove?.addEventListener("click", async () => {
+              if (!window.confirm("Permanently delete this inquiry and its notes and triage history? The contact will be kept.")) return;
+              remove.disabled = true;
+              try {
+                await api.del("/api/admin/crm/inquiries/" + id);
+                A.toast("Inquiry deleted.", "checkCircle");
+                A.invalidateDashboard();
+                A.updateShell();
+                await load();
+              } catch (error) {
+                row.querySelector("[data-delete-inquiry-status]").textContent = error.message;
+                remove.disabled = false;
+              }
+            });
             SRCA.crmLive.mountFollowUp(row, canEdit, () => {
               load(undefined, id);
               updateAgreement();
