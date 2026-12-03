@@ -84,7 +84,8 @@ async function loadEntries() {
       .join("metric_types as mt", "mt.metric_type_id", "fm.metric_type_id")
       .whereIn("fm.entry_id", ids)
       .orderBy("mt.metric_type_id")
-      .select("fm.entry_id", "mt.metric_name as name", "mt.unit", db.raw("fm.metric_value::float as value")),
+      .select("fm.entry_id", "fm.metric_type_id", "mt.metric_name as name", "mt.unit",
+        "mt.aggregation_method as aggregation", db.raw("fm.metric_value::float as value")),
 
     db("media as m")
       .whereIn("m.entry_id", ids)
@@ -140,6 +141,35 @@ async function loadEntries() {
     }
     return map;
   };
+  /*
+    Running totals ("Latest" metrics like students supported): the newest approved value IS the
+    public total. So before someone approves a pending report, show what it would do to the
+    public number, and flag big jumps: a visit count typed as a total ("1" against 977) or an
+    extra zero ("9770"). Each pending value is compared with the project's newest approved
+    value from OTHER reports.
+  */
+  const current = new Map(); // "projectId:metricId" → { value, entryId }
+  const latestRows = await db.raw(`
+    select distinct on (fe.project_id, m.metric_type_id)
+           fe.project_id, m.metric_type_id, m.metric_value::float as value, fe.entry_id
+    from field_entry_metrics m
+    join field_entries fe on fe.entry_id = m.entry_id and fe.review_status = 'Approved'
+    join metric_types mt on mt.metric_type_id = m.metric_type_id and mt.aggregation_method = 'Latest'
+    where fe.project_id = any(?::int[])
+    order by fe.project_id, m.metric_type_id, m.period_end desc, fe.entry_date desc`,
+    [[...new Set(entries.map((e) => e.projectId))]]);
+  for (const r of latestRows.rows) current.set(r.project_id + ":" + r.metric_type_id, { value: r.value, entryId: r.entry_id });
+
+  function totalChanges(e, rows) {
+    if (e.status !== "Pending") return [];
+    return rows.filter((r) => r.aggregation === "Latest").map((r) => {
+      const now = current.get(e.projectId + ":" + r.metric_type_id);
+      if (!now || now.entryId === e.id) return null;
+      const big = now.value > 0 && (r.value < now.value * 0.5 || r.value > now.value * 2);
+      return now.value === r.value ? null : { name: r.name, unit: r.unit, from: now.value, to: r.value, big };
+    }).filter(Boolean);
+  }
+
   const m = byEntry(metrics), p = byEntry(photos), k = byEntry(consents), v = byEntry(revisions), a = byEntry(voice);
   return entries.map((e) => ({
     ...e,
@@ -149,6 +179,7 @@ async function loadEntries() {
     people: k.get(e.id) || [],
     revisions: v.get(e.id) || [],
     voice: a.get(e.id) || [],
+    totalChanges: totalChanges(e, m.get(e.id) || []),
   }));
 }
 
