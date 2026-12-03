@@ -58,10 +58,7 @@
             <nav class="crm-tabs crm-tabs--views" aria-label="Inquiry views">
               ${views.map(([id, label]) => html`<a href="#/crm?view=${id}" aria-current="${id === view ? "page" : "false"}">${label}</a>`)}
             </nav>
-            <details class="inbox-actions"><summary>Actions</summary>
-              <button type="button" class="btn btn--compact btn--outline" data-inquiry-refresh>Refresh</button>
-              ${role === "admin" ? html`<a href="/api/admin/inquiries/export.csv?view=${view}" data-inquiry-export>Export CSV</a>` : ""}
-            </details>
+            ${role === "admin" ? html`<a class="btn btn--compact btn--outline" href="/api/admin/inquiries/export.csv?view=${view}" data-inquiry-export>Export CSV</a>` : ""}
           </div>
           <form class="inbox-controls" role="search" aria-label="Search and filter inquiries">
             <label class="field"><span class="field__label">Search</span>
@@ -181,7 +178,6 @@
         });
       }
 
-      page.querySelector("[data-inquiry-refresh]")?.addEventListener("click", () => load());
       more.addEventListener("click", () => load(cursor));
       load();
     },
