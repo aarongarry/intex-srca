@@ -1,6 +1,7 @@
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { db } = require("../lib/db");
+const { notifyNewInquiry } = require("../lib/notify");
 
 const router = express.Router();
 const topics = new Set(["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"]);
@@ -61,7 +62,7 @@ router.post("/", limitSubmissions, async (req, res) => {
       (body.topic === "University" ? " and your university and program" : "") + "." });
   }
 
-  await db.transaction(async (trx) => {
+  const inquiryId = await db.transaction(async (trx) => {
     // Serialize first-time signups for the same email so concurrent inquiries
     // share a contact and never leave behind an unused account.
     await trx.raw("select pg_advisory_xact_lock(hashtextextended(?, 0))", ["inquiry:" + email]);
@@ -103,8 +104,12 @@ router.post("/", limitSubmissions, async (req, res) => {
     if (supportIds.length) {
       await trx("inquiry_support_types").insert(supportIds.map((id) => ({ inquiry_id: inquiry.inquiry_id, support_type_id: id })));
     }
+    return inquiry.inquiry_id;
   });
 
+  // Email the owner (or the Admins) only after the inquiry is saved. Not awaited, so a slow or
+  // failed email never delays or breaks the visitor's form.
+  notifyNewInquiry(inquiryId);
   res.status(201).json({ received: true });
 });
 
