@@ -241,7 +241,13 @@
     var bottom = el("div", "footer__bottom");
     bottom.appendChild(el("p", null, D.org.legal));
     bottom.appendChild(el("p", null, D.footer.photoCredit));
-    // The 3D home page's credits: its map data, 3D turtle, water and clouds are used under licences that require them.
+    // Use the same privacy destination as the public forms.
+    var privacy = el("a", null, D.privacyLink);
+    privacy.href = pageUrl("privacy");
+    if (currentKey === "privacy") privacy.setAttribute("aria-current", "page");
+    bottom.appendChild(privacy);
+    // The 3D home page's credits: its map data, 3D turtle, water and clouds are used under licences
+    // that require them. Each is a full line under the short items above.
     if (document.body.classList.contains("page-home")) {
       if (D.footer.mapCredit) bottom.appendChild(creditLine(D.footer.mapCredit, "footer__credit"));
       if (D.footer.modelCredit) bottom.appendChild(creditLine(D.footer.modelCredit, "footer__credit"));

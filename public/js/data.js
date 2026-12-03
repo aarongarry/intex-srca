@@ -199,6 +199,8 @@ const siteData = {
     postalAddress: "PO Box 739, Honiara, Solomon Islands",
   },
 
+  privacyLink: "Privacy Policy",
+
   footer: {
     mission: "Education, basic needs and local livelihoods in the Solomon Islands.",
     photoCredit: "Photography by SR&C.", // every photo on the site is SR&C's own
@@ -422,9 +424,13 @@ siteData.pages = {
     title: "Impact Map",
     intro: "Explore the communities associated with SR&C’s education, housing, water, food support and business projects. Markers show approximate town locations.",
     listHeading: "Project Communities",
-    loadMapButton: "Load Interactive Map",
-    overviewMapButton: "Map Overview", // the same button once a town is zoomed in
-    openMapLink: "Open in OpenStreetMap",
+    overviewMapButton: "Show All Communities", // appears once a town is zoomed in
+    mapLoading: "Loading the map…",
+    mapFailed: "The map couldn't load right now. The list of communities beside it still works.",
+    lastReportLabel: "Last field report", // followed by a date
+    noReportsLabel: "No field reports yet",
+    mapEmpty: "Project locations will appear here once projects are published.",
+    mapUnavailable: "The project list can't be shown right now. Please try again later.",
     populationLabel: "Solomon Islands population:", // followed by the World Bank figure
     partial: "impact-map",
   },
@@ -477,6 +483,40 @@ siteData.pages = {
     partial: "contact",
   },
 
+  privacy: {
+    title: "Privacy Policy",
+    intro: "This page explains how Solomon Rise & Care Association (SR&C) handles information you share through this website.",
+    sections: [
+      {
+        title: "Information you submit",
+        paragraphs: [
+          "When you send an inquiry, we collect your name, email address, inquiry topic, message, and permission to contact you. We also record which page you used to send the inquiry.",
+          "If you apply for a university project, we collect your team name, university, contact email, and proposal.",
+        ],
+      },
+      {
+        title: "How we use your information",
+        paragraphs: [
+          "SR&C staff use inquiry details to respond to your message and follow up. Staff who review university applications use the information to assess proposals and contact applicants. The website stores these submissions for staff to review in the staff portal.",
+          "When AI-assisted replies are available, the inquiry category is sent to Google Gemini if staff request a draft. Staff can also choose to include the message you submitted. The message is excluded by default, and staff review drafts before sending their replies.",
+        ],
+      },
+      {
+        title: "Website cookies and spam prevention",
+        paragraphs: [
+          "The staff portal uses a session cookie to keep staff signed in. The website uses IP addresses to limit repeated form submissions and help prevent spam.",
+        ],
+      },
+      {
+        title: "Questions about your information",
+        paragraphs: [
+          "Contact SR&C if you have a privacy question, want to know how long your information is kept, or would like to request a copy, correction, or removal of information you submitted.",
+        ],
+        link: { href: "/contact", label: "Contact SR&C" },
+      },
+    ],
+  },
+
   "get-involved": {
     title: "Get Involved",
     intro: "Talk to SR&C about giving, university partnerships or supporting local businesses.",
@@ -504,12 +544,6 @@ siteData.pages = {
 
 // These are town centers from the project seed. Group projects by town so the
 // map never presents placeholder coordinates as exact households or work sites.
-siteData.impactLocations = [
-  { name: "Honiara", center: [-9.4319, 159.9556], projects: ["School Fees & Essentials", "Food Support", "Café & Shave Ice (planned; site pending)"] },
-  { name: "Tenaru", center: [-9.425, 160.05], projects: ["Water, Sanitation & Hygiene Stations", "Farming & Gardens (planned)"] },
-  { name: "Auki", center: [-8.7676, 160.7034], projects: ["Student Mentoring", "Home Repairs"] },
-];
-
 siteData.notFound = {
   title: "Page Not Found",
   intro: "We couldn’t find that page.",

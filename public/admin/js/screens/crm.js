@@ -1,178 +1,249 @@
-/* Live website inquiries and the staff contact directory. */
+/* The inbox is the default workspace. The directory holds longer-term relationships. */
 (function () {
   "use strict";
-  var ui = SRCA.ui, html = ui.html;
-  var A = SRCA.admin;
+  const { html, date, raw } = SRCA.ui;
+  const A = SRCA.admin;
+  const api = SRCA.api;
+  const views = [["needs-reply", "Needs reply"], ["overdue", "Overdue"], ["all", "All"]];
+  const types = ["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"];
 
-  var inquiryRequests = new WeakMap();
-
-  async function loadWebsiteInquiries(panel, canEdit, before) {
-    var results = panel.querySelector("[data-inquiry-results]");
-    var older = panel.querySelector("[data-inquiry-older]");
-    var status = panel.querySelector("[data-inquiry-load-status]");
-    var refresh = panel.querySelector("[data-inquiry-refresh]");
-    var filters = panel.querySelector("[data-inquiry-filters]");
-    var request = {};
-    inquiryRequests.set(panel, request);
-    var params = new URLSearchParams();
-    if (panel.dataset.search) params.set("q", panel.dataset.search);
-    var selectedStatus = filters.querySelector('select[name="status"]').value;
-    if (selectedStatus) params.set("status", selectedStatus);
-    if (filters.querySelector('input[name="mine"]').checked) params.set("mine", "1");
-    if (before) params.set("before", before);
-    if (!before) {
-      results.innerHTML = "";
-      older.hidden = true;
-    }
-    older.disabled = refresh.disabled = filters.disabled = true;
-    status.textContent = "Loading inquiries…";
-    try {
-      var page = await SRCA.api.get("/api/admin/inquiries?" + params);
-      if (inquiryRequests.get(panel) !== request) return;
-      var records = page.inquiries.map(function (item) {
-        return html`<details class="website-inquiry" data-account-id="${item.accountId}">
-          <summary>
-            <span class="website-inquiry__identity">
-              <span class="avatar" aria-hidden="true">${ui.initials(item.name)}</span>
-              <span class="website-inquiry__sender">
-                <strong>${item.name.trim()}</strong>
-                <span class="small muted" data-inquiry-owner>${item.ownerName || "Unassigned"}</span>
-                <span class="small muted website-inquiry__preview">${item.message}</span>
-              </span>
-            </span>
-            <span class="website-inquiry__meta">
-              <span class="badge badge--outline">${item.type}</span>
-              <span class="small muted" data-crm-inquiry-status>${item.status}</span>
-              <span class="small muted website-inquiry__date">${ui.date(item.received)}</span>
-            </span>
-          </summary>
-          <div class="website-inquiry__detail">
-            <p class="website-inquiry__message">${item.message}</p>
-            <div class="website-inquiry__footer">
-              <a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
-              <span class="small muted">${item.email}</span>
-              <span class="small muted">Status: <span data-crm-inquiry-status>${item.status}</span></span>
-            </div>
-            <div class="live-crm__follow-up" data-crm-follow-up="${item.accountId}">
-              <p class="small muted" role="status"></p>
-              <div data-crm-follow-up-content></div>
-            </div>
-          </div>
-        </details>`;
-      }).join("");
-      if (before) results.insertAdjacentHTML("beforeend", records);
-      else results.innerHTML = records;
-      status.textContent = page.inquiries.length || before ? "" : params.size ? "No inquiries match these filters." : "No inquiries yet.";
-      older.dataset.before = page.next || "";
-      older.hidden = !page.next;
-      results.querySelectorAll(".website-inquiry:not([data-follow-up-bound])").forEach(function (record) {
-        record.setAttribute("data-follow-up-bound", "");
-        SRCA.crmLive.mountFollowUp(record, canEdit, function (newStatus, ownerId, ownerName) {
-          if ((params.has("status") && params.get("status") !== newStatus) ||
-              (params.has("mine") && String(A.me()?.id) !== String(ownerId))) {
-            loadWebsiteInquiries(panel, canEdit);
-            return;
-          }
-          results.querySelectorAll(".website-inquiry").forEach(function (related) {
-            if (related.dataset.accountId === record.dataset.accountId) {
-              related.querySelector("[data-inquiry-owner]").textContent = ownerName || "Unassigned";
-              related.querySelectorAll("[data-crm-inquiry-status]").forEach(node => { node.textContent = newStatus; });
-            }
-          });
-        });
-      });
-    } catch {
-      if (inquiryRequests.get(panel) === request) status.textContent = "Could not load inquiries. Select Refresh to try again.";
-    } finally {
-      if (inquiryRequests.get(panel) === request) older.disabled = refresh.disabled = filters.disabled = false;
-    }
+  function options(items, selected) {
+    return items.map(([id, label]) => html`<option value="${id}" ${String(id) === selected ? raw("selected") : ""}>${label}</option>`);
   }
 
-  /* ================= List ================= */
-  A.register("crm", {
-    title: "Website Inquiries",
-    render: function (ctx) {
-      var q = ctx.query;
-      return html`
-        <div class="page-head">
-          <div>
-            <h1 class="page-title">Website Inquiries</h1>
-            <p class="page-sub">Partners, donors and everyone who used the inquiry form.</p>
-          </div>
+  function inboxView(query) {
+    return views.some(([id]) => id === query.get("view")) ? query.get("view") : (query.has("inquiry") || query.has("inboxStatus")) ? "all" : "needs-reply";
+  }
 
+  function inquiryRow(item, canDraft) {
+    return html`<details class="website-inquiry">
+      <summary>
+        <span class="website-inquiry__sender"><strong>${item.name.trim()}</strong>${item.organization ? html`<small>${item.organization}</small>` : ""}</span>
+        <span class="small ${item.overdue ? "inbox-overdue" : ""}">${item.overdue ? "Overdue" : item.status}</span>
+        <span class="small muted">${item.ownerName || "Unassigned"}</span>
+        <span class="small muted">${date(item.received)}</span>
+      </summary>
+      <div class="website-inquiry__detail">
+        <p class="small muted">${item.type} · ${item.email}</p>
+        <p class="website-inquiry__message">${item.message}</p>
+        <div class="inquiry-reply-actions">
+          <a class="btn btn--compact btn--outline" href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
+          ${canDraft ? html`<button type="button" class="btn btn--compact btn--outline" data-generate-draft aria-controls="reply-draft-${item.id}" aria-expanded="false">Draft email with AI</button>` : ""}
         </div>
+        ${canDraft ? html`
+          <label class="inquiry-draft-option small"><input type="checkbox" data-include-inquiry-message> Include inquiry message in request to Gemini</label>
+          <p class="small muted" role="status" data-draft-status></p>
+          <div class="inquiry-draft" id="reply-draft-${item.id}" data-draft-fields hidden>
+            <label class="field"><span class="field__label">Subject</span><input class="input" data-draft-subject maxlength="200"></label>
+            <label class="field"><span class="field__label">Message</span><textarea class="input" data-draft-body rows="6" maxlength="3000"></textarea></label>
+            <div class="inquiry-reply-actions"><a class="btn btn--compact btn--primary" target="_blank" rel="noopener" data-open-draft>Open in email</a></div>
+          </div>` : ""}
+        <div class="live-crm__follow-up" data-crm-follow-up="${item.id}">
+          <p class="small muted" role="status"></p>
+          <div data-crm-follow-up-content></div>
+        </div>
+      </div>
+    </details>`;
+  }
 
-        <section class="card crm-card website-inbox" data-website-inquiries aria-labelledby="website-inquiries-title">
-          <div class="website-inbox__header">
-            <h2 id="website-inquiries-title">Website Inquiries</h2>
-            <button type="button" class="btn btn--compact btn--outline" data-inquiry-refresh>Refresh</button>
-          </div>
-          <form class="website-inbox__search" role="search" aria-label="Website inquiries" data-inquiry-search>
-            <label class="field">
-              <span class="field__label">Search website inquiries</span>
-              <input class="input" name="q" type="search" maxlength="255" value="${(q.get("inquiry") || "").slice(0, 255)}" placeholder="Name, email, or organization">
-            </label>
-            <button class="btn btn--compact btn--primary" type="submit">Search</button>
-          </form>
-          <fieldset class="website-inbox__filters" aria-label="Website inquiry filters" data-inquiry-filters>
-            <label class="field">
-              <span class="field__label">Status</span>
-              <select class="select" name="status">
-                <option value="">All statuses</option>
-                ${["New", "Contacted", "In conversation", "Partner/Donor", "Closed"].map(status => html`<option value="${status}" ${q.get("inboxStatus") === status ? ui.raw("selected") : ""}>${status}</option>`)}
-              </select>
-            </label>
-            <label class="website-inbox__mine"><input type="checkbox" name="mine" value="1"> My inquiries</label>
-          </fieldset>
-          <p class="small muted website-inbox__status" role="status" data-inquiry-load-status></p>
-          <div class="website-inbox__list" data-inquiry-results></div>
-          <button type="button" class="btn btn--compact btn--outline" data-inquiry-older hidden>Load Older Inquiries</button>
-        </section>
+  function mountDraft(row, item) {
+    const generate = row.querySelector("[data-generate-draft]");
+    if (!generate) return;
+    const includeMessage = row.querySelector("[data-include-inquiry-message]");
+    const status = row.querySelector("[data-draft-status]");
+    const fields = row.querySelector("[data-draft-fields]");
+    const subject = row.querySelector("[data-draft-subject]");
+    const body = row.querySelector("[data-draft-body]");
+    const open = row.querySelector("[data-open-draft]");
 
-        <details class="card crm-card live-crm" data-crm-directory>
-          <summary><strong>Contacts and Organizations</strong></summary>
+    function updateEmailLink() {
+      const recipient = encodeURIComponent(item.email).replace(/%40/g, "@");
+      const message = body.value.replace(/\r?\n/g, "\r\n");
+      open.href = `mailto:${recipient}?subject=${encodeURIComponent(subject.value)}&body=${encodeURIComponent(message)}`;
+    }
+
+    fields.addEventListener("input", updateEmailLink);
+    let hasDraft = false;
+    generate.addEventListener("click", async () => {
+      if (hasDraft) {
+        fields.hidden = !fields.hidden;
+        generate.setAttribute("aria-expanded", String(!fields.hidden));
+        if (!fields.hidden) subject.focus();
+        return;
+      }
+      generate.disabled = true;
+      includeMessage.disabled = true;
+      status.textContent = "Drafting a reply…";
+      try {
+        const request = { type: item.type };
+        if (includeMessage.checked) request.message = item.message;
+        const draft = await api.post("/api/admin/inquiries/draft-reply", request);
+        hasDraft = true;
+        subject.value = draft.subject;
+        const firstName = item.name.trim().split(/\s+/)[0];
+        body.value = firstName ? `Hi ${firstName},\n\n${draft.body}` : draft.body;
+        updateEmailLink();
+        fields.hidden = false;
+        generate.setAttribute("aria-expanded", "true");
+        generate.textContent = "Edit draft";
+        status.textContent = "";
+        subject.focus();
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        generate.disabled = false;
+        includeMessage.disabled = hasDraft;
+      }
+    });
+  }
+
+  A.register("crm", {
+    title: "CRM",
+    render({ query, role }) {
+      const directory = query.get("tab") === "directory";
+      const view = inboxView(query);
+      const item = query.get("item");
+      const statusFilter = query.get("inboxStatus") || "";
+      return html`
+        <div class="page-head"><h1 class="page-title">CRM</h1></div>
+        <nav class="crm-tabs" aria-label="CRM">
+          <a href="#/crm" aria-current="${directory ? "false" : "page"}">Inquiries</a>
+          <a href="#/crm?tab=directory" aria-current="${directory ? "page" : "false"}">Contacts & Organizations</a>
+        </nav>
+        ${directory ? html`<section class="card crm-card live-crm" data-crm-directory aria-label="Contacts and organizations">
           <p class="small muted" role="status">Loading directory…</p>
           <div data-crm-directory-content></div>
-        </details>`;
+        </section>` : html`
+        <section class="card crm-card website-inbox" aria-label="Website inquiries">
+          ${item ? html`<a href="#/crm">Back to inquiries</a>` : html`
+          <div class="website-inbox__header">
+            <nav class="crm-tabs crm-tabs--views" aria-label="Inquiry views">
+              ${views.map(([id, label]) => html`<a href="#/crm?view=${id}" aria-current="${id === view ? "page" : "false"}">${label}</a>`)}
+            </nav>
+            ${role === "admin" ? html`<a class="btn btn--compact btn--outline" href="/api/admin/inquiries/export.csv?view=${view}" data-inquiry-export>Export CSV</a>` : ""}
+          </div>
+          <form class="inbox-controls" role="search" aria-label="Search and filter inquiries">
+            <label class="field"><span class="field__label">Search</span>
+              <input class="input" name="q" type="search" maxlength="255" value="${(query.get("inquiry") || "").slice(0, 255)}" placeholder="Name, email, or organization">
+            </label>
+            <label class="field"><span class="field__label">Assigned to</span>
+              <select class="select" name="owner">
+                ${options([["", "Everyone"], ["me", "Me"], ["unassigned", "Unassigned"]], "")}
+              </select>
+            </label>
+            <button type="submit" hidden>Apply filters</button>
+            <details class="inbox-more" ${statusFilter ? raw("open") : ""}><summary>More filters</summary>
+              <div>
+                <label class="field"><span class="field__label">Type</span><select class="select" name="type">${options([["", "All types"], ...types.map(type => [type, type])], "")}</select></label>
+                ${view === "all" ? html`<label class="field"><span class="field__label">Status</span><select class="select" name="status">${options([["", "All statuses"], ...["New", "Contacted", "In conversation", "Partner/Donor", "Closed"].map(status => [status, status])], statusFilter)}</select></label>` : ""}
+                <label class="field"><span class="field__label">Pillar</span><select class="select" name="pillar"><option value="">All pillars</option></select></label>
+              </div>
+            </details>
+          </form>`}
+          <p class="small muted website-inbox__status" role="status" data-inquiry-load-status></p>
+          <div class="website-inbox__list" data-inquiry-results></div>
+          <button type="button" class="btn btn--compact btn--outline" data-inquiry-more hidden>Load more</button>
+        </section>`}
+      `;
     },
-    mount: function (view, ctx) {
-      var panel = view.querySelector("[data-website-inquiries]");
-      var canEdit = ctx.can("edit");
-      var refresh = panel.querySelector("[data-inquiry-refresh]");
-      var older = panel.querySelector("[data-inquiry-older]");
-      var inquirySearch = panel.querySelector("[data-inquiry-search]");
-      var inquiryTerm = inquirySearch.elements.namedItem("q");
-      panel.dataset.search = inquiryTerm.value.trim();
-      var inquiryTimer;
-      function searchInquiries() {
-        clearTimeout(inquiryTimer);
-        if (!panel.isConnected) return;
-        panel.dataset.search = inquiryTerm.value.trim();
-        loadWebsiteInquiries(panel, canEdit);
-      }
-      inquirySearch.addEventListener("submit", function (event) {
-        event.preventDefault();
-        searchInquiries();
-      });
-      inquiryTerm.addEventListener("input", function () {
-        clearTimeout(inquiryTimer);
-        if (inquiryTerm.value.trim()) inquiryTimer = setTimeout(searchInquiries, 350);
-        else searchInquiries();
-      });
-      var filters = panel.querySelector("[data-inquiry-filters]");
-      filters.addEventListener("change", function () { loadWebsiteInquiries(panel, canEdit); });
-      refresh.addEventListener("click", function () { loadWebsiteInquiries(panel, canEdit); });
-      older.addEventListener("click", function () { loadWebsiteInquiries(panel, canEdit, older.dataset.before); });
-      loadWebsiteInquiries(panel, canEdit);
 
-      var directory = view.querySelector("[data-crm-directory]");
-      directory.addEventListener("toggle", function loadDirectory() {
-        if (!directory.open) return;
-        directory.removeEventListener("toggle", loadDirectory);
-        SRCA.crmLive.mountDirectory(directory, canEdit, ctx.role === "admin", function () {
-          loadWebsiteInquiries(panel, canEdit);
+    mount(page, ctx) {
+      const directory = page.querySelector("[data-crm-directory]");
+      const canEdit = ctx.can("edit");
+      if (directory) {
+        SRCA.crmLive.mountDirectory(directory, canEdit, ctx.role === "admin", () => {});
+        return;
+      }
+
+      const form = page.querySelector(".inbox-controls");
+      const results = page.querySelector("[data-inquiry-results]");
+      const feedback = page.querySelector("[data-inquiry-load-status]");
+      const more = page.querySelector("[data-inquiry-more]");
+      const exportLink = page.querySelector("[data-inquiry-export]");
+      const item = ctx.query.get("item");
+      const view = inboxView(ctx.query);
+      let request = 0, timer, cursor;
+
+      function filterParams() {
+        if (item) return new URLSearchParams({ id: item });
+        const params = new URLSearchParams({ view });
+        for (const [name, value] of new FormData(form)) if (value.trim()) params.set(name, value.trim());
+        return params;
+      }
+
+      async function load(before, reopenId) {
+        clearTimeout(timer);
+        const current = ++request;
+        const params = filterParams();
+        if (exportLink) exportLink.href = "/api/admin/inquiries/export.csv?" + params;
+        if (before) params.set("before", before);
+        else {
+          results.replaceChildren();
+          more.hidden = true;
+        }
+        more.disabled = true;
+        feedback.textContent = "Loading inquiries…";
+        try {
+          const data = await api.get("/api/admin/inquiries?" + params);
+          if (current !== request || !page.isConnected) return;
+          if (!before && data.inquiries.length && !item) {
+            results.innerHTML = '<div class="inbox-columns small muted" aria-hidden="true"><span>Name / organization</span><span>Status</span><span>Assigned to</span><span>Received</span></div>';
+          }
+          results.insertAdjacentHTML("beforeend", data.inquiries.map(record => inquiryRow(record, canEdit && data.draftReplyEnabled)).join(""));
+          const rows = data.inquiries.length ? [...results.querySelectorAll(".website-inquiry")].slice(-data.inquiries.length) : [];
+          rows.forEach((row, index) => {
+            const record = data.inquiries[index];
+            const id = record.id;
+            mountDraft(row, record);
+            SRCA.crmLive.mountFollowUp(row, canEdit, () => {
+              if (!item) load(undefined, id);
+              A.invalidateDashboard();
+              A.updateShell();
+            });
+            if (item || id === reopenId) row.open = true;
+            if (id === reopenId) row.querySelector("summary").focus();
+          });
+          if (reopenId && !data.inquiries.some(record => record.id === reopenId)) form.elements.q.focus();
+          feedback.textContent = data.inquiries.length || before ? "" : item ? "Inquiry unavailable."
+            : view === "all" || params.size > 1 ? "No inquiries match these filters."
+              : view === "overdue" ? "No overdue inquiries." : "No inquiries need a reply.";
+          cursor = data.next;
+          more.hidden = !cursor;
+        } catch {
+          if (current === request) {
+            feedback.textContent = "Could not load inquiries.";
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "btn btn--compact btn--outline";
+            retry.textContent = "Try again";
+            retry.addEventListener("click", () => load(before));
+            feedback.append(" ", retry);
+          }
+        } finally {
+          if (current === request) more.disabled = false;
+        }
+      }
+
+      if (form) {
+        form.addEventListener("submit", event => { event.preventDefault(); load(); });
+        form.addEventListener("change", event => { if (event.target.name !== "q") load(); });
+        form.elements.q.addEventListener("input", () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => { if (page.isConnected) load(); }, 300);
         });
-      });
+        api.get("/api/admin/crm/inquiry-filters").then(({ owners, pillars }) => {
+          form.elements.owner.insertAdjacentHTML("beforeend", options(owners.map(owner => [owner.id, owner.name]), "").join(""));
+          form.elements.pillar.insertAdjacentHTML("beforeend", options(pillars.map(pillar => [pillar.id, pillar.name]), "").join(""));
+        }).catch(() => {
+          const error = document.createElement("p");
+          error.className = "small muted";
+          error.textContent = "Could not load the staff and pillar filter options. Reload to try again.";
+          form.after(error);
+        });
+      }
+
+      more.addEventListener("click", () => load(cursor));
+      load();
     },
   });
 })();

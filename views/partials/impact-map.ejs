@@ -1,10 +1,27 @@
+<%#
+  Impact map page. Everything here comes from the database (lib/public-map.js):
+  public projects, grouped by community, with their map pins.
+
+  How it loads (built for slow connections):
+  - The list of communities and projects is plain HTML from the server, so it can be read
+    straight away, even before (or without) the map.
+  - The map itself (Leaflet + map images) is loaded by public-page.js only on this page,
+    and only once the map box is on screen. On a phone, someone who only reads the list
+    never downloads the map.
+  - The pins travel to the browser as JSON in the script tag below.
+%>
+<% const places = map ? map.communities : []; %>
 <section class="map-layout" aria-labelledby="communities-title" data-impact-map>
   <div class="map-panel">
-    <button type="button" class="btn btn--primary" data-load-map data-overview-label="<%= page.overviewMapButton %>" hidden><%= page.loadMapButton %></button>
-    <iframe hidden title="Map of SR&amp;C project communities in the Solomon Islands"
-      data-src="https://www.openstreetmap.org/export/embed.html?bbox=155.3%2C-12.8%2C169.9%2C-5.1&amp;layer=mapnik"
-      loading="lazy"></iframe>
-    <a href="https://www.openstreetmap.org/#map=6/-9.10/162.60"><%= page.openMapLink %></a>
+    <% if (places.length) { %>
+      <div class="impact-map" data-map role="region" aria-label="Map of SR&amp;C project communities in the Solomon Islands"
+        data-last-label="<%= page.lastReportLabel %>" data-none-label="<%= page.noReportsLabel %>" data-failed-label="<%= page.mapFailed %>">
+        <p class="impact-map__loading" data-map-loading><%= page.mapLoading %></p>
+      </div>
+      <button type="button" class="btn btn--outline impact-map__overview" data-map-overview hidden><%= page.overviewMapButton %></button>
+      <%# The pins for public-page.js. "<" is escaped so no project text can close the script tag. %>
+      <script type="application/json" data-map-data><%- JSON.stringify(places).replace(/</g, "\\u003c") %></script>
+    <% } %>
   </div>
   <div>
     <h2 class="section-title" id="communities-title"><%= page.listHeading %></h2>
@@ -12,14 +29,25 @@
       <p class="small"><%= page.populationLabel %> <strong><%= population.value.toLocaleString("en-US") %></strong>
         (<%= population.year %>, <a href="https://data.worldbank.org/indicator/SP.POP.TOTL?locations=SB">World Bank</a>).</p>
     <% } %>
+    <% if (!places.length) { %>
+      <p><%= map && map.unavailable ? page.mapUnavailable : page.mapEmpty %></p>
+    <% } %>
     <ul class="map-locations" role="list">
-      <% for (const place of data.impactLocations) { %>
+      <% places.forEach((place, i) => { %>
         <li>
-          <h3><a data-map-location data-lat="<%= place.center[0] %>" data-lng="<%= place.center[1] %>"
-            href="https://www.openstreetmap.org/?mlat=<%= place.center[0] %>&amp;mlon=<%= place.center[1] %>#map=12/<%= place.center.join('/') %>"><%= place.name %></a></h3>
-          <p><%= place.projects.join(" · ") %></p>
+          <h3><a data-map-location="<%= i %>"
+            href="https://www.openstreetmap.org/?mlat=<%= place.lat.toFixed(4) %>&amp;mlon=<%= place.lng.toFixed(4) %>#map=12/<%= place.lat.toFixed(4) %>/<%= place.lng.toFixed(4) %>"><%= place.place %></a></h3>
+          <ul class="map-projects" role="list">
+            <% for (const p of place.projects) { %>
+              <li>
+                <span class="map-projects__name"><%= p.name %></span>
+                <span class="map-projects__meta"><%= p.pillar %> · <%= p.status %></span>
+                <span class="map-projects__when"><%= p.lastReport ? page.lastReportLabel + " " + p.lastReport : page.noReportsLabel %></span>
+              </li>
+            <% } %>
+          </ul>
         </li>
-      <% } %>
+      <% }) %>
     </ul>
   </div>
 </section>

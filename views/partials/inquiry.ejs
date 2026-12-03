@@ -30,6 +30,9 @@
       <input name="consent" type="checkbox" required>
       I agree that SR&amp;C can contact me about this inquiry.
     </label>
+    <div class="inquiry__wide">
+      <a href="/privacy"><%= data.privacyLink %></a>
+    </div>
     <button class="btn btn--primary" type="submit">Send Inquiry</button>
   </form>
   <p data-inquiry-status role="status" aria-live="polite"></p>

@@ -40,6 +40,10 @@ app.use(express.static(path.join(__dirname, "public")));
 app.use("/vendor/three", express.static(path.join(__dirname, "node_modules/three/build"), { maxAge: "7d" }));
 // Its add-ons from the same install (the 3D-model loader and the decoder for compressed models).
 app.use("/vendor/three-addons", express.static(path.join(__dirname, "node_modules/three/examples/jsm"), { maxAge: "7d" }));
+// Leaflet (the Impact Map's map library) straight from its npm package: pinned by
+// package-lock.json, updated with npm like everything else, and no third-party CDN.
+// Cached for a day; the files only change when the package version does.
+app.use("/vendor/leaflet", express.static(path.join(__dirname, "node_modules", "leaflet", "dist"), { maxAge: "1d" }));
 
 /* ---------- Staff API (/api/...) ----------
    The admin site and field app are static pages that talk to these JSON routes. */

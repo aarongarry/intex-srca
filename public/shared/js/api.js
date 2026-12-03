@@ -36,6 +36,10 @@ SRCA.api = (function () {
         if (res.status === 401 && url.indexOf("/api/auth/") !== 0) {
           document.dispatchEvent(new CustomEvent("srca:signed-out"));
         }
+        // Admin must set up two-step sign-in first (REQUIRE_ADMIN_MFA): tell the app shell.
+        if (res.status === 403 && data.mfaSetupRequired) {
+          document.dispatchEvent(new CustomEvent("srca:mfa-required"));
+        }
         throw err;
       });
     }, function () {
