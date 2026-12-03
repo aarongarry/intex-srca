@@ -252,7 +252,7 @@ export function buildTurtle() {
 
   // ---- animation state
   let phase = 0, blinkAt = 2 + Math.random() * 3, blinkT = -1;
-  function update(dt, t, { speed = 0, rest = 0, lookUp = 0, droop = 0 }) {
+  function update(dt, t, { speed = 0, rest = 0, lookUp = 0, lookSide = 0, droop = 0 }) {
     phase += dt * (1.9 + Math.min(speed, 6) * .55) * (1 - rest * .85);
     const amp = 1 - rest;
     for (const f of flippers) {
@@ -276,7 +276,7 @@ export function buildTurtle() {
     const breathe = Math.sin(t * 1.1) * .012 * rest;
     body.scale.set(1 + breathe * .5, 1 + breathe, 1);
     headPivot.rotation.x = Math.sin(phase * .5) * .06 * amp + .16 * rest - lookUp * .5;   // negative = head up
-    headPivot.rotation.y = Math.sin(t * .37) * .12 * (1 - rest * .7);
+    headPivot.rotation.y = Math.sin(t * .37) * .12 * (1 - rest * .7) * (1 - lookUp * .6) + lookSide;   // + turns it to its left
 
     // Blinks while awake; eyes close as it falls asleep.
     if (blinkT < 0 && t > blinkAt) blinkT = 0;

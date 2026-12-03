@@ -7,11 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Solomon Rise &amp; Care Association (SR&amp;C)</title>
   <meta name="description" content="SR&amp;C helps families across the Solomon Islands with school, clean water and steady work.">
-  <meta name="theme-color" content="#F7F1E5">  <!-- matches the beige page the 3D islands start on -->
+  <meta name="theme-color" content="#F7F1E5">  <!-- matches the beige page (DESIGN.md) -->
   <link rel="icon" href="assets/logo/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 
-  <!-- Fonts: Young Serif (headlines) + Figtree (text). Preconnect saves a round trip. -->
+  <%# Fonts: Bricolage Grotesque (headings) + Atkinson Hyperlegible Next (text), from our own server.
+      Preloaded so the first view doesn't redraw in a fallback font a moment later. %>
+  <link rel="preload" href="/shared/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/shared/fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
   <%# The 3D home page's terrain, fetched early: it's the first thing the scene needs. %>
   <link rel="preload" as="fetch" href="/assets/terrain/solomons.bin.gz" crossorigin>
 
@@ -25,10 +28,10 @@
   <script src="<%= locals.siteDataSrc || "/js/site-data.js" %>" defer></script>
   <script src="js/main.js" defer></script>
   <%# The 3D library, from our own install (index.js serves node_modules/three/build at /vendor/three). %>
-  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js", "three/addons/": "/vendor/three-addons/" } }</script>
   <script type="module" src="/js/home3d/main.js"></script>
 </head>
-<body class="page-home">
+<body class="site page-home">
   <a class="skip-link" href="#main">Skip to content</a>
   <% if (locals.preview) { %>
     <%# Staff preview of a draft: clearly labelled so nobody mistakes it for the live site. %>
@@ -38,9 +41,23 @@
   <!-- Shared header is built by main.js from SRCA_DATA.nav, so every page gets the same one. -->
   <header class="site-header" data-site-header></header>
 
+  <%# The journey strand (styles.css 7b): a disc per stop down the left edge while the 3D runs.
+      Labels come from the stops' own headings (main.js); journey.js marks your place and moves you. %>
+  <nav class="strand-nav" data-journey>
+    <ol>
+      <li><button type="button" data-journey-stop="0"><span class="strand-nav__label" data-text="hero.mapLabel"></span></button></li>
+      <li><button type="button" data-journey-stop="1"><span class="strand-nav__label" data-text="pillars.title"></span></button></li>
+      <li><button type="button" data-journey-stop="2"><span class="strand-nav__label" data-text="results.title"></span></button></li>
+      <li><button type="button" data-journey-stop="3"><span class="strand-nav__label" data-text="story.heading"></span></button></li>
+      <li><button type="button" data-journey-stop="4"><span class="strand-nav__label" data-text="help.title"></span></button></li>
+      <li><button type="button" data-journey-stop="5"><span class="strand-nav__label" data-text="partners.title"></span></button></li>
+    </ol>
+  </nav>
+
   <!--
-    The 3D journey behind the whole page (public/js/home3d/, DESIGN.md section 6): the Solomon
-    Islands on the beige page, a zoom into a cloud, then the sea off Honiara down to the seabed.
+    The 3D journey behind the whole page (public/js/home3d/, DESIGN.md section 7): the Solomon
+    Islands in their sea from high above, one long fall down to the turtle floating off Honiara,
+    then down through the water to the seabed.
     Purely decorative, so hidden from screen readers; every word is in the HTML below.
     Without JavaScript, with reduced motion, or without 3D support, the page is a plain stacked
     page instead (styles.css, "Home: the 3D journey").
@@ -48,7 +65,6 @@
   <div class="home3d" aria-hidden="true">
     <canvas class="home3d__canvas"></canvas>
     <div class="home3d__zzz"></div>   <%# the sleeping turtle's Z's, kept over its mouth by home3d %>
-    <div class="home3d__white"></div>
   </div>
 
   <main id="main" tabindex="-1" class="journey">
@@ -59,67 +75,81 @@
         <p class="j-hero__map-title" data-text="hero.mapLabel"></p>
         <div class="j-hero__bottom">
           <h1 class="j-hero__title" id="hero-title" data-hero-title></h1>
+          <p class="j-hero__sub" data-text="hero.subhead"></p>
           <a class="btn btn--primary" href="#help" data-text="hero.cta"></a>
         </div>
       </div>
     </section>
-    <%# Travel: empty scroll distance where the camera flies toward Guadalcanal. %>
+    <%# Travel: empty scroll distance where the camera falls from high above the islands, past the
+        clouds, down to the turtle floating in the sea off Honiara. %>
     <div class="j-gap j-gap--fly" aria-hidden="true"></div>
 
     <!--
-      2. Stop 1, the cloud: a beige rectangle rises from the bottom and stops in the middle of the
-      screen, then its four slides move sideways as you scroll: What We Do, then Education, Basic
-      Needs and Job Creation (home3d sets this section's height to fit the slides). Each stop has a
-      sticky, screen-high inner part: while it's stuck, the 3D holds still so you can read.
+      2. Stop 1, the surface off Honiara: a row of banners above the sea, one screen apart (beige for
+      What We Do, green for the results). Scrolling slides the row along a banner at a time (the camera
+      circles the turtle with it, and the turtle turns to look at each new one): What We Do and its
+      three areas of work, then the results. home3d sets this stop's height to fit the row. The two sections share the one row, so each keeps
+      its own heading; on the stacked page (no 3D) they're simply one after the other.
+      Each .j-slot is one banner's place in the row.
     -->
-    <section class="j-stop j-cloud" data-seg="cloud" aria-labelledby="pillars-title">
+    <div class="j-stop j-surface" data-seg="surface">
       <div class="j-stop__inner">
-        <div class="j-strip">
-          <div class="j-strip__track">
-            <div class="j-strip__intro">
-              <h2 class="j-title" id="pillars-title" data-text="pillars.title"></h2>
-              <p class="j-intro" data-text="pillars.intro"></p>
-              <span class="j-strip__photo"><img data-pillars-image alt="" loading="lazy" decoding="async"></span>
+        <div class="j-row" data-row>
+          <section class="j-row__group j-pillars" aria-labelledby="pillars-title">
+            <div class="j-slot">
+              <div class="j-pillars__intro">
+                <h2 class="j-title" id="pillars-title" data-text="pillars.title"></h2>
+                <p class="j-intro" data-text="pillars.intro"></p>
+                <%# The photo is filled in here (not only by main.js), so it starts loading at once and shows without JS. %>
+                <% const pImg = data.pillars && data.pillars.image, pSet = pImg && photoSrcset(pImg); %>
+                <span class="j-pillars__photo"><img data-pillars-image<% if (pImg && pImg.src) { %> src="<%= pImg.src %>"<% if (pSet) { %> srcset="<%= pSet %>" sizes="(min-width: 700px) 520px, 90vw"<% } %> width="<%= pImg.width %>" height="<%= pImg.height %>"<% } %> alt="<%= (pImg && pImg.alt) || "" %>" loading="lazy" decoding="async"></span>
+              </div>
             </div>
-            <ul class="j-strip__list" data-pillars role="list"></ul>
-          </div>
-        </div>
-      </div>
-    </section>
-    <div class="j-gap j-gap--emerge" aria-hidden="true"></div>
+            <ul class="j-pillars__list" data-pillars role="list"></ul>
+          </section>
 
-    <!-- 3. Stop 2, the surface off Honiara: the turtle looks up at the results above the island. -->
-    <section class="j-stop j-surface" data-seg="surface" aria-labelledby="results-title">
-      <div class="j-stop__inner">
-        <div class="j-banner j-results">
-          <h2 class="j-title" id="results-title" data-text="results.title"></h2>
-          <p class="j-intro" data-text="results.intro"></p>
-          <% if (impact.items.length) { %>
-            <ul class="results__list" data-results role="list">
-              <% for (const [i, result] of impact.items.entries()) { %>
-                <li class="result reveal" data-value="<%= result.value %>" style="--i:<%= i %>">
-                  <p class="result__number">
-                    <span class="result__final"><%= result.value.toLocaleString("en-US") %></span>
-                    <span class="result__count" aria-hidden="true">0</span>
+          <section class="j-row__group" aria-labelledby="results-title">
+            <div class="j-slot">
+              <div class="j-banner j-results">
+                <h2 class="j-title" id="results-title" data-text="results.title"></h2>
+                <p class="j-intro" data-text="results.intro"></p>
+                <% if (impact.items.length) { %>
+                  <ul class="results__list" data-results role="list">
+                    <% for (const [i, result] of impact.items.entries()) { %>
+                      <li class="result reveal" data-value="<%= result.value %>" style="--i:<%= i %>">
+                        <p class="result__number">
+                          <span class="result__final"><%= result.value.toLocaleString("en-US") %></span>
+                          <span class="result__count" aria-hidden="true">0</span>
+                        </p>
+                        <p class="result__label"><%= result.label %></p>
+                      </li>
+                    <% } %>
+                  </ul>
+                  <%# One footnote for all the numbers (the date used to repeat under each one): the latest approved
+                      report, and the key to the strands of discs (main.js fills it in once it has drawn them). %>
+                  <% const latest = impact.items.reduce((a, r) => (r.asOf > a.asOf ? r : a), impact.items[0]); %>
+                  <% const [asOfBefore, asOfAfter = ""] = String(data.results.asOf || "{date}").split("{date}"); %>
+                  <p class="results__foot">
+                    <span class="results__asof"><%= asOfBefore %><time datetime="<%= latest.asOf %>"><%= latest.dateLabel %></time><%= asOfAfter %></span>
+                    <span class="results__key" data-strand-key aria-hidden="true" hidden></span>
                   </p>
-                  <p class="result__label"><%= result.label %></p>
-                  <p class="result__asof">Live total · Latest approved report date: <time datetime="<%= result.asOf %>"><%= result.dateLabel %></time></p>
-                </li>
-              <% } %>
-            </ul>
-          <% } else { %>
-            <p><%= impact.unavailable ? data.results.unavailable : data.results.empty %></p>
-          <% } %>
+                <% } else { %>
+                  <p><%= impact.unavailable ? data.results.unavailable : data.results.empty %></p>
+                <% } %>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
-    </section>
+    </div>
     <div class="j-gap j-gap--dive" aria-hidden="true"></div>
 
-    <!-- 4. Stop 3, about 20 m down: the Clean Water banner floats up; the turtle swims behind it. -->
+    <!-- 3. Stop 2, about 20 m down: the Clean Water banner floats up; the turtle swims behind it. -->
     <section class="j-stop j-clean" data-seg="clean" aria-labelledby="story-title">
       <div class="j-stop__inner">
         <div class="j-banner j-story">
-          <span class="j-story__photo"><img data-story-image alt="" width="1600" height="1200" loading="lazy" decoding="async"></span>
+          <% const sImg = data.story && data.story.image, sSet = sImg && photoSrcset(sImg); %>
+          <span class="j-story__photo"><img data-story-image<% if (sImg && sImg.src) { %> src="<%= sImg.src %>"<% if (sSet) { %> srcset="<%= sSet %>" sizes="(min-width: 800px) 500px, 90vw"<% } %> width="<%= sImg.width %>" height="<%= sImg.height %>"<% } else { %> width="1600" height="1200"<% } %> alt="<%= (sImg && sImg.alt) || "" %>" loading="lazy" decoding="async"></span>
           <div class="j-story__text">
             <h2 class="j-title" id="story-title" data-text="story.heading"></h2>
             <p class="j-intro" data-text="story.body"></p>
@@ -131,7 +161,7 @@
     </section>
     <div class="j-gap j-gap--deeper" aria-hidden="true"></div>
 
-    <!-- 5. Stop 4, about 30 m down: How You Can Help. Target of the Get Involved button. -->
+    <!-- 4. Stop 3, about 30 m down: How You Can Help. Target of the hero's Ways to Help button. -->
     <section class="j-stop j-help" id="help" data-seg="help" aria-labelledby="help-title">
       <div class="j-stop__inner">
         <div class="j-help__head">
@@ -143,7 +173,7 @@
     </section>
     <div class="j-gap j-gap--down" aria-hidden="true"></div>
 
-    <!-- 6. Stop 5, the seabed: the partners, beside the sleeping turtle. -->
+    <!-- 5. Stop 4, the seabed: the partners, beside the sleeping turtle. -->
     <section class="j-stop j-seabed" data-seg="seabed" aria-labelledby="partners-title">
       <div class="j-stop__inner">
         <div class="j-partners">
@@ -154,12 +184,13 @@
     </section>
   </main>
 
-  <!-- Shared footer, built by main.js. On the home page it's beige, and its top edge is the seabed. -->
+  <!-- Shared footer, built by main.js. On the home page it's beige while the 3D runs, and its top edge is the seabed. -->
   <footer class="site-footer site-footer--home" data-site-footer></footer>
 
   <!-- Templates: the HTML shape of repeated items. main.js clones them and fills in text from SRCA_DATA. -->
+  <%# Each area of work is a banner of its own in the row above the sea (.j-slot: its place in the row). %>
   <template id="tpl-pillar">
-    <li class="pillar">
+    <li class="pillar j-slot">
       <a class="pillar__link" href="">
         <span class="pillar__photo"><img alt="" loading="lazy" decoding="async"></span>
         <h3 class="pillar__title"></h3>

@@ -4,8 +4,8 @@
   1. Render: builds the shared header/footer and fills every section from
      window.SRCA_DATA (js/data.js). Text is always set with textContent, never
      innerHTML, so content coming from a future database can't inject markup.
-  2. Interact: phone menu, sticky-header shadow (not on the home page: its see-through bar is run
-     by the 3D journey in js/home3d/).
+  2. Interact: phone menu, sticky-header shadow (on the home page only without the 3D: while the
+     3D journey runs, its see-through bar is run by js/home3d/).
   3. Animate: scroll reveals and the result count-up. Both are skipped when the visitor prefers
      reduced motion; then everything simply shows. The home page's 3D journey lives in js/home3d/.
 
@@ -19,6 +19,9 @@
   if (!D) return; // data.js failed to load: leave the static page as it is rather than throw
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // iPhone Safari only shows :active (the pressed look on buttons and cards) once the page listens
+  // for touches; an empty listener is enough.
+  document.addEventListener("touchstart", function () {}, { passive: true });
   // Animations in CSS are opt-in through this class, so no-JS and reduced-motion visitors see a still page.
   if (!reduceMotion) document.documentElement.classList.add("motion-ok");
 
@@ -182,6 +185,23 @@
     setUpMenu(toggle, menu);
   }
 
+  // A credit line where [text](https://…) becomes a link. It's built from text nodes and <a>
+  // elements (never innerHTML), so edited text can't inject markup; only http(s) addresses link.
+  function creditLine(text, className) {
+    var p = el("p", className);
+    var re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) p.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var a = el("a", null, m[1]);
+      a.href = m[2];
+      a.rel = "noopener";
+      p.appendChild(a);
+      last = re.lastIndex;
+    }
+    if (last < text.length) p.appendChild(document.createTextNode(text.slice(last)));
+    return p;
+  }
+
   function renderFooter() {
     var footer = document.querySelector("[data-site-footer]");
     if (!footer) return;
@@ -221,8 +241,13 @@
     var bottom = el("div", "footer__bottom");
     bottom.appendChild(el("p", null, D.org.legal));
     bottom.appendChild(el("p", null, D.footer.photoCredit));
-    // The terrain data's licence requires this credit wherever the 3D islands are shown.
-    if (document.body.classList.contains("page-home") && D.footer.mapCredit) bottom.appendChild(el("p", "footer__map-credit", D.footer.mapCredit));
+    // The 3D home page's credits: its map data, 3D turtle, water and clouds are used under licences that require them.
+    if (document.body.classList.contains("page-home")) {
+      if (D.footer.mapCredit) bottom.appendChild(creditLine(D.footer.mapCredit, "footer__credit"));
+      if (D.footer.modelCredit) bottom.appendChild(creditLine(D.footer.modelCredit, "footer__credit"));
+      if (D.footer.waveCredit) bottom.appendChild(creditLine(D.footer.waveCredit, "footer__credit"));
+      if (D.footer.cloudCredit) bottom.appendChild(creditLine(D.footer.cloudCredit, "footer__credit"));
+    }
     wrap.appendChild(bottom);
 
     footer.appendChild(wrap);
@@ -243,6 +268,98 @@
   function renderHero() {
     var title = document.querySelector("[data-hero-title]");
     if (title) title.textContent = D.hero.headline;
+    // The journey strand's name for screen readers (its buttons are named by their stops' headings).
+    var journey = document.querySelector("[data-journey]");
+    if (journey && D.journey) journey.setAttribute("aria-label", D.journey.label);
+  }
+
+  /* The counting strand (DESIGN.md, "Public world"): each result drawn as a strand of shell-money discs.
+     Every strand in the banner uses the same disc (1, 10 or 100 of what it counts: whichever keeps the
+     longest strand to 100 discs or fewer), so a longer strand always means a bigger number; one key
+     under the numbers says what a disc is worth. The discs lie in rows that turn back on themselves
+     like a coiled strand; every tenth disc is shell white, so tens can be counted at a glance, and the
+     two ends are black clasps. Drawn in SVG, hidden from screen readers (the number above says it all). */
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var STRAND = { perRow: 20, pitch: 10, rowGap: 11, r: 3.6 };
+  function strandUnit(value) {
+    var unit = 1;
+    while (Math.ceil(value / unit) > 100) unit *= 10;
+    return unit;
+  }
+  function buildStrands() {
+    var results = [].slice.call(document.querySelectorAll(".result[data-value]"));
+    var biggest = results.reduce(function (m, r) { return Math.max(m, Number(r.getAttribute("data-value")) || 0); }, 0);
+    if (!(biggest > 0)) return;
+    var unit = strandUnit(biggest);
+    results.forEach(function (result) {
+      var value = Number(result.getAttribute("data-value"));
+      if (!(value > 0) || result.querySelector(".result__strand")) return;
+      // Rounded to the nearest disc, but never none: a small number still gets its one disc.
+      var count = Math.max(1, Math.round(value / unit));
+      var rows = Math.ceil(count / STRAND.perRow), p = STRAND.pitch, g = STRAND.rowGap;
+      var width = (STRAND.perRow - 1) * p + 2 * (g / 2 + STRAND.r) + 2, x0 = g / 2 + STRAND.r + 1;
+      var svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", "result__strand");
+      svg.setAttribute("viewBox", "0 0 " + width.toFixed(1) + " " + (rows * g + 2).toFixed(1));
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("focusable", "false");
+      var points = [], d = "";
+      for (var k = 0; k < count; k++) {
+        var row = Math.floor(k / STRAND.perRow), col = k % STRAND.perRow;
+        if (row % 2) col = STRAND.perRow - 1 - col;              // every other row runs back
+        points.push([x0 + col * p, 1 + g / 2 + row * g]);
+      }
+      // The string: straight along each row, a half-turn at the row's end.
+      points.forEach(function (pt, k) {
+        if (k === 0) { d = "M" + pt[0] + " " + pt[1]; return; }
+        var prev = points[k - 1];
+        if (pt[1] !== prev[1]) d += " A" + g / 2 + " " + g / 2 + " 0 0 " + (prev[0] > x0 ? 1 : 0) + " " + pt[0] + " " + pt[1];
+        else d += " L" + pt[0] + " " + pt[1];
+      });
+      var string = document.createElementNS(SVG_NS, "path");
+      string.setAttribute("class", "strand__string");
+      string.setAttribute("d", d);
+      svg.appendChild(string);
+      points.forEach(function (pt, k) {
+        var disc = document.createElementNS(SVG_NS, "circle");
+        var kind = k === 0 || k === count - 1 ? " strand__disc--clasp" : (k + 1) % 10 === 0 ? " strand__disc--white" : "";
+        disc.setAttribute("class", "strand__disc" + kind);
+        disc.setAttribute("cx", pt[0]); disc.setAttribute("cy", pt[1]); disc.setAttribute("r", STRAND.r);
+        svg.appendChild(disc);
+      });
+      var label = result.querySelector(".result__label");
+      result.insertBefore(svg, label ? label.nextSibling : null);
+      result._strand = { unit: unit, value: value, discs: svg.querySelectorAll(".strand__disc"), shown: count };
+    });
+    // The key: a single disc, then what it stands for.
+    var key = document.querySelector("[data-strand-key]");
+    if (key && D.results.discKey) {
+      key.innerHTML = '<svg viewBox="0 0 10 10" width="10" height="10" focusable="false"><circle cx="5" cy="5" r="4" /></svg>';
+      key.appendChild(document.createTextNode(String(D.results.discKey).replace("{n}", formatNumber(unit))));
+      key.hidden = false;
+    }
+  }
+  // Show the discs for a count part-way up (the count-ups call this every frame), so the strand
+  // threads on as the number climbs. Shared with the 3D page's count-up in public/js/home3d/journey.js.
+  function showStrand(result, n) {
+    var s = result && result._strand;
+    if (!s) return;
+    var want = n >= s.value ? s.discs.length : Math.min(s.discs.length, Math.round(n / s.unit));
+    if (want === s.shown) return;
+    for (var k = 0; k < s.discs.length; k++) s.discs[k].classList.toggle("is-unstrung", k >= want);
+    s.shown = want;
+  }
+  window.SRCA_STRANDS = { show: showStrand };
+
+  // The inquiry form picks its topic from the address (?topic=Donor), so a "Support…" or "Ask About
+  // Giving" link lands on the form ready to send.
+  function presetInquiryTopic() {
+    var select = document.querySelector("[data-inquiry-form] select[name=topic]");
+    var topic = new URLSearchParams(location.search).get("topic");
+    if (!select || !topic) return;
+    for (var i = 0; i < select.options.length; i++) {
+      if (select.options[i].value === topic || select.options[i].text === topic) { select.selectedIndex = i; break; }
+    }
   }
 
   function renderPillars() {
@@ -253,14 +370,15 @@
       var li = tpl.content.firstElementChild.cloneNode(true);
       li.style.setProperty("--i", i);
       li.querySelector("a").href = pageUrl(p.key);
-      setImage(li.querySelector("img"), p.image);
+      // About half a banner wide above the sea (a third of the row on the stacked page); full width on phones.
+      setImage(li.querySelector("img"), p.image, "(min-width: 700px) 520px, 90vw");
       li.querySelector(".pillar__title").textContent = p.title;
       li.querySelector(".pillar__line").textContent = p.line;
       li.querySelector(".pillar__more").textContent = p.linkText; // specific label, e.g. "Our Education Work"
       list.appendChild(li);
     });
-    // The photo beside "What We Do" at the start of the strip (about a third of the screen wide).
-    setImage(document.querySelector("[data-pillars-image]"), D.pillars.image, "(min-width: 700px) 36vw, 78vw");
+    // The photo beside "What We Do" on the first banner above the sea (about half the banner).
+    setImage(document.querySelector("[data-pillars-image]"), D.pillars.image, "(min-width: 700px) 520px, 90vw");
   }
 
   function renderStory() {
@@ -321,7 +439,7 @@
       label.textContent = "Menu";
       document.body.classList.remove("menu-open");
       // Wait for the fade-out before hiding (instantly if reduced motion).
-      setTimeout(function () { if (toggle.getAttribute("aria-expanded") === "false") menu.hidden = true; }, reduceMotion ? 0 : 300);
+      setTimeout(function () { if (toggle.getAttribute("aria-expanded") === "false") menu.hidden = true; }, reduceMotion ? 0 : 200);
       if (returnFocus) toggle.focus();
     }
 
@@ -353,11 +471,11 @@
   }
 
   // Adds .is-scrolled (paper background + shadow) to the header as soon as you scroll.
-  // Not on the home page: there the bar stays see-through all the way down, and public/js/home3d
-  // switches its text between green and beige depending on what's behind it.
+  // The home page only shows it in still mode (styles.css): while the 3D runs, the bar stays
+  // see-through and public/js/home3d switches its text between dark and white for what's behind it.
   function setUpHeaderShadow() {
     var header = document.querySelector(".site-header");
-    if (!header || document.body.classList.contains("page-home")) return;
+    if (!header) return;
     function update() { header.classList.toggle("is-scrolled", window.scrollY > 8); }
     window.addEventListener("scroll", update, { passive: true });
     update();
@@ -390,11 +508,11 @@
     if (!list || reduceMotion || !("IntersectionObserver" in window)) return; // numbers already show their final value
 
     var results = list.querySelectorAll(".result");
-    results.forEach(function (r) { r.classList.add("is-counting"); });
+    results.forEach(function (r) { r.classList.add("is-counting"); showStrand(r, 0); });
 
     var io = new IntersectionObserver(function (entries) {
       if (!entries[0].isIntersecting) return;
-      // The 3D home page counts these itself, when its results banner has risen into place.
+      // The 3D home page counts these itself, as its results banner slides in above the sea.
       if (document.documentElement.classList.contains("home3d-live")) return;
       io.disconnect();
       results.forEach(function (r, i) {
@@ -408,6 +526,7 @@
           var p = Math.min(Math.max((t - start) / duration, 0), 1);
           var eased = 1 - Math.pow(1 - p, 3); // ease-out: fast start, gentle landing on the real number
           out.textContent = formatNumber(target * eased);
+          showStrand(r, target * eased);
           if (p < 1) requestAnimationFrame(frame);
           else r.classList.remove("is-counting");
         }
@@ -424,6 +543,8 @@
   renderFooter();
   fillTextBindings();
   renderHero();
+  buildStrands();
+  presetInquiryTopic();
   renderPillars();
   renderStory();
   renderHelp();

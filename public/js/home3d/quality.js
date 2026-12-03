@@ -1,4 +1,4 @@
-// How much 3D this device gets (DESIGN.md section 6, fallbacks):
+// How much 3D this device gets (DESIGN.md section 7, fallbacks):
 //   0 = still mode: no 3D at all, the plain stacked page (reduced motion, no WebGL 2, or too slow)
 //   1 = light: the same journey with fewer, simpler things (phones and modest machines)
 //   2 = full

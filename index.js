@@ -38,6 +38,8 @@ app.use(express.static(path.join(__dirname, "public")));
 // version) instead of a third-party CDN, so the live site never depends on another website.
 // Cached for a week: the file only changes when we upgrade the pinned version.
 app.use("/vendor/three", express.static(path.join(__dirname, "node_modules/three/build"), { maxAge: "7d" }));
+// Its add-ons from the same install (the 3D-model loader and the decoder for compressed models).
+app.use("/vendor/three-addons", express.static(path.join(__dirname, "node_modules/three/examples/jsm"), { maxAge: "7d" }));
 
 /* ---------- Staff API (/api/...) ----------
    The admin site and field app are static pages that talk to these JSON routes. */
