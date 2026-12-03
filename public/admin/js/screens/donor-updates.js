@@ -16,7 +16,7 @@
           <section class="card du-controls">
             <div>
               <strong data-subscriber-count>Loading audience…</strong>
-              <p class="small muted">Send the reviewed draft through your email marketing service so recipients can unsubscribe. Keep existing unsubscribes when importing the list.</p>
+              <p class="small muted">Use an email marketing service to manage unsubscribes for recurring newsletters.</p>
             </div>
             ${ctx.can("export") ? html`<a class="btn btn--compact btn--outline" data-export-audience hidden href="/api/admin/newsletter/subscribers.csv">Export subscriber CSV</a>` : ""}
           </section>
@@ -31,7 +31,10 @@
             <div data-newsletter-fields hidden>
               <label class="field"><span class="field__label">Subject</span><input class="input" name="subject" maxlength="200"></label>
               <label class="field"><span class="field__label">Message</span><textarea class="input" name="body" rows="12" maxlength="3000"></textarea></label>
-              <div class="btn-row"><button type="button" class="btn btn--compact btn--outline" data-download-draft>Download draft</button></div>
+              <div class="btn-row">
+                ${ctx.can("export") ? html`<button type="button" class="btn btn--compact btn--primary" data-open-email>Open in email</button>` : ""}
+                <button type="button" class="btn btn--compact btn--outline" data-download-draft>Download draft</button>
+              </div>
             </div>
           </section>` : html`<p class="card">Newsletter drafting is available to Admins and Editors.</p>`}`;
     },
@@ -74,6 +77,42 @@
           status.textContent = error.message;
         } finally {
           generate.disabled = false;
+        }
+      });
+
+      const openEmail = fields.querySelector("[data-open-email]");
+      openEmail?.addEventListener("click", async () => {
+        const emailSubject = subject.value.trim().replace(/[\r\n]+/g, " ");
+        const emailBody = body.value.trim();
+        if (!emailSubject || !emailBody) {
+          status.textContent = "Enter a subject and message before opening email.";
+          return;
+        }
+        openEmail.disabled = true;
+        try {
+          const { recipients } = await api.get("/api/admin/newsletter/recipients");
+          if (!recipients.length) {
+            status.textContent = "No subscribers have opted in yet.";
+            return;
+          }
+          // Addresses that use delimiters can be split by mail clients after URL decoding.
+          if (recipients.some(email => !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email))) {
+            status.textContent = "A subscriber address needs review. Export the subscriber CSV to check the list.";
+            return;
+          }
+          const bcc = recipients.map(encodeURIComponent).join(",");
+          const link = `mailto:?bcc=${bcc}&subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody.replace(/\r?\n/g, "\r\n"))}`;
+          // Some mail clients truncate long links. Keep every recipient in the CSV fallback.
+          if (link.length > 8000) {
+            status.textContent = "This draft is too large to open by link. Download the draft and export the subscriber CSV.";
+            return;
+          }
+          status.textContent = "Check that your email app placed every subscriber in BCC before sending.";
+          window.location.href = link;
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          openEmail.disabled = false;
         }
       });
 
