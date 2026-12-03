@@ -246,7 +246,7 @@ router.get("/inquiries/:id/follow-up", async (req, res) => {
 router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
   const id = req.params.id;
   const { status, ownerId, pillarIds, triage } = req.body || {};
-  if (!statuses.includes(status) || (ownerId !== null && !positiveId(ownerId)) ||
+  if ((status !== undefined && !statuses.includes(status)) || (ownerId !== null && !positiveId(ownerId)) ||
       !Array.isArray(pillarIds) || pillarIds.length > 10 || !pillarIds.every(positiveId)) {
     throw problem(400, "Choose a valid status, owner, and pillars.");
   }
@@ -264,12 +264,14 @@ router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
     }
     const pillars = await trx("pillars").whereIn("pillar_id", selected).forKeyShare().pluck("pillar_id");
     if (pillars.length !== selected.length) throw problem(400, "Choose a valid pillar.");
-    await findInquiry(trx, id).update({
-      status, owner_user_id: ownerId,
-      // Staff replies sent outside the app are recorded when staff mark the message contacted.
-      marked_responded_at: status === "New" ? null : status === "Closed"
-        ? trx.ref("marked_responded_at") : trx.raw("coalesce(marked_responded_at, now())"),
-    });
+    const changes = { owner_user_id: ownerId };
+    // Status is only sent when staff choose a different one. An assignment
+    // from a stale tab must not overwrite someone else's contact decision.
+    if (status !== undefined) {
+      changes.status = status;
+      if (status !== "Closed") changes.marked_responded_at = status === "New" ? null : trx.raw("coalesce(marked_responded_at, now())");
+    }
+    await findInquiry(trx, id).update(changes);
     await trx("inquiry_pillars").where("inquiry_id", id).whereNotIn("pillar_id", selected).del();
     if (selected.length) {
       await trx("inquiry_pillars").insert(selected.map(pillarId => ({ inquiry_id: id, pillar_id: pillarId })))
@@ -284,6 +286,30 @@ router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
   // After the commit, so nobody is emailed about a change that was rolled back. Not awaited.
   if (!corrected?.spam && ownerId !== null && Number(ownerId) !== previousOwner) notifyAssigned(id, ownerId, req.user.id);
   res.json({ saved: true });
+});
+
+router.put("/inquiries/:id/contacted", edit, async (req, res) => {
+  const id = req.params.id;
+  const contacted = req.body?.contacted;
+  if (typeof contacted !== "boolean") throw problem(400, "Choose whether the inquiry was contacted.");
+  await db.transaction(async trx => {
+    const inquiry = await findInquiry(trx, id).forUpdate().first("status", "is_spam", "marked_responded_at");
+    if (!inquiry) throw problem(404, "Inquiry not found.");
+    if (inquiry.is_spam || !["New", "Contacted"].includes(inquiry.status)) {
+      throw problem(409, "This inquiry's status has changed. Refresh the inbox and try again.");
+    }
+    if (!contacted && await trx("inquiry_replies").where({ inquiry_id: id, is_auto_reply: false })
+      .whereNotNull("sent_at").first("reply_id")) {
+      throw problem(409, "A sent reply is already recorded for this inquiry.");
+    }
+    const status = contacted ? "Contacted" : "New";
+    if (inquiry.status === status && Boolean(inquiry.marked_responded_at) === contacted) return;
+    await findInquiry(trx, id).update({
+      status, marked_responded_at: contacted ? trx.raw("coalesce(marked_responded_at, now())") : null,
+    });
+    await audit(trx, req, "update", "inquiries", id, { status, contacted });
+  });
+  res.json({ contacted });
 });
 
 router.get("/triage-accuracy", async (req, res) => {

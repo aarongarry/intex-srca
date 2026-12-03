@@ -176,7 +176,7 @@
             </select>
           </label>
           ${inquiry ? html`
-            <p class="small muted live-crm__actions">After sending your reply by email, set the status to Contacted.</p>
+            <p class="small muted live-crm__actions">Assigning this inquiry keeps it in Needs reply. Mark it contacted after you reply.</p>
             <fieldset class="live-crm__actions inbox-pillars"><legend>Pillars</legend>
               ${pillars.map(pillar => html`<label><input name="pillarIds" type="checkbox" value="${pillar.id}" ${selectedPillars.includes(pillar.id) ? raw("checked") : ""}> ${pillar.name}</label>`)}
             </fieldset>` : ""}
@@ -202,8 +202,10 @@
     const content = panel.querySelector("[data-crm-follow-up-content]");
     const summary = inquiry.querySelector("[data-crm-triage-summary]");
     const path = base + "/" + recordType + "/" + panel.dataset.crmFollowUp;
+    let originalStatus;
     async function load(message) {
       const data = await api.get(path + "/follow-up");
+      originalStatus = (data.inquiry || data.organization).status;
       content.innerHTML = followUp(canEdit, data);
       if (summary) summary.innerHTML = triageSummary(canEdit, data);
       const apply = summary?.querySelector("[data-apply-suggestion]");
@@ -236,7 +238,8 @@
           await api.post(path + "/notes", values);
           form.reset();
         } else {
-          const update = { status: values.status, ownerId: values.ownerId || null, pillarIds: data.getAll("pillarIds") };
+          const update = { ownerId: values.ownerId || null, pillarIds: data.getAll("pillarIds") };
+          if (recordType !== "inquiries" || values.status !== originalStatus) update.status = values.status;
           if (data.has("spam")) {
             update.triage = { type: values.type, pillar: values.pillar || null, value: values.value, spam: values.spam === "true" };
           }

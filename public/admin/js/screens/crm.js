@@ -17,7 +17,8 @@
     return views.some(([id]) => id === query.get("view")) ? query.get("view") : (query.has("inquiry") || query.has("inboxStatus")) ? "all" : "needs-reply";
   }
 
-  function inquiryRow(item, canDraft, canDelete) {
+  function inquiryRow(item, canDraft, canDelete, canEdit) {
+    const canToggleContacted = canEdit && !item.confirmedSpam && ["New", "Contacted"].includes(item.status);
     return html`<details class="website-inquiry">
       <summary>
         <span class="website-inquiry__sender"><strong>${item.name.trim()}</strong>${item.organization ? html`<small>${item.organization}</small>` : ""}</span>
@@ -26,13 +27,17 @@
         <span class="small muted">${date(item.received)}</span>
       </summary>
       <div class="website-inquiry__detail">
-        <p class="small muted">${item.type} · ${item.email}</p>
-        <p class="website-inquiry__message">${item.message}</p>
+        <section class="website-inquiry__message-card" aria-label="Inquiry message">
+          <p class="website-inquiry__message">${item.message}</p>
+          <p class="website-inquiry__message-meta small muted">${item.type} · ${item.email}</p>
+        </section>
         <div data-crm-triage-summary></div>
         ${!item.confirmedSpam ? html`<div class="inquiry-reply-actions">
           <a class="btn btn--compact btn--outline" href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
+          ${canToggleContacted ? html`<button type="button" class="btn btn--compact ${item.status === "New" ? "btn--primary" : "btn--outline"}" data-toggle-contacted>${item.status === "New" ? "Mark contacted" : "Move back to Needs reply"}</button>` : ""}
           ${canDraft ? html`<button type="button" class="btn btn--compact btn--outline" data-generate-draft aria-controls="reply-draft-${item.id}" aria-expanded="false">Draft email with AI</button>` : ""}
         </div>` : ""}
+        ${canToggleContacted ? html`<p class="small muted" role="status" data-contacted-status></p>` : ""}
         ${canDraft && !item.confirmedSpam ? html`
           <label class="inquiry-draft-option small"><input type="checkbox" data-include-inquiry-message> Include inquiry message in request to Gemini</label>
           <p class="small muted" role="status" data-draft-status></p>
@@ -228,12 +233,27 @@
             results.innerHTML = '<div class="inbox-columns small muted" aria-hidden="true"><span>Name / organization</span><span>Status</span><span>Assigned to</span><span>Received</span></div>';
           }
           results.insertAdjacentHTML("beforeend", data.inquiries.map(record => inquiryRow(record, canEdit && data.draftReplyEnabled,
-            ctx.role === "admin" && view === "spam" && (record.confirmedSpam || record.suspectedSpam))).join(""));
+            ctx.role === "admin" && view === "spam" && (record.confirmedSpam || record.suspectedSpam), canEdit)).join(""));
           const rows = data.inquiries.length ? [...results.querySelectorAll(".website-inquiry")].slice(-data.inquiries.length) : [];
           rows.forEach((row, index) => {
             const record = data.inquiries[index];
             const id = record.id;
             mountDraft(row, record);
+            const toggle = row.querySelector("[data-toggle-contacted]");
+            toggle?.addEventListener("click", async () => {
+              toggle.disabled = true;
+              const contacted = record.status === "New";
+              try {
+                await api.put("/api/admin/crm/inquiries/" + id + "/contacted", { contacted });
+                A.toast(contacted ? "Marked contacted." : "Moved back to Needs reply.", "checkCircle");
+                A.invalidateDashboard();
+                A.updateShell();
+                await load(undefined, id);
+              } catch (error) {
+                row.querySelector("[data-contacted-status]").textContent = error.message;
+                toggle.disabled = false;
+              }
+            });
             const remove = row.querySelector("[data-delete-inquiry]");
             remove?.addEventListener("click", async () => {
               if (!window.confirm("Permanently delete this inquiry and its notes and triage history? The contact will be kept.")) return;
@@ -258,7 +278,7 @@
             if (item || id === reopenId) row.open = true;
             if (id === reopenId) row.querySelector("summary").focus();
           });
-          if (reopenId && !data.inquiries.some(record => record.id === reopenId)) form.elements.q.focus();
+          if (reopenId && !data.inquiries.some(record => record.id === reopenId)) form?.elements.q.focus();
           feedback.textContent = data.inquiries.length || before ? "" : item ? "Inquiry unavailable."
             : view === "spam" ? "No inquiries are flagged as spam."
             : view === "all" || params.size > 1 ? "No inquiries match these filters."
