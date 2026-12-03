@@ -347,3 +347,6 @@ a.appbar__me:focus-visible, a.appbar__me:active { outline: 2px solid var(--paper
 
 /* A sent report's note (entries.js sentSummary): keep the worker's line breaks. */
 .summary__note { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Running totals on the numbers step (screens/new.js isTotal): the last approved total. */
+.field__hint--total { color: var(--forest); font-weight: 600; }
