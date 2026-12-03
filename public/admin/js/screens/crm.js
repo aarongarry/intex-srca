@@ -15,7 +15,7 @@
     return views.some(([id]) => id === query.get("view")) ? query.get("view") : (query.has("inquiry") || query.has("inboxStatus")) ? "all" : "needs-reply";
   }
 
-  function inquiryRow(item) {
+  function inquiryRow(item, canDraft) {
     return html`<details class="website-inquiry">
       <summary>
         <span class="website-inquiry__sender"><strong>${item.name.trim()}</strong>${item.organization ? html`<small>${item.organization}</small>` : ""}</span>
@@ -26,13 +26,75 @@
       <div class="website-inquiry__detail">
         <p class="small muted">${item.type} · ${item.email}</p>
         <p class="website-inquiry__message">${item.message}</p>
-        <a href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
+        <div class="inquiry-reply-actions">
+          <a class="btn btn--compact btn--outline" href="mailto:${encodeURIComponent(item.email).replace(/%40/g, "@")}">Reply by email</a>
+          ${canDraft ? html`<button type="button" class="btn btn--compact btn--outline" data-generate-draft aria-controls="reply-draft-${item.id}" aria-expanded="false">Draft email with AI</button>` : ""}
+        </div>
+        ${canDraft ? html`
+          <label class="inquiry-draft-option small"><input type="checkbox" data-include-inquiry-message> Include inquiry message in request to Gemini</label>
+          <p class="small muted" role="status" data-draft-status></p>
+          <div class="inquiry-draft" id="reply-draft-${item.id}" data-draft-fields hidden>
+            <label class="field"><span class="field__label">Subject</span><input class="input" data-draft-subject maxlength="200"></label>
+            <label class="field"><span class="field__label">Message</span><textarea class="input" data-draft-body rows="6" maxlength="3000"></textarea></label>
+            <div class="inquiry-reply-actions"><a class="btn btn--compact btn--primary" target="_blank" rel="noopener" data-open-draft>Open in email</a></div>
+          </div>` : ""}
         <div class="live-crm__follow-up" data-crm-follow-up="${item.id}">
           <p class="small muted" role="status"></p>
           <div data-crm-follow-up-content></div>
         </div>
       </div>
     </details>`;
+  }
+
+  function mountDraft(row, item) {
+    const generate = row.querySelector("[data-generate-draft]");
+    if (!generate) return;
+    const includeMessage = row.querySelector("[data-include-inquiry-message]");
+    const status = row.querySelector("[data-draft-status]");
+    const fields = row.querySelector("[data-draft-fields]");
+    const subject = row.querySelector("[data-draft-subject]");
+    const body = row.querySelector("[data-draft-body]");
+    const open = row.querySelector("[data-open-draft]");
+
+    function updateEmailLink() {
+      const recipient = encodeURIComponent(item.email).replace(/%40/g, "@");
+      const message = body.value.replace(/\r?\n/g, "\r\n");
+      open.href = `mailto:${recipient}?subject=${encodeURIComponent(subject.value)}&body=${encodeURIComponent(message)}`;
+    }
+
+    fields.addEventListener("input", updateEmailLink);
+    let hasDraft = false;
+    generate.addEventListener("click", async () => {
+      if (hasDraft) {
+        fields.hidden = !fields.hidden;
+        generate.setAttribute("aria-expanded", String(!fields.hidden));
+        if (!fields.hidden) subject.focus();
+        return;
+      }
+      generate.disabled = true;
+      includeMessage.disabled = true;
+      status.textContent = "Drafting a reply…";
+      try {
+        const request = { type: item.type };
+        if (includeMessage.checked) request.message = item.message;
+        const draft = await api.post("/api/admin/inquiries/draft-reply", request);
+        hasDraft = true;
+        subject.value = draft.subject;
+        const firstName = item.name.trim().split(/\s+/)[0];
+        body.value = firstName ? `Hi ${firstName},\n\n${draft.body}` : draft.body;
+        updateEmailLink();
+        fields.hidden = false;
+        generate.setAttribute("aria-expanded", "true");
+        generate.textContent = "Edit draft";
+        status.textContent = "";
+        subject.focus();
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        generate.disabled = false;
+        includeMessage.disabled = hasDraft;
+      }
+    });
   }
 
   A.register("crm", {
@@ -127,10 +189,12 @@
           if (!before && data.inquiries.length && !item) {
             results.innerHTML = '<div class="inbox-columns small muted" aria-hidden="true"><span>Name / organization</span><span>Status</span><span>Assigned to</span><span>Received</span></div>';
           }
-          results.insertAdjacentHTML("beforeend", data.inquiries.map(inquiryRow).join(""));
+          results.insertAdjacentHTML("beforeend", data.inquiries.map(record => inquiryRow(record, canEdit && data.draftReplyEnabled)).join(""));
           const rows = data.inquiries.length ? [...results.querySelectorAll(".website-inquiry")].slice(-data.inquiries.length) : [];
           rows.forEach((row, index) => {
-            const id = data.inquiries[index].id;
+            const record = data.inquiries[index];
+            const id = record.id;
+            mountDraft(row, record);
             SRCA.crmLive.mountFollowUp(row, canEdit, () => {
               if (!item) load(undefined, id);
               A.invalidateDashboard();

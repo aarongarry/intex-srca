@@ -531,6 +531,15 @@
 .website-inquiry[open] > summary::after { transform: rotate(225deg); }
 .website-inquiry__sender { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .website-inquiry__detail { padding: 14px 12px 18px; overflow-wrap: anywhere; }
+.inquiry-reply-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inquiry-reply-actions .btn { min-height: 36px; margin: 0; }
+.inquiry-draft-option { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.inquiry-draft {
+  display: grid; gap: 12px; max-width: 680px; margin-top: 12px;
+  padding: 16px; border: 1px solid var(--line); border-radius: 8px;
+}
+.inquiry-draft[hidden], [data-draft-status]:empty { display: none; }
+.inquiry-draft textarea { resize: vertical; }
 .website-inquiry__message { white-space: pre-wrap; overflow-wrap: anywhere; }
 .inbox-overdue { font-weight: 700; }
 .inbox-pillars { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }
