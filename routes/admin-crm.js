@@ -1,5 +1,6 @@
 const express = require("express");
 const { db } = require("../lib/db");
+const { topics, values, eligibleOwners, suggestedFields } = require("../lib/inquiry-triage");
 const { logAudit } = require("../lib/audit");
 const { notifyAssigned } = require("../lib/notify");
 const { requireLogin, requireRole } = require("../middleware/auth");
@@ -57,11 +58,6 @@ router.get("/directory", async (req, res) => {
   ]);
   res.json({ organizations, contacts, types });
 });
-
-const eligibleOwners = (conn) => conn("users as u")
-  .join("roles as r", "r.role_id", "u.role_id")
-  .where("u.is_active", true)
-  .whereIn("r.role_name", ["Admin", "Editor"]);
 
 for (const [method, path] of [["post", "/organizations"], ["put", "/organizations/:id"]]) {
   router[method](path, edit, async (req, res) => {
@@ -193,7 +189,7 @@ router.post("/organizations/:id/notes", edit, async (req, res) => {
 });
 
 // Public messages from the same contact can be triaged independently.
-const findInquiry = (conn, id) => conn("inquiries").where({ inquiry_id: id, is_spam: false });
+const findInquiry = (conn, id) => conn("inquiries").where({ inquiry_id: id });
 
 router.get("/inquiry-filters", async (req, res) => {
   const [owners, pillars] = await Promise.all([
@@ -207,11 +203,11 @@ router.get("/inquiries/:id/follow-up", async (req, res) => {
   const id = req.params.id;
   const inquiry = await db("vw_inquiry_overview as v")
     .leftJoin("users as owner", "owner.user_id", "v.owner_user_id")
-    .where({ "v.inquiry_id": id, "v.is_spam": false })
+    .where("v.inquiry_id", id)
     .first("v.account_id as accountId", "v.inquiry_status as status", "v.owner_user_id as ownerId",
       db.raw("concat_ws(' ', owner.first_name, owner.last_name) as \"ownerName\""));
   if (!inquiry) throw problem(404, "Inquiry not found.");
-  const [owners, notes, pillars, selectedPillars] = await Promise.all([
+  const [owners, notes, pillars, selectedPillars, suggestion] = await Promise.all([
     eligibleOwners(db).select("u.user_id as id", db.raw("concat_ws(' ', u.first_name, u.last_name) as name")).orderBy("name"),
     db("inquiry_notes as n").join("users as u", "u.user_id", "n.user_id")
       .where("n.inquiry_id", id).orderBy("n.note_id", "desc")
@@ -219,8 +215,12 @@ router.get("/inquiries/:id/follow-up", async (req, res) => {
         db.raw(`to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') as created`)),
     db("pillars").select("pillar_id as id", "pillar_name as name").orderBy("sort_order"),
     db("inquiry_pillars").where("inquiry_id", id).pluck("pillar_id"),
+    db("ai_suggestions").where("inquiry_id", id).orderBy("suggestion_id", "desc").first(),
   ]);
-  res.json({ inquiry, owners, notes, statuses, pillars, selectedPillars });
+  const triage = suggestion && {
+    original: suggestedFields(suggestion), review: suggestion.staff_review, reviewedAt: suggestion.reviewed_at,
+  };
+  res.json({ inquiry, owners, notes, statuses, pillars, selectedPillars, triage });
 });
 
 router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
@@ -258,6 +258,58 @@ router.put("/inquiries/:id/follow-up", edit, async (req, res) => {
   });
   // After the commit, so nobody is emailed about a change that was rolled back. Not awaited.
   if (ownerId !== null && Number(ownerId) !== previousOwner) notifyAssigned(id, ownerId, req.user.id);
+  res.json({ saved: true });
+});
+
+router.get("/triage-accuracy", async (req, res) => {
+  const columns = { type: "suggested_type", pillar: "suggested_pillar_id", value: "likely_value", spam: "spam_flag", owner: "suggested_owner_id" };
+  const result = await db("ai_suggestions")
+    .whereNotNull("staff_review")
+    .first(db.raw("count(*)::int as reviewed"), ...Object.entries(columns).map(([field, column]) =>
+      db.raw("count(*) filter (where (staff_review -> ?::text) = (jsonb_build_object('value', ??) -> 'value'))::int as ??", [field, column, field])));
+  res.json(result);
+});
+
+router.put("/inquiries/:id/triage", edit, async (req, res) => {
+  const id = req.params.id;
+  const { type, pillar, value, spam, owner } = req.body || {};
+  if (!topics.includes(type) || !values.includes(value) || typeof spam !== "boolean" ||
+      (owner !== null && !positiveId(owner)) || (pillar !== null && !positiveId(pillar))) {
+    throw problem(400, "Choose valid triage values.");
+  }
+  const corrected = { type, pillar: pillar === null ? null : Number(pillar), value, spam, owner: owner === null ? null : Number(owner) };
+
+  await db.transaction(async trx => {
+    const inquiry = await findInquiry(trx, id).forUpdate().first("inquiry_id");
+    if (!inquiry) throw problem(404, "Inquiry not found.");
+    const suggestion = await trx("ai_suggestions").where("inquiry_id", id).orderBy("suggestion_id", "desc").first();
+    if (!suggestion) throw problem(404, "No suggestion is available for this inquiry.");
+    if (corrected.owner !== null && !await eligibleOwners(trx).where("u.user_id", corrected.owner).forShare("u").first("u.user_id")) {
+      throw problem(400, "Choose an active admin or editor.");
+    }
+    if (corrected.pillar !== null && !await trx("pillars").where("pillar_id", corrected.pillar).forKeyShare().first("pillar_id")) {
+      throw problem(400, "Choose a valid pillar.");
+    }
+
+    const original = suggestedFields(suggestion);
+    const previous = suggestion.staff_review;
+    if (previous && Object.keys(corrected).every(field => previous[field] === corrected[field])) return;
+    const changes = Object.keys(corrected).filter(field =>
+      corrected[field] !== original[field] && (!previous || corrected[field] !== previous[field]));
+    if (changes.length) {
+      await trx("ai_overrides").insert(changes.map(field => ({
+        suggestion_id: suggestion.suggestion_id, user_id: req.user.id, field_changed: field,
+        original_value: JSON.stringify(original[field]), corrected_value: JSON.stringify(corrected[field]),
+      })));
+    }
+    await trx("ai_suggestions").where("suggestion_id", suggestion.suggestion_id).update({
+      staff_review: corrected, reviewed_by: req.user.id, reviewed_at: trx.fn.now(),
+    });
+    // Keep the submitter's type and conditional answers together. The inbox uses
+    // the reviewed classification when present, while the original answers stay intact.
+    await findInquiry(trx, id).update({ owner_user_id: corrected.owner, is_spam: spam });
+    await audit(trx, req, "update", "inquiries", id, { triage: corrected, suggestionId: suggestion.suggestion_id });
+  });
   res.json({ saved: true });
 });
 

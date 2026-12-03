@@ -8,6 +8,7 @@
 | `04_content_pages.sql` | Lets the admin Content page edit the Our Work, Impact Map and Our Businesses pages (adds 3 page types). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
 | `04_university_board.sql` | Adds university projects, applications and milestones. Apply after the base schema and before deploying the board. | Everywhere (local + AWS) |
 | `05_website_photos.sql` | Lets staff attach a photo of a signed consent form when they upload a website photo (adds `consents.document_key`). Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
+| `07_inquiry_triage.sql` | Adds staff review fields to the existing Gemini suggestion table. Apply before deploying inquiry triage. Safe to re-run. | Existing local and AWS databases |
 | `06_inquiry_follow_up.sql` | Adds inquiry-level assignment, status, notes and inbox views. Run before starting the updated admin app. Safe to re-run. | Everywhere (local + AWS) |
 | `07_students_food_add_up.sql` | Students supported and food support recipients now ADD UP (each approved report adds its new people) instead of the newest report replacing the total. Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
 | `reset.sql` | Drops everything so you can rebuild. | **Local only. Never on AWS.** |
@@ -26,6 +27,7 @@ psql -U postgres -d srca -f db/03_field_app.sql
 psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/04_university_board.sql
 psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/05_website_photos.sql
 psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/06_inquiry_follow_up.sql
+psql -U postgres -d srca -v ON_ERROR_STOP=1 -f db/07_inquiry_triage.sql
 ```
 (Or open each file in pgAdmin's Query Tool on the `srca` database and run it, in that order.)
 

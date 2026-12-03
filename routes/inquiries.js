@@ -3,6 +3,8 @@ const { rateLimit } = require("express-rate-limit");
 const { db } = require("../lib/db");
 const { notifyNewInquiry } = require("../lib/notify");
 
+const { suggestTriage } = require("../lib/inquiry-triage");
+
 const router = express.Router();
 const topics = new Set(["Donor", "Funder", "University", "Business", "Volunteer/mentor", "Other"]);
 
@@ -115,6 +117,12 @@ router.post("/", limitSubmissions, async (req, res) => {
   // failed email never delays or breaks the visitor's form.
   notifyNewInquiry(inquiryId);
   res.status(201).json({ received: true });
+  // Save and acknowledge the submission before contacting Gemini. A provider
+  // outage must leave the original inquiry available for normal staff follow-up.
+  void suggestTriage({
+    id: inquiryId, topic: body.topic, selectedPillars: pillars, message,
+    contactDetails: [name, email, phone, organization, ...name.split(/\s+/).filter(part => part.length > 2)],
+  }).catch(error => console.warn("Inquiry triage unavailable", { inquiryId, code: error.code || error.name }));
 });
 
 module.exports = router;

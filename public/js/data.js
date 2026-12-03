@@ -548,6 +548,7 @@ siteData.pages = {
         title: "How we use your information",
         paragraphs: [
           "SR&C staff use inquiry details to respond to your message and follow up. Staff who review university applications use the information to assess proposals and contact applicants. The website stores these submissions for staff to review in the staff portal.",
+          "When automatic inquiry triage is available, Google Gemini receives your inquiry category, selected pillars and message after we remove obvious contact details. It suggests a category, pillar, follow-up priority and spam flag for staff to review.",
           "When AI-assisted replies are available, the inquiry category is sent to Google Gemini if staff request a draft. Staff can also choose to include the message you submitted. The message is excluded by default, and staff review drafts before sending their replies.",
         ],
       },
