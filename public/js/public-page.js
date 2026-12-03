@@ -63,6 +63,7 @@ if (inquiryForm) {
           givingRange: f.givingRange.disabled ? "" : f.givingRange.value,
           universityProgram: f.universityProgram.disabled ? "" : f.universityProgram.value.trim(),
           pillars: checked("pillars"), support: checked("support"), newsletter: f.newsletter.checked,
+          website: f.website.value, // the spam trap: empty for people (see inquiry.ejs)
         }),
       });
       const result = await response.json();

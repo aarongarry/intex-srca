@@ -36,6 +36,10 @@ function clean(value) {
 
 router.post("/", limitSubmissions, async (req, res) => {
   const body = req.body || {};
+  // Spam trap (honeypot, views/partials/inquiry.ejs): people can't see the "website" field, so
+  // anything in it came from a bot. Answer exactly like a success so the bot doesn't learn it was
+  // caught, but save nothing and email nobody.
+  if (body.website) return res.status(201).json({ received: true });
   const name = clean(body.name);
   const email = clean(body.email).toLowerCase();
   const message = clean(body.message);

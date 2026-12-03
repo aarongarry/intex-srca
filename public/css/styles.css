@@ -1176,6 +1176,15 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .inquiry textarea { resize: vertical; }
 .inquiry__wide { grid-column: 1 / -1; }
 .inquiry button { justify-self: start; }
+/* The spam trap (honeypot): moved off screen rather than display:none, because many spam bots
+   skip fields that are display:none but still fill every field they find in the page. */
+.inquiry .inquiry__trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 
 @media (max-width: 700px) {
   .map-layout, .inquiry form:not([hidden]) { grid-template-columns: 1fr; }
