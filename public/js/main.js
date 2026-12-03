@@ -221,6 +221,11 @@
     var bottom = el("div", "footer__bottom");
     bottom.appendChild(el("p", null, D.org.legal));
     bottom.appendChild(el("p", null, D.footer.photoCredit));
+    // Use the same privacy destination as the public forms.
+    var privacy = el("a", null, D.privacyLink);
+    privacy.href = pageUrl("privacy");
+    if (currentKey === "privacy") privacy.setAttribute("aria-current", "page");
+    bottom.appendChild(privacy);
     wrap.appendChild(bottom);
 
     footer.appendChild(wrap);

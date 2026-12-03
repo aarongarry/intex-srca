@@ -218,6 +218,8 @@ const siteData = {
     postalAddress: "PO Box 739, Honiara, Solomon Islands",
   },
 
+  privacyLink: "Privacy Policy",
+
   footer: {
     mission: "Education, basic needs and local livelihoods in the Solomon Islands.",
     photoCredit: "Photography from SR&C, Unsplash and Pexels.",
@@ -485,6 +487,40 @@ siteData.pages = {
     title: "Contact",
     intro: "Reach the SR&C office in Honiara for questions about our programs, reporting and partnerships.",
     partial: "contact",
+  },
+
+  privacy: {
+    title: "Privacy Policy",
+    intro: "This page explains how Solomon Rise & Care Association (SR&C) handles information you share through this website.",
+    sections: [
+      {
+        title: "Information you submit",
+        paragraphs: [
+          "When you send an inquiry, we collect your name, email address, inquiry topic, message, and permission to contact you. We also record which page you used to send the inquiry.",
+          "If you apply for a university project, we collect your team name, university, contact email, and proposal.",
+        ],
+      },
+      {
+        title: "How we use your information",
+        paragraphs: [
+          "SR&C staff use inquiry details to respond to your message and follow up. Staff who review university applications use the information to assess proposals and contact applicants. The website stores these submissions for staff to review in the staff portal.",
+          "When AI-assisted replies are available, the inquiry category is sent to Google Gemini if staff request a draft. Staff can also choose to include the message you submitted. The message is excluded by default, and staff review drafts before sending their replies.",
+        ],
+      },
+      {
+        title: "Website cookies and spam prevention",
+        paragraphs: [
+          "The staff portal uses a session cookie to keep staff signed in. The website uses IP addresses to limit repeated form submissions and help prevent spam.",
+        ],
+      },
+      {
+        title: "Questions about your information",
+        paragraphs: [
+          "Contact SR&C if you have a privacy question, want to know how long your information is kept, or would like to request a copy, correction, or removal of information you submitted.",
+        ],
+        link: { href: "/contact", label: "Contact SR&C" },
+      },
+    ],
   },
 
   "get-involved": {
