@@ -508,11 +508,7 @@
 .inbox-controls > .field:first-child { flex: 1 1 230px; }
 .inbox-more { flex-basis: 100%; }
 .inbox-more > div { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 10px; }
-.inbox-actions { position: relative; }
-.inbox-actions[open] {
-  display: grid; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px;
-}
-.inbox-more summary, .inbox-actions summary { color: var(--forest); cursor: pointer; }
+.inbox-more summary { color: var(--forest); cursor: pointer; }
 .website-inbox__list:not(:empty), .website-inbox [data-inquiry-more],
 .website-inbox__status:not(:empty) { margin-top: 12px; }
 /* The shared button display rule overrides the browser's default hidden styling. */
