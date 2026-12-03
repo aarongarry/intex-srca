@@ -1,3 +1,12 @@
+<%# Named contact (see data.js contact.people*): the founders, reached through the shared
+    email and phones, since SR&C hasn't named a staff contact yet. %>
+<section class="info-card">
+  <h2><%= data.contact.peopleHeading %></h2>
+  <p><strong><%= data.founders.names %></strong><br><%= data.contact.peopleRole %></p>
+  <p><%= data.contact.peopleNote %></p>
+  <p><a href="mailto:<%= data.contact.email %>"><%= data.contact.email %></a></p>
+</section>
+
 <section class="info-card">
   <h2><%= data.contact.officeHeading %></h2>
   <address>

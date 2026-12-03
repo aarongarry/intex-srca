@@ -1,0 +1,32 @@
+<%#
+  About page extras the brief asks for: legal status, leadership and current partners.
+  Legal status and leadership text are SR&C's own (docs/company-profile.md, data.js).
+  Partners = CRM accounts staff have marked public (lib/public-org.js loadPartners); until any
+  are marked, the page uses the same short "Made Possible By" list as the home page.
+%>
+<% const B = data.pages.about.extra; %>
+<div class="info-grid">
+  <section class="info-card" aria-labelledby="legal-title">
+    <h2 id="legal-title"><%= B.legalHeading %></h2>
+    <p><%= B.legalText %></p>
+    <p><a href="/accountability"><%= B.accountabilityLink %></a></p>
+  </section>
+  <section class="info-card" aria-labelledby="leaders-title">
+    <h2 id="leaders-title"><%= B.leadershipHeading %></h2>
+    <p><strong><%= data.founders.names %></strong><br><%= B.foundersRole %></p>
+    <% for (const p of B.leadershipParagraphs) { %><p><%= p %></p><% } %>
+  </section>
+  <section class="info-card" aria-labelledby="partners-title">
+    <h2 id="partners-title"><%= B.partnersHeading %></h2>
+    <ul class="partner-list" role="list">
+      <% if (locals.partners && partners.length) { %>
+        <% for (const p of partners) { %>
+          <li><%# Only http(s) links: a website typed into the CRM must never become a javascript: link. %>
+          <% if (p.website && /^https?:\/\//i.test(p.website)) { %><a href="<%= p.website %>"><%= p.name %></a><% } else { %><%= p.name %><% } %></li>
+        <% } %>
+      <% } else { %>
+        <% for (const p of data.partners.items) { %><li><%= p.name %></li><% } %>
+      <% } %>
+    </ul>
+  </section>
+</div>

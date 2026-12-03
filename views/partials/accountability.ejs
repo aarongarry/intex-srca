@@ -1,0 +1,39 @@
+<%#
+  Where the money goes + published reports, from the database (lib/public-org.js loadAccountability).
+  Spending = fund_allocations (SR&C's monthly cash reports), shown for the latest year as a share
+  of that year's total. Demo rows are labelled "sample figures" (see public-org.js).
+%>
+<% const A = data.pages.accountability; const s = locals.spending; %>
+<div class="info-grid">
+  <section class="info-card money" aria-labelledby="money-title">
+    <h2 id="money-title"><%= A.moneyHeading %></h2>
+    <% if (s) { %>
+      <p><%= A.moneyLead %> <strong><%= s.period %></strong>: USD <%= s.total.toLocaleString("en-US") %> <%= A.inTotal %></p>
+      <% if (s.sample) { %><p class="sample-note"><%= A.sampleNote %></p><% } %>
+      <ul class="money-list" role="list">
+        <% for (const line of s.lines) { %>
+          <li>
+            <span class="money-list__label"><%= line.label %><% if (line.kind === "Programs") { %> <span class="muted-note">(<%= A.programsWord %>)</span><% } %></span>
+            <span class="money-list__amount">USD <%= line.amount.toLocaleString("en-US") %> · <%= line.pct %>%</span>
+            <span class="progress" aria-hidden="true"><span style="width: <%= line.pct %>%"></span></span>
+          </li>
+        <% } %>
+      </ul>
+    <% } else { %>
+      <p><%= locals.unavailable ? A.unavailable : A.moneyEmpty %></p>
+    <% } %>
+  </section>
+  <section class="info-card" aria-labelledby="docs-title">
+    <h2 id="docs-title"><%= A.docsHeading %></h2>
+    <% if (locals.documents && documents.length) { %>
+      <ul class="doc-list" role="list">
+        <% for (const d of documents) { %>
+          <li><strong><%= d.title %></strong><br><span class="muted-note"><%= d.type %><%= d.year ? " · " + d.year : "" %></span></li>
+        <% } %>
+      </ul>
+    <% } else { %>
+      <p><%= A.docsEmpty %></p>
+    <% } %>
+    <p><%= A.docsRequest %> <a href="mailto:<%= data.contact.email %>"><%= data.contact.email %></a>.</p>
+  </section>
+</div>

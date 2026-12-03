@@ -11,6 +11,7 @@
 const express = require("express");
 const { loadImpact } = require("../lib/public-impact");
 const { loadMapProjects } = require("../lib/public-map");
+const { loadBusiness, loadAccountability, loadPartners } = require("../lib/public-org");
 const { loadPopulation } = require("../lib/world-bank-population");
 const defaults = require("../public/js/data");
 const { getSiteData } = require("../lib/site-content");
@@ -60,7 +61,12 @@ async function pageExtras(page) {
   const population = page.partial === "impact-map" ? await loadPopulation() : null;
   // The map page draws the pins; Our Work names the same towns in "where we work".
   const map = page.partial === "impact-map" || page.partial === "our-work" ? await loadMapProjects() : null;
-  return { impact, population, map };
+  // About (partners), Accountability (spending + documents), business profiles (facts).
+  const org = page.partial === "about" ? await loadPartners()
+    : page.partial === "accountability" ? await loadAccountability()
+    : page.partial === "business-profile" ? await loadBusiness(page.businessSlug)
+    : {};
+  return { impact, population, map, ...org };
 }
 
 // The set of pages (their addresses) comes from the code; only their text is editable.

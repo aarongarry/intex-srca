@@ -4,6 +4,34 @@ const inquiryForm = document.querySelector("[data-inquiry-form]");
 
 if (inquiryForm) {
   const { name, email, message, topic, consent } = inquiryForm.elements;
+  const f = inquiryForm.elements;
+  const checked = (group) => [...inquiryForm.querySelectorAll(`input[name="${group}"]:checked`)].map((box) => box.value);
+
+  // Show the fields that apply to the chosen inquiry type (giving range for donors and funders,
+  // university program for universities), and make Organization required for organizations.
+  const ORG_TOPICS = ["Funder", "University", "Business"];
+  function updateTopicFields() {
+    for (const field of inquiryForm.querySelectorAll("[data-only-for]")) {
+      const on = field.dataset.onlyFor.split(" ").includes(topic.value);
+      field.hidden = !on;
+      for (const input of field.querySelectorAll("input, select")) {
+        input.disabled = !on;                                  // hidden fields aren't sent
+        input.required = on && input.name === "universityProgram";
+      }
+    }
+    f.organization.required = ORG_TOPICS.includes(topic.value);
+    inquiryForm.querySelector("[data-org-optional]").hidden = f.organization.required;
+  }
+  topic.addEventListener("change", updateTopicFields);
+
+  // "Choose at least one" for the two checkbox groups (browsers can't require a group natively).
+  function checkGroup(group, message) {
+    const first = inquiryForm.querySelector(`input[name="${group}"]`);
+    first.setCustomValidity(checked(group).length ? "" : message);
+  }
+  for (const box of inquiryForm.querySelectorAll('input[name="pillars"], input[name="support"]')) {
+    box.addEventListener("change", () => { checkGroup("pillars", ""); checkGroup("support", ""); });
+  }
   const button = inquiryForm.querySelector("button[type=submit]");
   const status = document.querySelector("[data-inquiry-status]");
   for (const field of [name, message]) {
@@ -17,6 +45,8 @@ if (inquiryForm) {
     const text = message.value.trim();
     name.setCustomValidity(sender ? "" : "Enter your name.");
     message.setCustomValidity(text ? "" : "Enter a message.");
+    checkGroup("pillars", "Choose at least one area.");
+    checkGroup("support", "Choose at least one way to help.");
     if (!inquiryForm.reportValidity()) return;
 
     button.disabled = true;
@@ -28,6 +58,11 @@ if (inquiryForm) {
         body: JSON.stringify({
           name: sender, email: email.value.trim(), message: text, topic: topic.value,
           consent: consent.checked, sourcePage: location.pathname,
+          phone: f.phone.value.trim(), country: f.country.value,
+          organization: f.organization.value.trim(), role: f.role.value.trim(),
+          givingRange: f.givingRange.disabled ? "" : f.givingRange.value,
+          universityProgram: f.universityProgram.disabled ? "" : f.universityProgram.value.trim(),
+          pillars: checked("pillars"), support: checked("support"), newsletter: f.newsletter.checked,
         }),
       });
       const result = await response.json();
@@ -38,6 +73,7 @@ if (inquiryForm) {
       const selectedTopic = topic.value;
       inquiryForm.reset();
       topic.value = selectedTopic;
+      updateTopicFields();
       status.textContent = "Thank you. SR&C received your inquiry.";
     } catch {
       status.textContent = "We couldn’t confirm delivery. Please check your connection and try again.";
@@ -55,8 +91,9 @@ if (inquiryForm) {
     }
   }
 
-  window.addEventListener("hashchange", selectTopicFromLink);
+  window.addEventListener("hashchange", () => { selectTopicFromLink(); updateTopicFields(); });
   selectTopicFromLink();
+  updateTopicFields();
   inquiryForm.hidden = false;
 }
 

@@ -1,0 +1,31 @@
+<%#
+  One business's facts, from the database (lib/public-org.js loadBusiness → vw_business_performance).
+  The brief asks each profile to show people employed, start date and progress toward
+  self-sustaining. Employment and revenue come only from APPROVED field reports, so a planned
+  pilot honestly shows "not reported yet" until it launches and staff approve its first report.
+%>
+<% const b = locals.business; const P = data.pages["our-businesses"].profile; %>
+<% if (b) { %>
+  <div class="info-grid">
+    <section class="info-card business-facts" aria-labelledby="facts-title">
+      <h2 id="facts-title"><%= P.factsHeading %></h2>
+      <dl class="facts">
+        <div><dt><%= b.started ? P.startedLabel : P.startsLabel %></dt><dd><%= b.startDate || P.notSet %></dd></div>
+        <div><dt><%= P.employedLabel %></dt><dd><%= b.employees != null ? b.employees.toLocaleString("en-US") : P.notReported %></dd></div>
+        <div><dt><%= P.targetLabel %></dt><dd><%= b.currency_code %> <%= b.target.toLocaleString("en-US") %> <%= P.perMonth %></dd></div>
+        <div><dt><%= P.revenueLabel %></dt><dd><%= b.revenue != null ? b.currency_code + " " + b.revenue.toLocaleString("en-US") : P.notReported %></dd></div>
+      </dl>
+    </section>
+    <section class="info-card business-facts" aria-labelledby="progress-title">
+      <h2 id="progress-title"><%= P.progressHeading %></h2>
+      <p><%= b.sustainability_goal %></p>
+      <% if (b.pct != null) { %>
+        <%# The bar is decoration; the sentence under it carries the number for screen readers. %>
+        <div class="progress" aria-hidden="true"><span style="width: <%= b.barPct %>%"></span></div>
+        <p><strong><%= Math.round(b.pct) %>%</strong> <%= P.ofTarget %> · <%= P.asOf %> <%= b.asOf %></p>
+      <% } else { %>
+        <p class="muted-note"><%= P.noProgress %></p>
+      <% } %>
+    </section>
+  </div>
+<% } %>
