@@ -600,7 +600,7 @@
         <ul role="list" class="photo-list f-section">
           ${d.photos.map(function (ph, i) {
             return html`<li class="f-card photo-card">
-              <img class="photo-card__img" data-thumb="${ph.id}" alt="Photo ${i + 1}" width="320" height="240">
+              <img class="photo-card__img" data-thumb="${ph.id}" alt="Photo ${i + 1}" width="1920" height="1440">
               <fieldset class="choice-group"><legend class="field__label">Are there people in this photo?</legend>
                 <div class="choices choices--2">
                   <label class="choice"><input type="radio" name="people-${ph.id}" value="no" data-people="${ph.id}" ${ph.showsPeople === false ? ui.raw("checked") : ""}><span>No</span></label>
@@ -639,7 +639,10 @@
     mount: function (page, d) {
       // Show each photo's small copy from the phone's storage.
       page.querySelectorAll("[data-thumb]").forEach(function (img) {
-        S.photos.get(img.getAttribute("data-thumb")).then(function (rec) { if (rec) img.src = URL.createObjectURL(rec.thumb); });
+        // The preview fills the phone's width (~1,200 real pixels on a modern screen), so show the
+        // full copy: the 480 px thumbnail stretched that wide looked pixelated even though the
+        // photo being uploaded was sharp. It's already on the phone, so this costs no data.
+        S.photos.get(img.getAttribute("data-thumb")).then(function (rec) { if (rec) img.src = URL.createObjectURL(rec.full || rec.thumb); });
       });
       // Camera and gallery buttons both land here (see the two inputs in render).
       page.querySelectorAll("[data-file]").forEach(function (file) { file.addEventListener("change", function () {
