@@ -11,6 +11,7 @@
 | `07_inquiry_triage.sql` | Adds staff review fields to the existing Gemini suggestion table. Apply before deploying inquiry triage. Safe to re-run. | Existing local and AWS databases |
 | `06_inquiry_follow_up.sql` | Adds inquiry-level assignment, status, notes and inbox views. Run before starting the updated admin app. Safe to re-run. | Everywhere (local + AWS) |
 | `07_students_food_add_up.sql` | Students supported and food support recipients now ADD UP (each approved report adds its new people) instead of the newest report replacing the total. Safe to re-run. | **Once** on any database built before it existed (AWS + local copies) |
+| `08_optional_contact_organization.sql` | Makes the organization optional for CRM contacts and keeps their inquiries visible. Run after `06_inquiry_follow_up.sql` and before deploying the updated CRM. Safe to re-run. | Existing local and AWS databases |
 | `reset.sql` | Drops everything so you can rebuild. | **Local only. Never on AWS.** |
 
 ## Setup / rebuild (local)

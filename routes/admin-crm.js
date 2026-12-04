@@ -86,19 +86,21 @@ for (const [method, path] of [["post", "/contacts"], ["put", "/contacts/:id"]]) 
     const body = req.body || {};
     const email = field(body, "email", "Email", 255, true).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw problem(400, "Enter a valid email address.");
-    if (!positiveId(body.accountId)) throw problem(400, "Choose an organization.");
+    const accountId = body.accountId === "" ? null : body.accountId ?? null;
+    if (accountId !== null && !positiveId(accountId)) throw problem(400, "Choose a valid organization.");
     const contact = await db.transaction(async (trx) => {
       // Match public intake's email lock so both paths coordinate on a new contact.
       await trx.raw("select pg_advisory_xact_lock(hashtextextended(?, 0))", ["inquiry:" + email]);
-      const account = await findAccount(trx, body.accountId).forKeyShare().first("account_id", "country");
-      if (!account) throw problem(400, "Choose an existing organization.");
+      // Only linked contacts need an account lock and an organization country fallback.
+      const account = accountId === null ? null : await findAccount(trx, accountId).forKeyShare().first("account_id", "country");
+      if (accountId !== null && !account) throw problem(400, "Choose an existing organization.");
       const values = {
         first_name: field(body, "firstName", "First name", 150, true),
         last_name: field(body, "lastName", "Last name", 150),
         email,
         phone: field(body, "phone", "Phone", 50) || null,
-        account_id: account.account_id,
-        country: field(body, "country", "Country", 150) || account.country,
+        account_id: account?.account_id ?? null,
+        country: field(body, "country", "Country", 150) || account?.country || "Not provided",
       };
       const [row] = await (req.params.id
         ? findContact(trx, req.params.id).update(values)

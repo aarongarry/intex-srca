@@ -35,7 +35,7 @@ const day = (col) => db.raw(`to_char(${col}, 'YYYY-MM-DD')`);
 async function waitingInquiries(overdueOnly) {
   const query = db("vw_inquiry_overview as v")
     .leftJoin("users as o", "o.user_id", "v.owner_user_id")
-    .join("accounts as a", "a.account_id", "v.account_id")
+    .leftJoin("accounts as a", "a.account_id", "v.account_id")
     .orderBy("v.submitted_at", "asc").orderBy("v.inquiry_id", "asc")
     .select(
       "v.inquiry_id as inquiryId", "v.contact_name as name",
@@ -64,7 +64,7 @@ async function listInquiries(req, res, exportCsv = false) {
   const effectiveType = "coalesce(triage.staff_review ->> 'type', v.inquiry_type)";
   const query = db("vw_inquiry_overview as v")
     .join("inquiries as i", "i.inquiry_id", "v.inquiry_id")
-    .join("accounts as a", "a.account_id", "v.account_id")
+    .leftJoin("accounts as a", "a.account_id", "v.account_id")
     .leftJoin("users as owner", "owner.user_id", "v.owner_user_id")
     .joinRaw(`left join lateral (
       select staff_review, spam_flag from ai_suggestions

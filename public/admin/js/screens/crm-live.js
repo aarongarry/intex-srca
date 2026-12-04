@@ -26,9 +26,16 @@
 
   function actions(record, canDelete, label) {
     return html`<div class="btn-row live-crm__actions">
-      <button type="submit" class="btn btn--compact btn--primary">${record ? "Save " + label : "Add " + label}</button>
+      <button type="submit" class="btn btn--compact btn--primary">Save ${label}</button>
       ${record && canDelete ? html`<button type="button" class="btn btn--compact btn--outline" data-crm-delete>Delete ${label}</button>` : ""}
     </div>`;
+  }
+
+  function addForm(label, form) {
+    return html`<details class="live-crm__add">
+      <summary class="btn btn--compact btn--outline"><span>Add ${label}</span><span>Close ${label} form</span></summary>
+      ${form}
+    </details>`;
   }
 
   function directory(canEdit, canDelete, { organizations, contacts, types }) {
@@ -48,10 +55,10 @@
         ${input("email", "Email", item.email, 255, true, "email")}
         ${input("phone", "Phone", item.phone, 50, false, "tel")}
         ${input("country", "Country", item.country, 150)}
-        ${select("accountId", "Organization", [
-          option("", "Choose an organization", item.accountId || ""),
+        ${select("accountId", "Organization (optional)", [
+          option("", "No organization", item.accountId ?? ""),
           ...organizations.map(org => option(org.id, org.name, item.accountId)),
-        ])}
+        ], false)}
         ${actions(item.id, canDelete, "contact")}
       </form>`;
     }
@@ -60,7 +67,7 @@
     return html`<div class="live-crm__directory">
       <section>
         <h3 class="card__title">Organizations</h3>
-        ${canEdit ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add organization</summary>${organizationForm()}</details>` : ""}
+        ${canEdit ? addForm("organization", organizationForm()) : ""}
         ${organizations.map(org => html`<details class="live-crm__record">
           <summary><strong>${org.name}</strong> <span class="small muted">${org.type}</span></summary>
           ${canEdit ? organizationForm(org) : html`<p>${org.type} · ${org.country}</p>`}
@@ -76,12 +83,11 @@
       </section>
       <section>
         <h3 class="card__title">Contacts</h3>
-        ${canEdit && organizations.length ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add contact</summary>${contactForm()}</details>` : ""}
+        ${canEdit ? addForm("contact", contactForm()) : ""}
         ${contacts.map(contact => html`<details class="live-crm__record">
-          <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${orgNames.get(contact.accountId)} · ${contact.email}</span></summary>
+          <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${[orgNames.get(contact.accountId), contact.email].filter(Boolean).join(" · ")}</span></summary>
           ${canEdit ? contactForm(contact) : html`<p>${contact.email} · ${contact.country}</p>${contact.phone ? html`<p>${contact.phone}</p>` : ""}`}
         </details>`)}
-        ${canEdit && !organizations.length ? html`<p class="small muted">Add an organization before adding a contact.</p>` : ""}
         ${contacts.length ? "" : html`<p class="small muted">No contacts yet.</p>`}
       </section>
     </div>`;

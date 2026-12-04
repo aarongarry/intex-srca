@@ -57,7 +57,7 @@ SELECT
          THEN 'Contacted' ELSE i.status END AS inquiry_status
 FROM inquiries i
 JOIN contacts  c ON c.contact_id = i.contact_id
-JOIN accounts  a ON a.account_id = c.account_id
+LEFT JOIN accounts a ON a.account_id = c.account_id
 LEFT JOIN LATERAL (
     SELECT MIN(r.sent_at) AS first_responded_at
     FROM inquiry_replies r

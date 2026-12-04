@@ -103,7 +103,8 @@ CREATE TABLE contacts (
     -- Unique (case-insensitive index below) so a repeat submitter is matched
     -- to the same contact instead of creating a duplicate.
     email              VARCHAR(255) NOT NULL UNIQUE,
-    account_id         INTEGER      NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+    -- Staff can record a contact before they know of an affiliated organization.
+    account_id         INTEGER REFERENCES accounts(account_id) ON DELETE CASCADE,
     first_name         VARCHAR(150) NOT NULL,
     last_name          VARCHAR(150) NOT NULL,
     phone              VARCHAR(50),
@@ -654,7 +655,7 @@ SELECT
            WHERE EXTRACT(ISODOW FROM d) < 6) >= 5) AS is_overdue
 FROM inquiries i
 JOIN contacts  c ON c.contact_id = i.contact_id
-JOIN accounts  a ON a.account_id = c.account_id
+LEFT JOIN accounts a ON a.account_id = c.account_id
 LEFT JOIN LATERAL (
     SELECT MIN(r.sent_at) AS first_responded_at
     FROM inquiry_replies r
