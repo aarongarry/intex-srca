@@ -92,7 +92,7 @@
           const { problems, applications, milestones, rubric } = await api.get(base);
           board.innerHTML = html`
             ${canEdit ? html`<details class="card"><summary><strong>Add project</strong></summary>${problemForm()}</details>` : ""}
-            ${problems.length ? "" : html`<p>No projects yet.</p>`}
+            ${problems.length ? "" : html`<div class="card empty"><p><b>No projects yet.</b> ${canEdit ? "Use Add project above to post the first one for university teams." : "Projects posted for university teams will show here."}</p></div>`}
             ${problems.map(problem => {
               const teams = applications.filter(app => app.problem_id === problem.id);
               return html`<details class="card" data-record="${problem.id}">

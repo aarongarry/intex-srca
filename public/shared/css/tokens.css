@@ -151,3 +151,9 @@
   :root { --header-h: 66px; }
 }
 ::selection { background: rgb(var(--ochre-rgb) / 0.45); color: var(--forest-deep); }
+/* Playfair Display's default numbers are "old-style" (they dip below the line, so "0" reads as
+   the letter o and "(3)" looks like a small letter). Staff count things all day: full-height
+   numbers everywhere, on all three sites. Set on every element, and !important, because every
+   "font:" shorthand (body, buttons, many headings) silently resets it back to old-style. Nothing
+   else sets font-feature-settings, and tabular-nums (a different property) still works with it. */
+*, ::before, ::after { font-feature-settings: "lnum" 1 !important; }

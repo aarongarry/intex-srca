@@ -1,25 +1,34 @@
 # Self-hosted fonts
 
-Every font the site uses is served from here (no Google Fonts link anywhere), so pages don't wait
-on a second server and the browser caches the fonts with the site. All are under the SIL Open Font
-License 1.1, which allows self-hosting and bundling with software; the fonts may not be sold on
-their own.
+All three sites (public website, admin, field app) use the same two fonts, set up once in
+`public/shared/css/tokens.css` (`--font-display`, `--font-body`). The files come from Google
+Fonts but are served from here rather than from Google's servers:
 
-| File | Font | Used by | Weights | Size | 
-|---|---|---|---|---|
-| `figtree-variable.woff2` | Figtree (variable) | Staff apps: admin and field (body text) | 300–900 | 20 KB |
-| `young-serif-400.woff2` | Young Serif | Staff apps: admin and field (headings) | 400 | 18.5 KB |
-| `bricolage-grotesque-latin.woff2`, `-latin-ext.woff2` | Bricolage Grotesque (variable, widths 75–100%) | Public website headings | 200–800 | 131 + 54 KB |
-| `atkinson-hyperlegible-next-latin.woff2`, `-latin-ext.woff2` | Atkinson Hyperlegible Next (variable) | Public website body text | 200–800 | 34 + 19 KB |
-| `atkinson-hyperlegible-next-italic-latin.woff2`, `-latin-ext.woff2` | Atkinson Hyperlegible Next Italic | Public website italics | 200–800 | 38 + 20 KB |
+- the field app's offline cache (`public/field/sw.js`) only stores files from our own site, so a
+  Google-hosted font would fall back to a system font with no signal;
+- it saves a second connection on slow, costly field connections;
+- the browser caches the fonts with the rest of the site.
 
-The public fonts are split into Latin and Latin Extended files (`unicode-range` in
-`public/css/styles.css`), so a page downloads the extended file only if its text needs it. The
-public pages preload the two Latin files so the first view doesn't redraw in a fallback font.
+Both are under the SIL Open Font License 1.1, which allows self-hosting and bundling with
+software; the fonts may not be sold on their own.
 
-Sources: Google Fonts, downloaded 2026-12-01 (Figtree, Young Serif) and 2026-12-03 (Bricolage
-Grotesque, Atkinson Hyperlegible Next).
+| File | Font | Used for | Size |
+|---|---|---|---|
+| `playfair-display-700-latin.woff2`, `-latin-ext.woff2` | Playfair Display Bold | Logo, headings, page titles, big numbers | 22 + 12 KB |
+| `lato-400-latin.woff2`, `-latin-ext.woff2` | Lato Regular | All body text: paragraphs, forms, tables, labels, navigation | 13 + 2 KB |
+| `lato-700-latin.woff2`, `-latin-ext.woff2` | Lato Bold | Buttons, labels, emphasis | 13 + 2 KB |
+| `lato-400-italic-latin.woff2`, `-latin-ext.woff2` | Lato Italic | Italic text (public site and admin only) | 14 + 2 KB |
 
-**Why self-host for the field app?** Field staff use slow, costly connections. Serving the fonts
-from our own site avoids an extra connection to Google and lets the app cache them for offline use;
-the field app only loads Figtree and Young Serif (~39 KB, well under its 1 MB first-load budget).
+Only these weights exist on purpose: don't use `font-weight` values other than 400 and 700, or the
+browser fakes them.
+
+Each font is split into Latin and Latin Extended files (`unicode-range` in `tokens.css`), so a page
+downloads the extended file only if its text needs it (names with accents). The pages preload the
+Playfair and Lato Regular Latin files so the first view doesn't redraw in a fallback font, and every
+`@font-face` uses `font-display: swap`, so text shows at once in the fallback (Georgia for
+headings, the system sans-serif for body text) if the fonts are slow or missing.
+
+Playfair's default numbers dip below the line ("old-style"); `tokens.css` switches them to
+full-height numbers everywhere.
+
+Source: Google Fonts, downloaded 2026-12-03.

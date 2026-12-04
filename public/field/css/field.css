@@ -68,12 +68,13 @@
 .pill__chev { margin-left: auto; opacity: 0.7; }
 .pill--offline { background: var(--ochre); color: var(--ink); }
 .pill--syncing { background: var(--moss-tint); color: var(--forest); }
-.pill--online { background: var(--success-tint); color: var(--forest); }
+.pill--online { background: var(--sand); color: var(--forest); }   /* the brand sand: reads clearly in sunlight, unlike the faint grey-green */
 .pill--syncing .icon:first-child { animation: spin 1.4s linear infinite; }
 
 /* ---------- Main + bottom tab bar ---------- */
 .app-main {
-  padding: 20px 16px calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom));
+  /* Room for the tab bar plus the raised New report button, so the last line is never under it. */
+  padding: 20px 16px calc(var(--tabbar-h) + 44px + env(safe-area-inset-bottom));
 }
 .app-main:focus { outline: none; }
 
@@ -117,7 +118,7 @@
   background: var(--forest);
 }
 /* "New entry" is the main job of the app: a raised ochre button in the centre. */
-.tabbar .tab-new { color: var(--ink); }
+.tabbar .tab-new { color: var(--forest); }
 .tab-new__circle {
   display: grid;
   place-items: center;
@@ -126,11 +127,16 @@
   margin-top: -26px;
   border-radius: 50%;
   background: var(--ochre);
-  color: var(--ink);
+  color: var(--forest-deep);
   box-shadow: 0 0 0 5px var(--paper), 0 8px 18px -8px rgb(122 82 18 / 0.7);
+  transition: transform var(--dur-press) var(--ease-snappy);
 }
+/* Pressed: the button gives a little under the thumb, so a tap on a slow phone still feels heard. */
+.tabbar .tab-new:active .tab-new__circle { transform: scale(0.94); }
 .tabbar .tab-new[aria-current="page"]::before { display: none; }
-.tabbar .tab-new[aria-current="page"] .tab-new__circle { background: var(--forest); color: var(--paper); }
+/* While you're making a report the button stays gold (the one colour for "the main action" on
+   all three sites) and gains a green ring to say "you are here". */
+.tabbar .tab-new[aria-current="page"] .tab-new__circle { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--forest), 0 8px 18px -8px rgb(122 82 18 / 0.7); }
 .tab-count {
   position: absolute;
   top: 6px;
@@ -148,6 +154,7 @@
 
 /* ---------- Shared field pieces ---------- */
 .f-title { font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; color: var(--forest); }
+.f-title:focus { outline: none; }   /* gets focus on each screen change so screen readers read the new title; no ring needed */
 .f-sub { color: var(--ink-soft); margin-top: 4px; }
 .f-section { margin-top: 24px; }
 .f-h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; color: var(--forest); margin-bottom: 10px; }
@@ -324,7 +331,7 @@
 
 /* Initials in the top bar are now a link to Account: keep the round avatar look, and
    show a ring on keyboard focus / tap so it's clear it can be pressed. */
-a.appbar__me { text-decoration: none; }
+a.appbar__me { width: var(--tap); height: var(--tap); text-decoration: none; }   /* a full 48px thumb target */
 a.appbar__me:focus-visible, a.appbar__me:active { outline: 2px solid var(--paper); outline-offset: 2px; }
 
 /* Account screen (screens/account.js) */
@@ -335,3 +342,6 @@ a.appbar__me:focus-visible, a.appbar__me:active { outline: 2px solid var(--paper
 
 /* A sent report's note (entries.js sentSummary): keep the worker's line breaks. */
 .summary__note { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* A link inside a notice ("Finish it") gets a taller tap area without moving the text around it. */
+.notice a { display: inline-block; padding-block: 15px; margin-block: -15px; font-weight: 700; }

@@ -119,8 +119,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 68px;
-  padding: 10px clamp(16px, 3vw, 40px);
+  min-height: 60px;   /* holds only the bell and your name: keep it short so screens start higher */
+  padding: 8px clamp(16px, 3vw, 40px);
   background: rgb(247 241 229 / 0.94);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(8px);
@@ -228,6 +228,58 @@
 .role-notice { margin-bottom: 20px; }
 
 /* ---------- Dashboard ---------- */
+/* The header is the admin site's one loud moment: a green band like the public site's strong
+   fields, greeting the person and laying today's work out as a strand of shell-money discs,
+   one disc per count (the public results' mark), each count a link to its list. */
+.dash-hero {
+  margin-bottom: 24px;
+  padding: clamp(28px, 3vw, 40px) clamp(24px, 3vw, 44px) clamp(28px, 3vw, 36px);
+  border-radius: var(--radius-lg);
+  background: var(--forest);
+  color: var(--paper);
+}
+.dash-hero__title { color: var(--paper); font-size: clamp(2.2rem, 1.5rem + 1.6vw, 3.25rem); letter-spacing: -0.01em; }
+.dash-hero__date { margin-top: 6px; color: var(--paper-soft); }
+.dash-strand {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0 28px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid rgb(var(--paper-rgb) / 0.4);   /* the string */
+}
+.dash-strand__item {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 22px 0 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.dash-strand__item::before {   /* the disc, threaded on the string */
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.dash-strand__item.is-alert::before { background: var(--ochre); }
+.dash-strand__num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.6rem, 2rem + 1.4vw, 3.5rem);
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.dash-strand__item.is-alert .dash-strand__num { color: var(--ochre-light); }
+.dash-strand__label { color: var(--paper-soft); max-width: 22ch; }
+.dash-strand__item:hover .dash-strand__label,
+.dash-strand__item:focus-visible .dash-strand__label { color: var(--paper); text-decoration: underline; text-underline-offset: 3px; }
+.dash-strand__item:focus-visible { outline: 2px solid var(--ochre); outline-offset: 4px; border-radius: 4px; }
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -434,7 +486,8 @@
 .toolbar .input, .toolbar .select { min-height: 40px; padding-top: 6px; padding-bottom: 6px; font-size: 0.9375rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chips__label { font-size: 0.875rem; font-weight: 700; color: var(--ink-soft); margin-right: 4px; }
-.empty { padding: 40px 20px; text-align: center; color: var(--ink-soft); }
+.empty { display: grid; justify-items: center; gap: 4px; padding: 56px 20px; text-align: center; color: var(--ink-soft); }
+.empty b { display: block; font-family: var(--font-display); font-size: 1.5rem; color: var(--forest); }
 .empty .icon { color: var(--moss); margin-bottom: 8px; }
 .split { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 20px; align-items: start; }
 .stack { display: grid; gap: 20px; align-content: start; }
@@ -448,18 +501,40 @@
 /* ---------- Login + MFA ---------- */
 .admin-app.is-auth .admin-main { max-width: none; padding: 0; }
 .auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
-/* Left: Draft 1's island window on the forest band, the brand moment of the admin site. */
+/* Left: the brand moment of the admin site. The islands from above fill the half, like the
+   public home page's opening; the tagline sits on a green band at the foot, over a short strand
+   of shell-money discs (the public results' mark). */
 .auth__art {
+  position: relative;
   display: grid;
-  place-content: center;
-  gap: 28px;
-  padding: 48px;
+  align-content: end;
+  overflow: hidden;
   background: var(--forest);
   color: var(--paper);
 }
-.auth__visual { position: relative; width: min(460px, 38vw); aspect-ratio: 1.18 / 1; }
-.auth__visual .hero__ring path { stroke: var(--paper); opacity: 0.45; }
-.auth__line { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.2; text-align: center; max-width: 18ch; margin-inline: auto; }
+.auth__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* A green fade up from the bottom keeps the beige words readable over the bright reef. */
+.auth__words {
+  position: relative;
+  display: grid;
+  gap: 22px;
+  padding: clamp(96px, 16vh, 180px) clamp(32px, 5vw, 72px) clamp(40px, 7vh, 72px);
+  background: linear-gradient(to top, var(--forest) 0%, var(--forest) 38%, rgb(var(--forest-rgb) / 0) 100%);
+}
+.auth__line {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.4rem, 1.4rem + 2.4vw, 3.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  max-width: 13ch;
+  text-wrap: balance;
+}
+.auth__strand { display: block; overflow: visible; }
+.auth__strand line { stroke: var(--paper); stroke-opacity: 0.45; stroke-width: 1; }
+.auth__disc--gold { fill: var(--ochre); }
+.auth__disc--white { fill: var(--paper); }
+.auth__disc--clasp { fill: var(--forest-deep); stroke: var(--ochre); stroke-width: 1.2; }
 .auth__panel { display: grid; align-content: center; justify-items: center; gap: 24px; padding: 40px 24px; }
 .auth__brand { display: flex; align-items: center; gap: 10px; color: var(--forest); font-weight: 700; }
 .auth__brand .brand-mark { height: 36px; width: auto; }
@@ -470,7 +545,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
 }
-.auth__step { font-size: 0.875rem; font-weight: 700; color: var(--moss); }
+.auth__step { font-size: 0.875rem; font-weight: 700; color: var(--forest); }   /* moss was 4.3:1 on the card */
 .auth__title { font-family: var(--font-display); font-weight: 700; font-size: 2rem; line-height: 1.1; color: var(--forest); margin: 6px 0 8px; }
 .auth__form { display: grid; gap: 18px; margin-top: 24px; }
 .auth__submit { width: 100%; }
@@ -480,9 +555,9 @@
 .otp { font-size: 1.6rem; letter-spacing: 0.5em; font-variant-numeric: tabular-nums; text-align: center; padding-left: calc(14px + 0.5em); }
 @media (max-width: 899px) {
   .auth { grid-template-columns: 1fr; }
-  .auth__art { padding: 32px 24px; }
-  .auth__visual { width: min(320px, 70vw); }
-  .auth__line { font-size: 1.3rem; }
+  .auth__art { min-height: 260px; }
+  .auth__words { padding: 96px 24px 28px; }
+  .auth__line { font-size: 2rem; }
 }
 
 /* ---------- CRM ---------- */
@@ -561,8 +636,8 @@
 .table--crm { font-size: 0.875rem; }
 .table--crm td { padding: 10px 8px; }
 .table--crm th { padding: 10px 8px; }
-/* Overdue rows get an ochre edge as a second cue; the badge in "Last response" says it in words. */
-.table tr.is-overdue td:first-child { box-shadow: inset 3px 0 0 var(--ochre); }
+/* Overdue rows get a warm tint as a second cue; the badge in "Last response" says it in words. */
+.table tr.is-overdue td { background: var(--warning-tint); }
 .pillar-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .pillar-list .badge { min-height: 22px; font-size: var(--text-small); padding: 1px 8px; }
 .ai-value { display: grid; gap: 2px; }

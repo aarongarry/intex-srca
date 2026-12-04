@@ -1432,9 +1432,11 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
   content: ""; position: absolute; inset: -48px -12%; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, rgb(6 32 46 / 0.46), rgb(6 32 46 / 0.3) 55%, rgb(6 32 46 / 0));
 }
+/* The partners sit over the sunlit sand at the seabed stop (much paler than open water), so their
+   pool is deeper: the lighter one left "Made Possible By" at 1.7:1 over the sand. */
 .home3d-live .j-partners::before {
-  inset: -56px -64px;
-  background: radial-gradient(closest-side, rgb(6 32 46 / 0.38), rgb(6 32 46 / 0.24) 55%, rgb(6 32 46 / 0));
+  inset: -120px -72px -64px;   /* reaches well above the small title line, so it sits in the deep middle */
+  background: radial-gradient(closest-side, rgb(6 32 46 / 0.72), rgb(6 32 46 / 0.55) 60%, rgb(6 32 46 / 0));
 }
 /* (Clipped at the screen's sides, so a pool near the edge never adds a sideways scrollbar.) */
 .home3d-live :is(.j-help, .j-seabed) .j-stop__inner { overflow-x: clip; }
