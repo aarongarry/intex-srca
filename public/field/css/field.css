@@ -348,3 +348,32 @@ a.appbar__me:focus-visible, a.appbar__me:active { outline: 2px solid var(--paper
 
 /* Running totals on the numbers step (screens/new.js isTotal): the last approved total. */
 .field__hint--total { color: var(--forest); font-weight: 700; }
+
+/* ---------- Compact sizing (Dec 3) ----------
+   The app felt oversized on a phone: big headings, very tall buttons and tiles, so a step needed a
+   lot of scrolling. One notch smaller everywhere, still within the accessibility floor:
+   tap targets 44px or more (WCAG 2.2 AA asks for 24px; 44px is the Apple/Android comfort size),
+   body text 16px, nothing under 14px. Kept as one block so it's easy to tune or undo. */
+:root { --tap: 44px; --tabbar-h: 64px; }
+.field-body { font-size: 1rem; }                                   /* 17px → 16px */
+.appbar__row { min-height: 52px; }
+.appbar__brand .brand-mark { height: 26px; }
+.appbar__name { font-size: 1.15rem; }
+.f-title { font-size: 1.55rem; }                                   /* page titles */
+.f-h2 { font-size: 1.12rem; margin-bottom: 8px; }
+.f-card { padding: 14px; }
+.f-btn { font-size: 1rem; }
+.f-btn--big { min-height: 54px; font-size: 1.05rem; }
+.row { min-height: 60px; padding: 10px 12px; }
+.row__icon { width: 38px; height: 38px; border-radius: 10px; }
+.today__num { font-size: 1.85rem; }
+.tile { min-height: 118px; padding: 12px; gap: 4px; }
+.tile__icon { width: 42px; height: 42px; border-radius: 12px; }
+.tile__label { font-size: 1rem; }
+.tile__hint { font-size: 0.875rem; }
+.choice span { min-height: 46px; padding-block: 8px; }   /* only top/bottom: checkboxes keep their left room */
+.stepper { grid-template-columns: 48px 1fr 48px; }
+.stepper button, .stepper__btn { min-height: 48px; font-size: 1.5rem; }
+.stepper__input { min-height: 48px; font-size: 1.25rem; }
+.saved__icon { width: 76px; height: 76px; }
+.account-head__avatar { width: 48px; height: 48px; font-size: 1.1rem; }
