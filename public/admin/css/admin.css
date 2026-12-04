@@ -896,6 +896,8 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 .live-crm__directory .card__title { margin-bottom: 12px; }
 .live-crm__add { margin-bottom: 12px; }
 .live-crm__add > summary { width: fit-content; cursor: pointer; list-style: none; }
+.live-crm__add:not([open]) > summary > :last-child,
+.live-crm__add[open] > summary > :first-child { display: none; }
 .live-crm__add > summary::-webkit-details-marker { display: none; }
 .live-crm__record > summary > span {
   display: block;

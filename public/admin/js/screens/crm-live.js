@@ -26,7 +26,7 @@
 
   function actions(record, canDelete, label) {
     return html`<div class="btn-row live-crm__actions">
-      <button type="submit" class="btn btn--compact btn--primary">${record ? "Save " + label : "Add " + label}</button>
+      <button type="submit" class="btn btn--compact btn--primary">Save ${label}</button>
       ${record && canDelete ? html`<button type="button" class="btn btn--compact btn--outline" data-crm-delete>Delete ${label}</button>` : ""}
     </div>`;
   }
@@ -60,7 +60,7 @@
     return html`<div class="live-crm__directory">
       <section>
         <h3 class="card__title">Organizations</h3>
-        ${canEdit ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add organization</summary>${organizationForm()}</details>` : ""}
+        ${canEdit ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--outline"><span>Add organization</span><span>Close organization form</span></summary>${organizationForm()}</details>` : ""}
         ${organizations.map(org => html`<details class="live-crm__record">
           <summary><strong>${org.name}</strong> <span class="small muted">${org.type}</span></summary>
           ${canEdit ? organizationForm(org) : html`<p>${org.type} · ${org.country}</p>`}
@@ -76,7 +76,7 @@
       </section>
       <section>
         <h3 class="card__title">Contacts</h3>
-        ${canEdit && organizations.length ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--primary">Add contact</summary>${contactForm()}</details>` : ""}
+        ${canEdit && organizations.length ? html`<details class="live-crm__add"><summary class="btn btn--compact btn--outline"><span>Add contact</span><span>Close contact form</span></summary>${contactForm()}</details>` : ""}
         ${contacts.map(contact => html`<details class="live-crm__record">
           <summary><strong>${contact.firstName} ${contact.lastName}</strong> <span class="small muted">${orgNames.get(contact.accountId)} · ${contact.email}</span></summary>
           ${canEdit ? contactForm(contact) : html`<p>${contact.email} · ${contact.country}</p>${contact.phone ? html`<p>${contact.phone}</p>` : ""}`}
