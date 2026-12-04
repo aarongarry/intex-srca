@@ -52,7 +52,11 @@
   function find(id) { return (cache || []).filter(function (e) { return e.id === id; })[0] || null; }
 
   // A pending entry with a competing version from the phone can't be approved until someone chooses.
-  function hasConflict(e) { return e.status === "pending" && e.revisions.length > 0; }
+  /* A second version is waiting: either an offline edit that crossed with someone else's, or a
+     fix the field officer sent after the office had already approved or rejected the report.
+     Both need a reviewer, so both count, whatever the report's status (before Dec 4 only pending
+     reports counted, and late fixes were invisible here while the dashboard counted them). */
+  function hasConflict(e) { return e.revisions.length > 0; }
   function shortId(id) { return id.slice(0, 8).toUpperCase(); }
 
   var TABS = [
@@ -70,7 +74,13 @@
     return html`<span class="badge badge--outline">${icon(TYPE_ICON[e.type] || "clipboard", { size: 15 })}${e.type}</span>`;
   }
   function pillarBadge(e) { return html`<span class="badge badge--moss pillar-badge">${e.pillar}</span>`; }
-  function statusBadge(e) { return A.badges.entryStatus({ status: hasConflict(e) ? "conflict" : e.status }); }
+  // A pending report with two versions reads as "conflict". An approved or rejected one keeps its
+  // status (that's what the public site is using) and gets the conflict badge beside it.
+  function statusBadge(e) {
+    if (!hasConflict(e)) return A.badges.entryStatus({ status: e.status });
+    if (e.status === "pending") return A.badges.entryStatus({ status: "conflict" });
+    return html`${A.badges.entryStatus({ status: e.status })}${A.badges.entryStatus({ status: "conflict" })}`;
+  }
 
   function consentBadge(e) {
     var map = {
@@ -322,6 +332,9 @@
     /* Approved by mistake: "Undo Approval" reuses the reject reason box below and sends it to
        /unapprove, which marks the entry Rejected. Public totals, photos and map counts only read
        approved entries, so it comes off the site at once. Same roles as approving. */
+    if (hasConflict(e) && e.status !== "pending") return html`
+      <button type="button" class="btn btn--compact btn--outline" data-dlg-close>Close</button>
+      <a class="btn btn--compact btn--forest" href="#/field-review/${e.id}/conflict">${icon("conflict", { size: 16 })}Review the Phone's Fix</a>`;
     if (e.status === "approved") return html`
       <button type="button" class="btn btn--compact btn--outline" data-dlg-close>Close</button>
       <span data-reject-start>${A.gatedButton("approve", { label: "Undo Approval", icon: "xCircle", cls: "btn--compact btn--outline btn--danger-outline", attrs: "data-reject" })}</span>
@@ -576,11 +589,13 @@
           <h1 class="page-title">Two Versions of This Entry</h1>
           <p class="page-sub">Entry ${shortId(e.id)} · ${e.project} · ${e.type}, ${ui.date(e.date)}</p>
         </div></div>
-        <div class="notice notice--warning conflict-note">${icon("conflict")}<span><b>${revision.submittedBy} edited this entry on a phone while offline, but it had already been changed by the time the phone synced.</b>
+        <div class="notice notice--warning conflict-note">${icon("conflict")}<span>${e.status === "pending"
+          ? html`<b>${revision.submittedBy} edited this entry on a phone while offline, but it had already been changed by the time the phone synced.</b>`
+          : html`<b>${revision.submittedBy} sent a fix from the phone after this report was already ${e.status}.</b> ${e.status === "approved" ? "Keeping the phone version updates the published results right away." : "Keeping the phone version updates the report; it stays rejected."}`}
           ${ui.plural(changed, "field differs", "fields differ")}, marked "Different". Nothing is deleted until you choose, and the version you don't keep is saved in the audit log.</span></div>
         <p class="small" role="alert" data-error hidden></p>
         <div class="versions">
-          ${version("current", "Saved Version", "Version " + e.version + " · recorded by " + e.recordedBy + " · the one counted now")}
+          ${version("current", "Saved Version", "Version " + e.version + " · recorded by " + e.recordedBy + (e.status === "rejected" ? " · rejected, so not counted" : e.status === "approved" ? " · the one counted now" : " · the one in review now"))}
           ${version("proposed", "Phone Version", revision.submittedBy + " · " + ui.date(revision.submittedAt.slice(0, 10)) + " · edited offline from version " + revision.baseVersion)}
         </div>`;
     },
@@ -596,7 +611,7 @@
           var keep = b.dataset.keep;
           SRCA.api.post(API + "/" + e.id + "/revisions/" + e.revisions[0].id + "/resolve", { keep: keep }).then(function () {
             invalidate();
-            A.toast((keep === "proposed" ? "Kept the phone version." : "Kept the saved version.") + " The entry is ready to review.");
+            A.toast((keep === "proposed" ? "Kept the phone version." : "Kept the saved version.") + (e.status === "pending" ? " The entry is ready to review." : ""));
             location.hash = "#/field-review/" + e.id;
             A.reloadShell();
           }, function (err) {

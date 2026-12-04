@@ -230,6 +230,18 @@ Public impact figures: ${JSON.stringify(facts)}`;
   }
 });
 
+/*
+  Sync conflicts = reports with a second version waiting, counted the way Field Review lists them
+  (one per report, whatever its review status). The view's unresolved_conflicts counts versions
+  instead, so a report with two waiting fixes counted twice; this keeps the dashboard number and
+  the Field Review "Sync conflicts" tab in step without a database change.
+*/
+async function conflictedEntries() {
+  const row = await db("field_entry_revisions").where("resolution_status", "Pending")
+    .countDistinct("entry_id as total").first();
+  return Number(row.total);
+}
+
 router.get("/shell", async (req, res, next) => {
   try {
     const [overdue, counts, today] = await Promise.all([
@@ -237,6 +249,7 @@ router.get("/shell", async (req, res, next) => {
       db("vw_staff_dashboard").first("entries_awaiting_review", "unresolved_conflicts"),
       db.raw("select to_char(current_date, 'YYYY-MM-DD') as today"),
     ]);
+    counts.unresolved_conflicts = await conflictedEntries();
     res.json({
       today: today.rows[0].today,
       overdue,
@@ -251,7 +264,7 @@ router.get("/shell", async (req, res, next) => {
 router.get("/dashboard", async (req, res, next) => {
   try {
     const [counts, waiting, queue, impact] = await Promise.all([
-      db("vw_staff_dashboard").first(),
+      db("vw_staff_dashboard").first().then(async (row) => ({ ...row, unresolved_conflicts: await conflictedEntries() })),
       waitingInquiries(false),
       db("field_entries as fe")
         .join("projects as p", "p.project_id", "fe.project_id")
