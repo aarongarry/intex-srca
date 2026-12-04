@@ -643,6 +643,20 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .page-home :is(.j-hero__map-title, .j-hero__title, .j-hero__sub) { transition: color 0.3s, text-shadow 0.3s; }
 .home3d-dark :is(.j-hero__map-title, .j-hero__title) { color: var(--paper); text-shadow: 0 2px 22px rgb(6 32 46 / 0.4); }
 .home3d-dark .j-hero__sub { color: var(--paper); text-shadow: 0 1px 14px rgb(6 32 46 / 0.6); }
+/* Still mode (no 3D: slow connection, Data Saver, reduced motion, or 3D failed to start). The hero
+   is a full screen tall to leave room for the 3D islands; without them that room was blank beige.
+   Fill it with a small photo of the Solomons instead (54 KB on phones, 180 KB on wide screens), and
+   cap the height so the headline isn't pushed far down. The fades keep the green text readable over
+   the photo. .home3d-still is only set once the 3D has been ruled out, so phones that do run the 3D
+   never download this photo. */
+.home3d-still .j-hero {
+  --hero-fade: linear-gradient(180deg, rgb(246 240 230 / 0.92) 0%, rgb(246 240 230 / 0.5) 14%, rgb(246 240 230 / 0) 30%, rgb(246 240 230 / 0) 45%, rgb(246 240 230 / 0.94) 80%);
+  background: var(--hero-fade), url(/assets/img/sunrise-gizo-800.webp) center 40% / cover no-repeat;
+}
+@media (min-width: 900px) {
+  .home3d-still .j-hero { background-image: var(--hero-fade), url(/assets/img/sunrise-gizo.webp); }
+}
+.home3d-still .j-hero__inner { min-height: min(calc(100svh - var(--header-h)), 720px); }
 
 /* The scroll track (only while the 3D runs): gaps are camera travel, stops hold still while you read. */
 .j-gap { display: none; }
@@ -1694,3 +1708,6 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
 .inquiry__choices { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
 .inquiry__choices legend { font-weight: 700; margin-bottom: 8px; width: 100%; }
 .inquiry__choices label { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+
+/* Impact map: the one-line privacy note under the map. */
+.impact-map__privacy { margin-top: 12px; color: var(--ink-soft); max-width: 60ch; }

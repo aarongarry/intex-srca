@@ -456,6 +456,9 @@ siteData.pages = {
     mapEmpty: "Project locations will appear here once projects are published.",
     mapUnavailable: "The project list can't be shown right now. Please try again later.",
     populationLabel: "Solomon Islands population:", // followed by the World Bank figure
+    // Why the map is only town-level: field reports record GPS where the visit happened, which
+    // can be someone's home. The map only ever shows each project's approximate town pin.
+    privacyNote: "To protect the families we serve, the map shows each project's town only, never homes or where a visit took place, and never photos of people.",
     partial: "impact-map",
   },
 

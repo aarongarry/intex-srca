@@ -54,7 +54,9 @@ router.get("/:id", async (req, res, next) => {
     res.type("image/jpeg");
     // Public photos can be cached by the browser for a day (saves data on repeat visits).
     // Staff copies aren't cached anywhere shared, since they may not be public.
-    res.set("Cache-Control", isStaff ? "private, no-store" : "public, max-age=86400");
+    // Public copies: one hour, not a day. If staff withdraw a photo, a visitor's browser that
+    // already cached it stops showing it within the hour (the page itself drops it at once).
+    res.set("Cache-Control", isStaff ? "private, no-store" : "public, max-age=3600");
     stream.on("error", next).pipe(res);
   } catch (err) {
     next(err);

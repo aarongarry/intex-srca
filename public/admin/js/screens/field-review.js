@@ -191,6 +191,31 @@
   }
 
   /* ---------- Drawer ---------- */
+  /* Withdraw controls (brief: "Staff can withdraw an item and it comes off the public site").
+     One button per photo and per person. Clicking it opens a small reason box under that row
+     instead of a pop-up, so the reviewer keeps their place in the drawer. Admin and Editor
+     only: A.gatedButton shows Viewers a disabled button with the reason. */
+  // Server timestamps are UTC ("YYYY-MM-DDTHH:MM:SS"); show the reviewer's own calendar day, so
+  // something withdrawn at 6 pm in Utah doesn't read as the next day.
+  function localDay(iso) {
+    return iso ? new Date(iso + "Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "";
+  }
+  function withdrawButton(kind, id, label) {
+    return A.gatedButton("approve", { label: label, icon: "xCircle", cls: "btn--compact btn--danger-outline",
+      attrs: 'data-withdraw-start="' + kind + ":" + id + '"', tipEnd: true });
+  }
+  function withdrawBox(kind, id, what) {
+    var fid = "wd-" + kind + "-" + id;
+    return html`<div class="withdraw-box" data-withdraw-box="${kind}:${id}" hidden>
+      <label class="field__label" for="${fid}">Why is ${what} being withdrawn?</label>
+      <textarea class="textarea" id="${fid}" rows="2" maxlength="1000" placeholder="For example: family asked for it to be removed"></textarea>
+      <div class="btn-row">
+        <button type="button" class="btn btn--compact btn--ghost" data-withdraw-cancel="${kind}:${id}">Cancel</button>
+        <button type="button" class="btn btn--compact btn--danger" data-withdraw-send="${kind}:${id}">${icon("xCircle", { size: 18 })}Withdraw</button>
+      </div>
+    </div>`;
+  }
+
   function peopleList(e) {
     if (!e.people.length) {
       return e.consent === "missing"
@@ -198,14 +223,19 @@
         : html`<p class="muted">No people are named in this entry.</p>`;
     }
     return html`<ul role="list" class="consent-list">${e.people.map(function (c) {
+      // "Who gave consent and when": the date comes from the phone when the person was added.
+      var given = c.grantedAt ? "given " + localDay(c.grantedAt) : "";
       return html`<li>
         <span class="consent-list__name">${c.name}</span>
         ${c.isMinor ? html`<span class="badge badge--warning">${icon("shield", { size: 15 })}Child · guardian ${c.guardian}</span>` : ""}
-        ${c.withdrawn ? html`<span class="badge badge--danger">${icon("xCircle", { size: 15 })}Consent withdrawn</span>`
+        ${c.withdrawn ? html`<span class="badge badge--danger">${icon("xCircle", { size: 15 })}Consent withdrawn${c.withdrawnAt ? " " + localDay(c.withdrawnAt) : ""}</span>`
           : html`<span class="badge badge--success">${icon("checkCircle", { size: 15 })}${c.isMinor ? "Guardian consent given" : "Consent given"}</span>`}
-        <span class="small muted">${c.method} · ${c.scope}</span>
+        <span class="small muted">${c.method} · ${c.scope}${given ? " · " + given : ""}</span>
+        ${c.withdrawn ? "" : withdrawButton("consent", c.id, "Withdraw Consent")}
+        ${c.withdrawn ? "" : withdrawBox("consent", c.id, c.name + "'s consent")}
       </li>`;
-    })}</ul>`;
+    })}</ul>
+    ${e.people.some(function (c) { return !c.withdrawn; }) ? html`<p class="small muted">Withdrawing someone's consent takes down every photo of them and any story about them. The record stays here for the audit log.</p>` : ""}`;
   }
 
   /* Real photo from /media (routes/media.js). Staff see every photo there, approved or
@@ -235,7 +265,9 @@
         <span class="small">${p.caption || p.alt}</span>
         ${p.showsPeople ? html`<span class="small ${p.hasConsent ? "muted" : ""}">${p.hasConsent ? "Shows people · consent recorded" : "Shows people · no consent recorded"}</span>` : ""}
         ${p.bytes ? html`<span class="small muted">${Math.round(p.bytes / 1024)} KB after compression</span>` : ""}
-        ${p.withdrawn ? html`<span class="small">Withdrawn from the public site</span>` : ""}</li>`;
+        ${p.withdrawn ? html`<span class="small"><b>Withdrawn from the public site</b>${p.withdrawnAt ? " " + localDay(p.withdrawnAt) : ""}${p.withdrawnReason ? ": " + p.withdrawnReason : ""}</span>`
+          : p.consentWithdrawn ? html`<span class="small"><b>Off the public site:</b> a person in it withdrew consent</span>`
+          : html`${withdrawButton("photo", p.id, "Withdraw Photo")}${withdrawBox("photo", p.id, "this photo")}`}</li>`;
     })}</ul>`;
   }
 
@@ -257,12 +289,12 @@
 
       ${voiceSection(e)}
 
-      <section aria-labelledby="d-photos"><h3 class="sub-title" id="d-photos">Photos (${e.photos.length})</h3>${photoList(e)}</section>
+      <section aria-labelledby="d-photos"><h3 class="sub-title" id="d-photos">Photos (${e.photos.length})</h3><div data-photos-list>${photoList(e)}</div></section>
 
       <section aria-labelledby="d-consent">
         <h3 class="sub-title" id="d-consent">Consent</h3>
         ${hasChild ? html`<p class="notice notice--warning">${icon("shield")}<span>A child appears in this entry. It can only be published with a guardian's consent, and the child's name is never shown publicly.</span></p>` : ""}
-        ${peopleList(e)}
+        <div data-people-list>${peopleList(e)}</div>
       </section>
 
       <section aria-labelledby="d-place">
@@ -317,6 +349,38 @@
     });
   }
 
+  /* Send a withdrawal, then redraw the drawer's photo and consent lists in place (the drawer
+     stays open: a reviewer may be withdrawing several things). The cached entry is updated
+     too, and the list is reloaded in the background so the card badges catch up. */
+  function withdraw(dlg, button, e, key) {
+    var kind = key.split(":")[0], id = key.slice(kind.length + 1);
+    var box = dlg.querySelector('[data-withdraw-box="' + key + '"]');
+    var reason = box.querySelector("textarea").value.trim();
+    var error = dlg.querySelector("[data-error]");
+    if (!reason) { box.querySelector("textarea").focus(); A.toast("Add a short reason first.", "warning"); return; }
+    button.setAttribute("aria-busy", "true");
+    error.hidden = true;
+    var path = API + "/" + e.id + (kind === "photo" ? "/photos/" : "/consents/") + id + "/withdraw";
+    SRCA.api.post(path, { reason: reason }).then(function () {
+      var now = new Date().toISOString().slice(0, 19);
+      if (kind === "photo") {
+        e.photos.forEach(function (p) { if (p.id === id) { p.withdrawn = true; p.withdrawnAt = now; p.withdrawnReason = reason; } });
+      } else {
+        e.people.forEach(function (c) { if (String(c.id) === id) { c.withdrawn = true; c.withdrawnAt = now; } });
+        // Photos that showed this person are now hidden by the public view; reload to mark them.
+        invalidate();
+      }
+      dlg.querySelector("[data-photos-list]").innerHTML = String(photoList(e));
+      dlg.querySelector("[data-people-list]").innerHTML = String(peopleList(e));
+      A.toast(kind === "photo" ? "Photo withdrawn. It's off the public site." : "Consent withdrawn. Everything it covered is off the public site.", "xCircle");
+    }, function (err) {
+      button.removeAttribute("aria-busy");
+      error.textContent = err.message;
+      error.hidden = false;
+      if (err.status === 409) invalidate();
+    });
+  }
+
   function openDrawer(e, tab) {
     A.openDialog({
       drawer: true,
@@ -334,6 +398,22 @@
         dlg.addEventListener("click", function (ev) {
           var t = ev.target.closest("button");
           if (!t || t.getAttribute("aria-disabled") === "true" || t.getAttribute("aria-busy") === "true") return;
+          if (t.hasAttribute("data-withdraw-start")) {
+            var startKey = t.getAttribute("data-withdraw-start");
+            var box0 = dlg.querySelector('[data-withdraw-box="' + startKey + '"]');
+            box0.hidden = false; t.hidden = true;
+            box0.querySelector("textarea").focus();
+            return;
+          } else if (t.hasAttribute("data-withdraw-cancel")) {
+            var cancelKey = t.getAttribute("data-withdraw-cancel");
+            dlg.querySelector('[data-withdraw-box="' + cancelKey + '"]').hidden = true;
+            var startBtn = dlg.querySelector('[data-withdraw-start="' + cancelKey + '"]');
+            startBtn.hidden = false; startBtn.focus();
+            return;
+          } else if (t.hasAttribute("data-withdraw-send")) {
+            withdraw(dlg, t, e, t.getAttribute("data-withdraw-send"));
+            return;
+          }
           if (t.hasAttribute("data-save-transcript")) {
             saveTranscript(dlg, t, t.getAttribute("data-save-transcript"));
           } else if (t.hasAttribute("data-approve")) {

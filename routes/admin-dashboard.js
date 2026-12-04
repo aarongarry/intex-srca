@@ -20,7 +20,7 @@ const rateLimit = require("express-rate-limit");
 const { db } = require("../lib/db");
 const { requireLogin, requireRole } = require("../middleware/auth");
 const { draftEmail } = require("../lib/gemini-email");
-const { loadImpact } = require("../lib/public-impact");
+const { loadImpact, loadImpactSources } = require("../lib/public-impact");
 const { logAudit } = require("../lib/audit");
 const { toCsv, sendCsv } = require("../lib/csv");
 
@@ -181,10 +181,13 @@ function newsletterSubscribers() {
 }
 
 router.get("/newsletter", requireRole("admin", "editor"), async (req, res) => {
-  const [audience, impact] = await Promise.all([newsletterSubscribers().count("* as total").first(), loadImpact()]);
+  const [audience, impact, sources] = await Promise.all([
+    newsletterSubscribers().count("* as total").first(), loadImpact(), loadImpactSources()]);
   res.set("Cache-Control", "no-store").json({
     subscribers: Number(audience.total),
-    facts: impact.items,
+    // Each figure carries the approved field entries it was added up from, so staff can click
+    // through to the report behind any number before the update goes out.
+    facts: impact.items.map(fact => ({ ...fact, sources: sources[fact.metric] || [] })),
     draftEnabled: Boolean(process.env.GEMINI_API_KEY) && impact.items.length > 0,
   });
 });

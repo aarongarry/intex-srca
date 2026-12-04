@@ -20,6 +20,7 @@
       </div>
       <button type="button" class="btn btn--outline impact-map__overview" data-map-overview hidden><%= page.overviewMapButton %></button>
       <%# The pins for public-page.js. "<" is escaped so no project text can close the script tag. %>
+      <% if (page.privacyNote) { %><p class="small impact-map__privacy"><%= page.privacyNote %></p><% } %>
       <script type="application/json" data-map-data><%- JSON.stringify(places).replace(/</g, "\\u003c") %></script>
     <% } %>
   </div>
