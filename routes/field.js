@@ -37,7 +37,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const isUuid = (v) => typeof v === "string" && UUID.test(v);
 const ENTRY_TYPES = ["Project visit", "People served", "Business update", "Success story"];
 const CONSENT_METHODS = ["Written form", "Verbal (recorded by staff)"];
-const MAX_PHOTO_BYTES = 3 * 1024 * 1024; // phones shrink photos to ~150 KB; 3 MB is a generous ceiling
+const MAX_PHOTO_BYTES = 3 * 1024 * 1024; // phones shrink photos to ~350–700 KB; 3 MB is a generous ceiling
 const MAX_VOICE_BYTES = 2 * 1024 * 1024; // 2 minutes at 16 kbit/s is ~240 KB; 2 MB leaves room
 const VOICE_TYPES = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a" };
 
