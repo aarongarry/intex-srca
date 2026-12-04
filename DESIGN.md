@@ -1,14 +1,16 @@
 # DESIGN.md: how the SR&C website looks and moves
 
-The design reference for the public website: SR&C's own **beige, green and gold**, with heavy
-condensed headings, a very legible body face, and one signature element, the counting strand of
+The design reference for SR&C's three sites (the public website, the admin site and the field app):
+SR&C's own **beige, green and gold**, Playfair Display headings over Lato body text, and one
+signature element, the counting strand of
 shell-money discs. (On December 3, 2026 the site tried a white, red and black palette for a day;
-it went back to beige, green and gold, keeping the new type, shapes and strand.) When you change a
-token or a rule here, change `public/css/styles.css` in the same commit, and the other way round.
+it went back to beige, green and gold, keeping the new shapes and strand.)
 
-Only pages whose `<body>` has `class="site"` (the public website) wear this world: its type, shapes
-and text colours are set on `.site` in section 7b of `styles.css`. The colours themselves are the
-`:root` tokens, which the admin site and the field app share; they keep their own type and shapes.
+**One brand, one file.** Every colour, font, radius, shadow, button size and motion curve is a CSS
+variable in `public/shared/css/tokens.css`, loaded first by every page of all three sites (then
+`styles.css`, then `shared/css/app.css` and `admin.css` / `field.css` for the apps). Change a brand
+value there, never by typing a hex into a page's CSS, and change this file in the same commit. The
+public website's own layouts live in `public/css/styles.css`; the apps' in their own CSS (section 11).
 
 ## 1. Colours
 
@@ -42,15 +44,19 @@ readable where beams of light brighten the water behind it. Text written straigh
 passing behind it would otherwise drop the small lines below 4.5:1. The transparent home menu follows
 the same rule. Focus rings are green on light backgrounds and beige over the water and on green.
 
-## 2. Type
+The same on all three sites:
 
-- **Headings:** Bricolage Grotesque (`--font-display`), heavy and a little condensed like a painted
-  sign: weight 750 at 88% width, tracked in to -0.02em. Result numbers 800 at 85%; the home headline
-  800 at 84%.
-- **Body:** Atkinson Hyperlegible Next (`--font-body`), designed for legibility: many readers read
-  English as a second language, on a phone.
-- Both are self-hosted variable fonts (`public/shared/fonts/`, Latin and Latin Extended), preloaded
-  in the page head so the first view doesn't redraw in a fallback font.
+- **Playfair Display Bold** (`--font-display`, fallback Georgia/serif) for the logo, headings, page
+  titles and big numbers. Weight 700 only.
+- **Lato** (`--font-body`, fallback the system sans-serif) for everything else: paragraphs,
+  buttons, forms, tables, labels, navigation. Weights 400 and 700 only, plus 400 italic.
+- **Sizes:** body text at least 16px (17px in the field app, read outdoors); nothing smaller than
+  14px (`--text-small`) anywhere.
+- **Numbers** are always full-height ("lining"), set once in `tokens.css`: Playfair's default
+  old-style numbers made "0" read as the letter o.
+- The fonts come from Google Fonts but are self-hosted in `public/shared/fonts/` (Latin and Latin
+  Extended files, `font-display: swap`), so the field app has them offline; see the README there.
+  Pages preload the Playfair and Lato Regular Latin files.
 - **Fluid sizes** scale smoothly from a 390px phone to a 1440px desktop:
 
 | Token | Range | Use |
@@ -60,7 +66,7 @@ the same rule. Focus rings are green on light backgrounds and beige over the wat
 | `--step-2` | 24–32px | Card titles |
 | `--step-3` | 34–58px | Section titles |
 | `--step-feature` | 28–40px | Feature blocks |
-| `--text-feature` | 15px | Text in feature blocks |
+| `--text-feature` | 16px | Text in feature blocks |
 | `--step-hero` | 44–112px | The largest headline on a page |
 
 - Headings use `text-wrap: balance`, body text `text-wrap: pretty` (no one-word last lines). Body line
@@ -302,11 +308,34 @@ distance to the shore. The reef and the seabed are illustrations, not survey dat
 
 1. `<body class="site">`: beige ground, green text and headings, sand for cards and panels, gold for
    buttons and the counting discs, and a green field with beige text where the page's weight is.
-2. Bricolage Grotesque headings (750 at 88% width) and Atkinson Hyperlegible Next body text, at the
-   fluid sizes above; Title Case headings.
+2. Playfair Display (700) headings and Lato (400/700) body text, at the fluid sizes above; Title
+   Case headings; nothing under 14px.
 3. 12px corners on cards and banners, 10px on photos; one soft shadow or none.
 4. Where the page counts or sequences something, use the strand (discs on a string), not boxed
    cards or number circles.
 5. Motion: transform and opacity only, `--ease-snappy` and `--dur-hover` for hover and press; hover
    only inside `(hover: hover) and (pointer: fine)`; give a reduced-motion version.
 6. Keep text in `data.js` and add its fields to `lib/content-fields.js`.
+
+## 11. The staff apps: admin and field
+
+They wear the same brand as the public site (section 1 and 2, from `tokens.css`) but are tools, so
+the brand shows in details rather than in big moments:
+
+- **Same pieces:** beige ground, green text, sand panels, gold for the main action (one per screen),
+  green outline for the rest, pill buttons from the shared `.btn`, Playfair titles and numbers,
+  Lato everywhere else, 12-14px card corners.
+- **One loud moment each in admin:** the sign-in screen (the islands from above filling half the
+  screen, the tagline in large Playfair over a short strand of shell-money discs) and the dashboard
+  header (a green band greeting the person, with today's work as a strand of big numbers, one disc
+  per count, gold when it needs attention, each a link to its list). Everything else (tables,
+  forms, filters, the CRM) stays calm and dense; table text may be 15px.
+- **The field app is for phones in the sun:** tap targets at least 48px, high contrast (green on
+  beige or sand, never faint tints for status), one clear gold action per screen, the gold New
+  report button in the tab bar on every screen (a green ring marks it while you're in a report).
+  Motion is only a short press response (`--dur-press`). No heavy images or effects: the first
+  load stays under 1 MB (about 186 KB in December 2026). Visual changes never touch the offline
+  and sync code, and every change to a file it caches means bumping `VERSION` in `sw.js`.
+- **Never colour alone:** an overdue row is tinted *and* has an "Overdue" badge; a gold count says
+  what it counts.
+

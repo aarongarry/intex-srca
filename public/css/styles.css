@@ -1,70 +1,11 @@
-/* Use the same locally hosted fonts as the staff tools so pages work on slower links. */
-@font-face {
-  font-family: Figtree;
-  src: url("/shared/fonts/figtree-variable.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 300 900;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Young Serif";
-  src: url("/shared/fonts/young-serif-400.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-/* The public pages' faces (OFL, self-hosted; DESIGN.md "Public world"): Bricolage Grotesque, heavy and a
-   little condensed like Honiara's hand-painted signs, and Atkinson Hyperlegible Next, drawn for legibility
-   (it helps second-language readers and anyone reading a phone in bright sun). Variable files: one per
-   character set serves every weight (and, for Bricolage, every width). */
-@font-face {
-  font-family: "Bricolage Grotesque";
-  src: url("/shared/fonts/bricolage-grotesque-latin.woff2") format("woff2");
-  font-style: normal; font-weight: 200 800; font-stretch: 75% 100%; font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Bricolage Grotesque";
-  src: url("/shared/fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
-  font-style: normal; font-weight: 200 800; font-stretch: 75% 100%; font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("/shared/fonts/atkinson-hyperlegible-next-latin.woff2") format("woff2");
-  font-style: normal; font-weight: 200 800; font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("/shared/fonts/atkinson-hyperlegible-next-latin-ext.woff2") format("woff2");
-  font-style: normal; font-weight: 200 800; font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("/shared/fonts/atkinson-hyperlegible-next-italic-latin.woff2") format("woff2");
-  font-style: italic; font-weight: 200 800; font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("/shared/fonts/atkinson-hyperlegible-next-italic-latin-ext.woff2") format("woff2");
-  font-style: italic; font-weight: 200 800; font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
 /* =====================================================================
    SR&C — site styles
-   Staff apps: palette A "Sand & Forest" + Young Serif / Figtree (chosen 2026-11-30).
-   Public pages (body.site): "Shell money" + Bricolage Grotesque / Atkinson Hyperlegible Next
-   (approved 2026-12-03), section 7b below. They remap the same tokens, so shared components
-   re-colour without being rewritten.
+   The brand itself (colours, fonts, spacing, radii, shadows, motion) lives in
+   shared/css/tokens.css, which every page loads first: this file only uses it.
+   Public pages (body.site) add their own world in section 7b below.
 
    How this file is organised
-   1. Tokens        – colours, type, spacing. Change the brand here only.
+   1. Tokens        – in shared/css/tokens.css (the one place the brand lives).
    2. Base          – element defaults, focus, skip link.
    3. Layout        – container, sections, shared buttons and headings.
    4. Header + menu – shared by every page (markup built by main.js).
@@ -74,63 +15,12 @@
    8. Motion        – only switched on when JS adds .motion-ok (i.e. the
                       visitor has NOT asked for reduced motion).
 
-   Contrast (WCAG 2.2 AA), measured:
-     ink on paper 13.7:1 · forest on paper 9.0:1 · forest on sand 7.4:1
-     ink on ochre 6.7:1 (Get Involved) · ochre on forest 4.4:1 (large numbers only)
-     paper @72% on forest 5.5:1 (small text on dark sections)
+   Contrast (WCAG 2.2 AA): measured values are listed in shared/css/tokens.css.
    ===================================================================== */
 
-/* ---------- 1. Tokens ---------- */
-:root {
-  --paper: #F7F1E5;   /* page background: warm, not stark white */
-  --sand: #E9DCC4;    /* alternate sections, image placeholders */
-  --forest: #1E4A34;  /* headings, dark sections, footer */
-  --moss: #5E7F4C;    /* icons and lines only (4.0:1 is too low for small text) */
-  --ochre: #D6A24A;   /* Get Involved + result numbers: the one warm "act now" colour */
-  --ink: #1F2622;     /* body text */
-  --ink-soft: rgb(31 38 34 / 0.72);       /* secondary text on paper, 5.4:1 */
-  --paper-soft: rgb(247 241 229 / 0.78);  /* secondary text on forest, 6.0:1 */
-
-  --font-display: "Young Serif", Georgia, "Times New Roman", serif;
-  --font-body: "Figtree", "Helvetica Neue", Arial, sans-serif;
-
-  /* Fluid type: scales smoothly from phone (390px) to desktop (1440px). */
-  --step-0: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);      /* body */
-  --step-1: clamp(1.125rem, 1.05rem + 0.35vw, 1.3rem);    /* intros */
-  --step-2: clamp(1.5rem, 1.25rem + 0.9vw, 2rem);         /* card titles */
-  --step-3: clamp(2.1rem, 1.3rem + 2.6vw, 3.6rem);        /* section titles */
-  --step-hero: clamp(2.75rem, 1.2rem + 5.2vw, 7rem);      /* hero headline */
-  /* Feature blocks (home "What We Do" story, featured project): sized like the Squarespace
-     reference, 40px heading and ~15px text at 1440px wide, a step smaller than section titles. */
-  --step-feature: clamp(1.75rem, 1rem + 1.7vw, 2.5rem);
-  --text-feature: 0.9375rem;   /* 15px */
-
-  --gutter: clamp(20px, 5vw, 64px);
-  --section-space: clamp(72px, 10vw, 144px);
-  --radius-lg: 28px;  /* photos */
-  --radius-md: 22px;  /* cards */
-
-  --header-h: 76px;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  /* One shared timing for small interactions (hovers, link underlines, step changes): the same
-     speed everywhere is a big part of what makes the Squarespace reference feel polished. */
-  --dur-quick: 0.3s;
-  /* Hover and press: a strong ease-out that answers the pointer at once and then settles (a soft
-     curve feels laggy on something you're touching), quick enough to never feel like waiting. */
-  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
-  --dur-hover: 0.2s;
-  --dur-press: 0.12s;
-  --focus: var(--forest);
-  /* The same three colours as bare RGB channels, for see-through tints (rgb(var(--forest-rgb) / 0.12)):
-     .site swaps them for its own, so a tint never carries the old green onto the public pages. */
-  --forest-rgb: 30 74 52;
-  --ochre-rgb: 214 162 74;
-  --paper-rgb: 247 241 229;
-}
-
-@media (max-width: 1199px) {
-  :root { --header-h: 66px; }
-}
+/* ---------- 1. Tokens ----------
+   Colours, fonts, the type scale, spacing, radii, shadows, button sizes and motion are all
+   in shared/css/tokens.css (loaded before this file by every page). */
 
 /* ---------- 2. Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -186,7 +76,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   background: var(--forest);
   color: var(--paper);
   font-weight: 700;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   text-decoration: none;
   transform: translateY(-160%);
 }
@@ -233,7 +123,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 }
 .section-title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: var(--step-3);
   line-height: 1.05;
   letter-spacing: -0.01em;
@@ -248,24 +138,28 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 }
 
 .btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
+/* Buttons, the same on all three sites: a pill, gold for the main action (deep green text: plain
+   green on gold is a hair under 4.5:1) or a green outline for the rest. (<button class="btn">
+   also loses the browser's grey border.) */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 52px;              /* comfortably above the 24px target-size minimum */
-  padding: 0 28px;
-  border-radius: 999px;
+  min-height: var(--btn-height);   /* comfortably above the 24px target-size minimum */
+  padding: 0 var(--btn-pad);
+  border: 0;
+  border-radius: var(--radius-pill);
   font: 700 1rem/1 var(--font-body);
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   position: relative;
   /* Transform (lift and press) runs on the GPU; the outline button's tint fades with it. */
   transition: transform var(--dur-hover) var(--ease-snappy), background-color var(--dur-hover) var(--ease-snappy);
 }
 .btn--primary {
   background: var(--ochre);
-  color: var(--ink);
-  box-shadow: 0 1px 0 rgb(0 0 0 / 0.06);
+  color: var(--forest-deep);
 }
 /* The hover shadow lives on a pseudo-element that fades in (opacity), instead of animating box-shadow itself. */
 .btn--primary::after {
@@ -273,7 +167,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: 0 10px 24px -12px rgb(122 82 18 / 0.7);
+  box-shadow: var(--shadow-button);
   opacity: 0;
   transition: opacity var(--dur-hover) var(--ease-snappy);
   pointer-events: none;
@@ -282,15 +176,17 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   color: var(--forest);
   box-shadow: inset 0 0 0 2px var(--forest);
 }
-/* Hover only where there's a real pointer: on a phone a tap would leave the button stuck lifted. */
+/* Hover only where there's a real pointer: on a phone a tap would leave the button stuck lifted.
+   The gold lightens (a darker gold would dim the green text on it). */
 @media (hover: hover) and (pointer: fine) {
   .btn:hover { transform: translateY(-2px); }
+  .btn--primary:hover { background: var(--ochre-light); }
   .btn--primary:hover::after { opacity: 1; }
   .btn--outline:hover { background: rgb(var(--forest-rgb) / 0.06); }
 }
 /* Pressed: the button gives a little under the finger or cursor, faster than the hover. */
 .btn:active { transform: scale(0.97); transition-duration: var(--dur-press); }
-.btn--small { min-height: 44px; padding: 0 20px; font-size: 0.95rem; }
+.btn--small { min-height: var(--btn-height-small); padding: 0 var(--btn-pad-small); font-size: 0.95rem; }
 
 /* ---------- 4. Header + mobile menu ---------- */
 .site-header {
@@ -351,8 +247,9 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   letter-spacing: 0.01em;
 }
 .brand__full {
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-family: var(--font-display);   /* part of the logo, so the logo's face */
+  font-size: var(--text-small);
+  font-weight: 700;
   line-height: 1.2;
   max-width: 9.5rem;       /* wraps "Solomon Rise & / Care Association" onto two tidy lines */
   padding-left: 10px;
@@ -364,7 +261,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   position: relative;
   display: inline-block;
   padding: 8px 0;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.95rem;
   text-decoration: none;
   color: var(--ink);
@@ -395,7 +292,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   min-height: 44px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--forest);
   font: 700 0.95rem/1 var(--font-body);
@@ -592,7 +489,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 /* Shared pieces: section titles in green on beige, and the banner that holds a section. */
 .j-title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: var(--step-feature);
   line-height: 1.1;
   color: var(--forest);
@@ -629,7 +526,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .j-hero__bottom { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
 .j-hero__title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: clamp(2.24rem, 1.6rem + 2.08vw, 3.6rem);
   line-height: 1.12;
   color: var(--forest);
@@ -650,7 +547,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
    the photo. .home3d-still is only set once the 3D has been ruled out, so phones that do run the 3D
    never download this photo. */
 .home3d-still .j-hero {
-  --hero-fade: linear-gradient(180deg, rgb(246 240 230 / 0.92) 0%, rgb(246 240 230 / 0.5) 14%, rgb(246 240 230 / 0) 30%, rgb(246 240 230 / 0) 45%, rgb(246 240 230 / 0.94) 80%);
+  --hero-fade: linear-gradient(180deg, rgb(var(--paper-rgb) / 0.92) 0%, rgb(var(--paper-rgb) / 0.5) 14%, rgb(var(--paper-rgb) / 0) 30%, rgb(var(--paper-rgb) / 0) 45%, rgb(var(--paper-rgb) / 0.94) 80%);
   background: var(--hero-fade), url(/assets/img/sunrise-gizo-800.webp) center 40% / cover no-repeat;
 }
 @media (min-width: 900px) {
@@ -685,7 +582,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
    then the results. On the stacked page (no 3D) they're two plain sections, one after the other. */
 .j-pillars__photo, .pillar__photo {
   display: block;
-  border-radius: 18px;
+  border-radius: var(--radius-photo);
   overflow: hidden;
   aspect-ratio: 4 / 3;
   background: var(--sand);
@@ -716,7 +613,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .pillar__title {
   margin-top: 20px;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: var(--step-2);
   line-height: 1.1;
   color: var(--forest);
@@ -788,7 +685,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   margin-inline: auto;
   width: 100%;
 }
-.j-story__photo { display: block; border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--sand); }
+.j-story__photo { display: block; border-radius: var(--radius-photo); overflow: hidden; aspect-ratio: 4 / 3; background: var(--sand); }
 .j-story__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .j-story__text .btn { margin-top: 24px; white-space: normal; text-align: center; }
 @media (max-width: 799px) { .j-story { grid-template-columns: 1fr; } }
@@ -822,7 +719,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   .j-results .result { padding-top: 12px; }
   .j-results .result__number { font-size: 2.1rem; }
   .j-results .result__label { margin-top: 8px; font-size: 0.95rem; }
-  .j-results .results__foot { margin-top: 14px; font-size: 0.8rem; }
+  .j-results .results__foot { margin-top: 14px; font-size: var(--text-small); }
   .home3d-live .j-help .j-stop__inner { position: relative; height: auto; padding-block: calc(var(--header-h) + 24px) 48px; }
   .home3d-live .j-seabed .j-stop__inner { justify-content: flex-start; padding-top: calc(var(--header-h) + 24px); }
   .home3d-live .j-partners { width: 100%; margin: 0; }
@@ -855,7 +752,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .result__label {
   margin-top: 14px;
   font-size: var(--step-1);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 /* One footnote under all the numbers: the latest approved report (it was repeated under every number)
@@ -866,7 +763,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   font-size: 0.9rem;
   color: var(--ink-soft);
 }
-.results__key { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.results__key { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; }
 .results__key svg { fill: var(--ochre); }
 
 @media (max-width: 899px) {
@@ -921,7 +818,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .help-card__icon svg { width: 26px; height: 26px; }
 .help-card__title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: var(--step-2);
   line-height: 1.1;
   color: var(--forest);
@@ -1000,20 +897,20 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .footer__mission { margin-top: 20px; max-width: 30ch; color: var(--paper-soft); }
 .footer__heading {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: 1.4rem;
   margin-bottom: 14px;
 }
 .footer__contact p { line-height: 1.5; }
 .footer__contact-name { font-weight: 700; }
 .footer__contact-title { color: var(--paper-soft); }
-.footer__contact a { display: inline-block; margin-top: 10px; font-weight: 600; }
+.footer__contact a { display: inline-block; margin-top: 10px; font-weight: 700; }
 .footer__nav ul {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, max-content));
   gap: 10px 40px;
 }
-.footer__nav a { text-decoration: none; font-weight: 500; }
+.footer__nav a { text-decoration: none; font-weight: 400; }
 .footer__nav a:hover { text-decoration: underline; }
 .footer__bottom {
   margin-top: clamp(48px, 6vw, 80px);
@@ -1025,7 +922,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   font-size: 0.9rem;
   color: var(--paper-soft);
 }
-.footer__bottom p:first-child { color: var(--paper); font-weight: 600; margin-right: auto; }
+.footer__bottom p:first-child { color: var(--paper); font-weight: 700; margin-right: auto; }
 
 /* Home page footer while the 3D runs: beige with green text, its straight top edge the seabed. Its
    own background is see-through: the 3D paints the same beige under it, below the seabed line, with
@@ -1041,7 +938,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .home3d-live .site-footer--home .footer__heading { color: var(--forest); }
 .home3d-live .site-footer--home .footer__bottom { border-top-color: rgb(var(--forest-rgb) / 0.18); color: var(--ink-soft); }
 .home3d-live .site-footer--home .footer__bottom p:first-child { color: var(--forest); }
-.footer__credit { flex-basis: 100%; font-size: 0.8rem; }
+.footer__credit { flex-basis: 100%; font-size: var(--text-small); }
 .footer__credit a { color: inherit; text-underline-offset: 3px; }
 
 @media (max-width: 899px) {
@@ -1061,7 +958,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 
 .page-intro h1 {
   color: var(--forest);
-  font: 400 clamp(2.6rem, 6vw, 4.75rem)/1.06 var(--font-display);
+  font: 700 clamp(2.6rem, 6vw, 4.75rem)/1.06 var(--font-display);
 }
 
 .page-intro p {
@@ -1094,7 +991,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 
 .info-card h2 {
   color: var(--forest);
-  font: 400 var(--step-2)/1.2 var(--font-display);
+  font: 700 var(--step-2)/1.2 var(--font-display);
 }
 
 .info-card p, .info-card address { margin-top: 14px; }
@@ -1131,7 +1028,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .map-panel > a { display: inline-block; margin-top: 10px; }
 .map-layout .map-locations { margin-top: 18px; }
 .map-locations li { border-top: 1px solid var(--sand); padding-block: 14px; }
-.map-locations a[aria-current] { color: var(--forest); font-weight: 800; }
+.map-locations a[aria-current] { color: var(--forest); font-weight: 700; }
 
 /* Impact map (Leaflet, drawn by public-page.js). Same box the old map iframe used. */
 .impact-map {
@@ -1168,7 +1065,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--moss);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -1226,7 +1123,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   align-items: center;
   min-height: 44px;                 /* comfortable tap target */
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
   text-decoration: none;
   font-weight: 700;
@@ -1244,7 +1141,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   color: var(--paper);
   --focus: var(--ochre);
 }
-.ow-results__title { font: 400 var(--step-2)/1.2 var(--font-display); }
+.ow-results__title { font: 700 var(--step-2)/1.2 var(--font-display); }
 .ow-results__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
@@ -1254,11 +1151,11 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .ow-results__list li { padding-top: 18px; border-top: 2px solid rgb(var(--ochre-rgb) / 0.55); }
 .ow-results__number {
   display: block;
-  font: 400 clamp(2.6rem, 1.6rem + 3vw, 4.5rem)/1 var(--font-display);
+  font: 700 clamp(2.6rem, 1.6rem + 3vw, 4.5rem)/1 var(--font-display);
   color: var(--ochre);                /* large text: 4.4:1 on forest passes AA for large type */
   font-variant-numeric: tabular-nums lining-nums;
 }
-.ow-results__label { display: block; margin-top: 10px; font-weight: 600; line-height: 1.3; }
+.ow-results__label { display: block; margin-top: 10px; font-weight: 700; line-height: 1.3; }
 .ow-results .ow-asof { margin-top: 20px; color: var(--paper-soft); }
 .ow-results__note { margin-top: 14px; max-width: 60ch; font-size: var(--step-1); color: var(--paper-soft); }
 .ow-asof { font-size: 0.9rem; color: var(--ink-soft); }
@@ -1282,16 +1179,16 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   background: var(--forest);
   color: var(--paper);
   font-size: var(--step-1);
-  font-weight: 600;
+  font-weight: 700;
 }
-.ow-row__stat .ow-row__number { font: 400 clamp(3rem, 2rem + 4vw, 5.5rem)/1 var(--font-display); color: var(--ochre); }
+.ow-row__stat .ow-row__number { font: 700 clamp(3rem, 2rem + 4vw, 5.5rem)/1 var(--font-display); color: var(--ochre); }
 .ow-row__stat .ow-asof { color: var(--paper-soft); font-weight: 400; }
-.ow-row__text h3 { font: 400 var(--step-2)/1.2 var(--font-display); color: var(--forest); }
+.ow-row__text h3 { font: 700 var(--step-2)/1.2 var(--font-display); color: var(--forest); }
 .ow-row__text > p { margin-top: 12px; max-width: 52ch; }
 .ow-row__text .btn { margin-top: 20px; }
 .ow-figure { color: var(--forest); }
 .ow-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.ow-tags li { padding: 6px 12px; border-radius: 999px; background: var(--sand); font-size: 0.9rem; font-weight: 600; }
+.ow-tags li { padding: 6px 12px; border-radius: var(--radius-pill); background: var(--sand); font-size: 0.9rem; font-weight: 700; }
 @media (min-width: 900px) {
   .ow-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); }
   .ow-row:nth-child(even) .ow-row__visual { order: 2; }
@@ -1324,14 +1221,14 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   color: var(--paper);
   font-weight: 700;
 }
-.ow-steps h3 { font: 400 1.3rem/1.25 var(--font-display); color: var(--forest); }
+.ow-steps h3 { font: 700 1.3rem/1.25 var(--font-display); color: var(--forest); }
 .ow-steps p { margin-top: 8px; }
 .ow-more { margin-top: 20px; font-weight: 700; }
 
 /* Goals: grouped lists (Basic Needs has three areas; the others have one). */
 .ow-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; }
 .ow-goals__group { padding: clamp(22px, 4vw, 32px); border-radius: var(--radius-md); background: var(--sand); }
-.ow-goals__group h3 { margin-bottom: 12px; font: 400 1.3rem/1.25 var(--font-display); color: var(--forest); }
+.ow-goals__group h3 { margin-bottom: 12px; font: 700 1.3rem/1.25 var(--font-display); color: var(--forest); }
 .ow-goals ul { display: grid; gap: 10px; padding-inline-start: 22px; }
 .ow-goals li::marker { color: var(--moss); }
 
@@ -1345,14 +1242,14 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 1px rgb(var(--forest-rgb) / 0.2);
 }
-.ow-project h3 { font: 400 1.4rem/1.2 var(--font-display); color: var(--forest); }
+.ow-project h3 { font: 700 1.4rem/1.2 var(--font-display); color: var(--forest); }
 .ow-project a { margin-top: 6px; font-weight: 700; }
 .ow-project__place { font-size: 0.95rem; color: var(--ink-soft); }
 .ow-status {
   justify-self: start;
   padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 0.85rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-small);
   font-weight: 700;
   color: var(--forest);
   box-shadow: inset 0 0 0 2px var(--forest);
@@ -1361,7 +1258,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 
 /* From the field: before/after pair, then a photo grid. */
 .ow-pair { display: grid; gap: 16px; margin-bottom: 32px; }
-.ow-pair h3 { font: 400 var(--step-2)/1.2 var(--font-display); color: var(--forest); }
+.ow-pair h3 { font: 700 var(--step-2)/1.2 var(--font-display); color: var(--forest); }
 .ow-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
 .ow-section figure img {
   width: 100%;
@@ -1389,44 +1286,26 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
    SR&C's own colours on every public page (body.site): the beige ground, green for all text and for
    the strong sections (the results, the donor block, the footer), and gold for every button and
    for the discs and numbers that count. Panels on the beige page are sand, a deeper beige; banners
-   floating over the 3D home page are beige. The type and the shapes are the public pages' own.
-   Contrast, measured: green on beige 9.0:1, on sand 7.4:1 · green at 82% on beige 5.5:1, on sand
-   4.9:1 · beige on green 9.0:1, beige at 78% on green 6.0:1 · deep green on gold 5.3:1, on the hover
-   gold 6.3:1 · gold on green 4.4:1 (large numbers only). Plain green on gold is 4.4:1, a hair under
-   the 4.5:1 small text needs, hence the deep green there (it looks the same). */
-.site {
-  --ink: var(--forest);                 /* all text is green, never black */
-  --ink-soft: rgb(30 74 52 / 0.82);     /* secondary text, on beige or sand */
-  --forest-deep: #183D2B;               /* green text on gold */
-  --ochre-light: #E2B465;               /* gold, hovered (lighter: a darker gold would dim the green text on it) */
-  --radius-lg: 14px;
-  --radius-md: 12px;
-  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
-  --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
-  accent-color: var(--forest);
-  caret-color: var(--forest);
-}
-.site ::selection { background: rgb(var(--ochre-rgb) / 0.45); color: var(--forest-deep); }
+   floating over the 3D home page are beige. The colours, fonts and shapes are the shared tokens
+   (shared/css/tokens.css); this section only places them. */
 
-/* Display type: heavy and a little condensed, like painted signs; tracked in just slightly. */
+/* Display type: Playfair Display 700 (the one weight loaded) for headings, titles and big numbers.
+   Its high-contrast serif needs no squeezing; the biggest sizes are tracked in a touch. Numbers use
+   its lining, even-width figures, so a counting number doesn't wobble. */
 .site :is(.section-title, .brand__short, .mobile-menu a:not(.btn), .j-title, .j-hero__title, .pillar__title,
   .help-card__title, .footer__heading, .page-intro h1, .info-card h2, .ow-results__title, .ow-row__text h3,
   .ow-steps h3, .ow-goals__group h3, .ow-project h3, .ow-pair h3) {
-  font-weight: 750; font-stretch: 88%; letter-spacing: -0.02em;
+  font-weight: 700; letter-spacing: -0.005em;
 }
-.site :is(.result__number, .ow-results__number, .ow-row__stat .ow-row__number) { font-weight: 800; font-stretch: 85%; letter-spacing: -0.03em; }
-.site .j-hero__title { font-weight: 800; font-stretch: 84%; line-height: 1.02; letter-spacing: -0.025em; }
-.site .j-hero__map-title { font-weight: 650; font-stretch: 92%; letter-spacing: 0; }
-.site .partner { font-weight: 650; font-stretch: 92%; }
+.site :is(.result__number, .ow-results__number, .ow-row__stat .ow-row__number) {
+  font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: lining-nums tabular-nums;
+}
+.site .j-hero__title { font-weight: 700; line-height: 1.06; letter-spacing: -0.01em; }
+.site .j-hero__map-title { font-weight: 700; letter-spacing: 0; }
+.site .partner { font-weight: 700; }
 .site p, .site li { text-wrap: pretty; }   /* no one-word last lines in body text */
 
-/* Calls to action: gold, with deep green text. (<button class="btn"> also loses the browser's grey border here.) */
-.site .btn { border: 0; cursor: pointer; }
-.site :is(a, button) { -webkit-tap-highlight-color: rgb(30 74 52 / 0.12); }
-.site .btn--primary { background: var(--ochre); color: var(--forest-deep); box-shadow: none; }
-.site .btn--primary::after { box-shadow: 0 10px 24px -12px rgb(122 82 18 / 0.7); }
-@media (hover: hover) and (pointer: fine) { .site .btn--primary:hover { background: var(--ochre-light); } }
-.site .btn--primary { transition: transform var(--dur-hover) var(--ease-snappy), background-color var(--dur-hover) var(--ease-snappy); }
+
 .site .preview-banner { color: var(--forest-deep); }   /* the staff preview label, also on gold */
 
 /* Banners: sand on the beige page (the stacked home page); beige while they float over the 3D, with
@@ -1434,12 +1313,12 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
    gold numbers, wherever they are. */
 .site .j-banner { background: var(--sand); border-radius: var(--radius-md); }
 .home3d-live .site .j-banner,
-.home3d-live .site :is(.j-pillars__intro, .j-row .pillar__link) { background: var(--paper); border-radius: var(--radius-md); box-shadow: 0 24px 60px -34px rgb(14 32 22 / 0.6); }
+.home3d-live .site :is(.j-pillars__intro, .j-row .pillar__link) { background: var(--paper); border-radius: var(--radius-md); box-shadow: var(--shadow-banner); }
 .site .j-banner.j-results { background: var(--forest); color: var(--paper); }
 .site .j-results .j-title { color: var(--paper); }
 .site .j-results :is(.j-intro, .results__foot) { color: var(--paper-soft); }
 .site .j-results .result__number { color: var(--ochre); }
-.site :is(.j-pillars__photo, .pillar__photo, .j-story__photo) { border-radius: 10px; }
+.site :is(.j-pillars__photo, .pillar__photo, .j-story__photo) { border-radius: var(--radius-photo); }
 
 /* Counted So Far: each number is strung as shell money, one disc per unit (1, 10 or 100 of what it
    counts; the key says which). Gold discs on a faint beige string; every tenth disc is beige, as the
@@ -1463,7 +1342,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
   background: var(--sand); border-radius: var(--radius-md);
 }
 .home3d-live .site .j-help .help-card__link { background: var(--paper); }
-.site .help-card__link::after { box-shadow: 0 22px 40px -26px rgb(14 32 22 / 0.5); }
+.site .help-card__link::after { box-shadow: var(--shadow-card); }
 .site .help-card__icon { grid-column: 1; grid-row: 1; width: auto; height: auto; margin: 0; background: none; color: var(--forest); align-self: center; }
 .site .help-card__icon svg { width: 30px; height: 30px; }
 .site .help-card__title { grid-column: 2; grid-row: 1; align-self: center; }
@@ -1481,7 +1360,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 .site .help-card--featured .help-card__icon { background: none; color: var(--ochre); }
 .site .help-card--featured .help-card__icon svg { width: 40px; height: 40px; }
 .site .help-card--featured .help-card__more {
-  margin-top: clamp(24px, 4vw, 48px); padding: 14px 22px; border-radius: 999px;
+  margin-top: clamp(24px, 4vw, 48px); padding: 14px 22px; border-radius: var(--radius-pill);
   background: var(--ochre); color: var(--forest-deep); text-decoration: none;
   transition: background-color var(--dur-hover) var(--ease-snappy);
 }
@@ -1506,7 +1385,7 @@ main:focus { outline: none; } /* main gets focus from the skip link; no ring nee
 /* The home page's see-through bar gets a solid background where text would otherwise run under it:
    over the footer while the 3D runs (beige, the footer's own colour: home3d adds .home3d-on-footer), and
    anywhere once scrolled in still mode, where the stacked page scrolls under it like any other page. */
-.site .site-header::after { box-shadow: 0 1px 0 rgb(30 74 52 / 0.12), 0 8px 24px -18px rgb(30 74 52 / 0.4); }
+.site .site-header::after { box-shadow: var(--shadow-header); }
 .page-home.home3d-on-footer:not(.menu-open) .site-header::before { opacity: 1; background: var(--paper); }
 html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::before,
 html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::after { opacity: 1; }
@@ -1542,7 +1421,7 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
 .strand-nav button[aria-current="step"]::before { background: var(--ochre); box-shadow: inset 0 0 0 1.5px var(--forest-deep); transform: scale(1.35); }
 .strand-nav__label {
   position: absolute; left: 32px; top: 50%; translate: 0 -50%; white-space: nowrap; padding: 4px 10px;
-  border-radius: 999px; background: var(--paper); color: var(--forest); font: 600 0.8125rem/1.3 var(--font-body);
+  border-radius: var(--radius-pill); background: var(--paper); color: var(--forest); font: 700 var(--text-small)/1.3 var(--font-body);
   opacity: 0; pointer-events: none; transition: opacity 0.15s var(--ease-snappy);
 }
 .strand-nav button:focus-visible .strand-nav__label { opacity: 1; transition: none; }
@@ -1560,7 +1439,7 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
 /* Header: Staff Login is for the team, not visitors, so it steps back to a quiet text link beside the
    menu; Get Involved stays the one filled button. (The phone menu keeps it as a full-width button.) */
 .site .site-header__inner .staff-login,
-.home3d-dark:not(.menu-open) .site-header__inner .staff-login { box-shadow: none; padding-inline: 12px; font-weight: 600; }
+.home3d-dark:not(.menu-open) .site-header__inner .staff-login { box-shadow: none; padding-inline: 12px; font-weight: 700; }
 .site .site-header__inner .staff-login { color: var(--ink-soft); }
 .home3d-dark:not(.menu-open) .site-header__inner .staff-login { color: var(--paper); }
 
@@ -1576,9 +1455,11 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
   content: ""; position: absolute; inset: -48px -12%; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, rgb(6 32 46 / 0.46), rgb(6 32 46 / 0.3) 55%, rgb(6 32 46 / 0));
 }
+/* The partners sit over the sunlit sand at the seabed stop (much paler than open water), so their
+   pool is deeper: the lighter one left "Made Possible By" at 1.7:1 over the sand. */
 .home3d-live .j-partners::before {
-  inset: -56px -64px;
-  background: radial-gradient(closest-side, rgb(6 32 46 / 0.38), rgb(6 32 46 / 0.24) 55%, rgb(6 32 46 / 0));
+  inset: -120px -72px -64px;   /* reaches well above the small title line, so it sits in the deep middle */
+  background: radial-gradient(closest-side, rgb(6 32 46 / 0.72), rgb(6 32 46 / 0.55) 60%, rgb(6 32 46 / 0));
 }
 /* (Clipped at the screen's sides, so a pool near the edge never adds a sideways scrollbar.) */
 .home3d-live :is(.j-help, .j-seabed) .j-stop__inner { overflow-x: clip; }
@@ -1604,7 +1485,7 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
 .site .ow-steps li:last-child { padding-bottom: 0; }
 .site .ow-steps li::before {
   position: absolute; left: 0; top: -4px; z-index: 1; width: 40px; height: 40px; margin: 0;
-  background: var(--ochre); color: var(--forest-deep); font: 800 1.05rem/1 var(--font-display); font-stretch: 90%;
+  background: var(--ochre); color: var(--forest-deep); font: 700 1.05rem/1 var(--font-display); font-stretch: 90%;
 }
 .site .ow-steps li::after {   /* the string, from this disc toward the next */
   content: ""; position: absolute; left: 19.25px; top: 36px; bottom: -4px; width: 1.5px;
@@ -1672,7 +1553,7 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
 }
 
 .university-projects summary { cursor: pointer; font-weight: 700; margin-top: 1rem; }
-.university-projects form label { font-weight: 600; }
+.university-projects form label { font-weight: 700; }
 .university-projects form .input {
   display: block;
   width: 100%;
@@ -1692,7 +1573,7 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
 .facts div { display: grid; gap: 2px; }
 .facts dt { font-size: 0.875rem; color: var(--ink-soft); }
 .facts dd { margin: 0; font-weight: 700; }
-.progress { display: block; height: 10px; margin-top: 10px; border-radius: 999px; background: var(--sand); overflow: hidden; }
+.progress { display: block; height: 10px; margin-top: 10px; border-radius: var(--radius-pill); background: var(--sand); overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--forest); border-radius: inherit; }
 .money-list { display: grid; gap: 14px; margin-top: 14px; }
 .money-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
@@ -1700,7 +1581,7 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
 .money-list__amount { font-variant-numeric: tabular-nums; font-weight: 700; }
 .doc-list, .partner-list { display: grid; gap: 10px; margin-top: 14px; }
 .muted-note { color: var(--ink-soft); font-size: 0.9375rem; }
-.sample-note { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--sand); font-size: 0.9375rem; }
+.sample-note { margin-top: 10px; padding: 8px 12px; border-radius: var(--radius-photo); background: var(--sand); font-size: 0.9375rem; }
 
 /* Inquiry form: optional markers and the two checkbox groups (views/partials/inquiry.ejs). */
 .inquiry .optional { font-weight: 400; color: var(--ink-soft); }

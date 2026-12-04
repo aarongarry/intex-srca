@@ -1,0 +1,159 @@
+/* =====================================================================
+   SR&C brand tokens: the one place the brand lives (DESIGN.md section 1).
+
+   Every page loads this file first: the public website (views/*.ejs), the admin site
+   (public/admin/) and the field app (public/field/). Change a colour, a font, a radius
+   or a shadow here and all three follow. Component styles live in css/styles.css
+   (public pages and shared pieces), shared/css/app.css (admin + field) and each app's
+   own stylesheet; none of them may hard-code a brand value that belongs here.
+
+   Contrast (WCAG 2.2 AA), measured: green on beige 9.0:1, on sand 7.4:1 · green at 82%
+   on beige 5.5:1, on sand 4.9:1 · beige on green 9.0:1, beige at 78% on green 6.0:1 ·
+   deep green on gold 5.3:1, on the hover gold 6.3:1 · gold on green 4.4:1 (large
+   numbers only) · danger on beige 5.7:1.
+   ===================================================================== */
+
+/* Fonts: Playfair Display for the logo, headings, page titles and big numbers; Lato for
+   everything else (text, buttons, forms, tables, labels, navigation). Both from Google
+   Fonts (SIL Open Font License), served from our own server rather than Google's: the
+   field app has to work offline, so its fonts must be in its offline copy, and slow
+   connections in the Solomon Islands shouldn't wait on a second server. Only the styles
+   in use are here: Playfair Display 700, Lato 400, 400 italic and 700. Each is split into
+   Latin and Latin Extended (unicode-range), so a page only downloads the second when its
+   text needs it. font-display: swap shows the fallback font at once and swaps when ready;
+   the fallbacks in --font-display and --font-body are close in size, so nothing jumps. */
+@font-face {
+  font-family: "Playfair Display";
+  src: url("/shared/fonts/playfair-display-700-latin.woff2") format("woff2");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("/shared/fonts/playfair-display-700-latin-ext.woff2") format("woff2");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("/shared/fonts/lato-400-latin.woff2") format("woff2");
+  font-style: normal; font-weight: 400; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("/shared/fonts/lato-400-latin-ext.woff2") format("woff2");
+  font-style: normal; font-weight: 400; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("/shared/fonts/lato-400-italic-latin.woff2") format("woff2");
+  font-style: italic; font-weight: 400; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("/shared/fonts/lato-400-italic-latin-ext.woff2") format("woff2");
+  font-style: italic; font-weight: 400; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("/shared/fonts/lato-700-latin.woff2") format("woff2");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("/shared/fonts/lato-700-latin-ext.woff2") format("woff2");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* ---- Colours: SR&C's beige, green and gold ---- */
+  --paper: #F7F1E5;         /* beige: the ground of every page, banners over the 3D, text on green */
+  --sand: #E9DCC4;          /* a deeper beige: cards, panels and bands on the beige page */
+  --forest: #1E4A34;        /* green: all text and headings, and the strong fields (results, footer) */
+  --forest-deep: #183D2B;   /* green text on gold (plain green there is 4.4:1, a hair under AA) */
+  --moss: #5E7F4C;          /* thin lines and icons only (4.0:1 is too low for small text) */
+  --ochre: #D6A24A;         /* gold: every primary button, the counting discs, numbers on green */
+  --ochre-light: #E2B465;   /* gold, hovered (lighter: a darker gold would dim the green text on it) */
+  --danger: #A8382B;        /* staff apps only: blocking states (Rejected, Missing consent, Late) */
+  --ink: var(--forest);                   /* text is green, never black */
+  --ink-soft: rgb(30 74 52 / 0.82);       /* secondary text on beige or sand */
+  --paper-soft: rgb(247 241 229 / 0.78);  /* secondary text on green */
+  /* The same colours as bare channels, for see-through tints: rgb(var(--forest-rgb) / 0.12). */
+  --forest-rgb: 30 74 52;
+  --ochre-rgb: 214 162 74;
+  --paper-rgb: 247 241 229;
+  /* Surfaces and lines for data screens (admin + field), mixed from the palette, no new hues. */
+  --surface: color-mix(in srgb, var(--paper) 45%, #fff);   /* card background: a lighter beige */
+  --line: rgb(var(--forest-rgb) / 0.14);                    /* hairlines */
+  --line-strong: rgb(var(--forest-rgb) / 0.3);
+  --danger-tint: color-mix(in srgb, var(--danger) 12%, var(--paper));
+  --warning-tint: color-mix(in srgb, var(--ochre) 26%, var(--paper));
+  --success-tint: color-mix(in srgb, var(--forest) 11%, var(--paper));
+  --moss-tint: color-mix(in srgb, var(--moss) 18%, var(--paper));
+  --focus: var(--forest);   /* the focus ring; beige over dark water and on green fields */
+
+  /* ---- Type ---- */
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-body: "Lato", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Fluid sizes, from a 390px phone to a 1440px desktop. Body text never drops under 16px
+     and nothing is smaller than 14px (--text-small). */
+  --step-0: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);      /* body */
+  --step-1: clamp(1.125rem, 1.05rem + 0.35vw, 1.3rem);    /* intros */
+  --step-2: clamp(1.5rem, 1.25rem + 0.9vw, 2rem);         /* card titles */
+  --step-3: clamp(2.1rem, 1.3rem + 2.6vw, 3.6rem);        /* section titles */
+  --step-hero: clamp(2.75rem, 1.2rem + 5.2vw, 7rem);      /* the largest headline */
+  --step-feature: clamp(1.75rem, 1rem + 1.7vw, 2.5rem);   /* feature blocks */
+  --text-feature: 1rem;     /* text in feature blocks */
+  --text-small: 0.875rem;   /* the floor: meta lines, badges, captions (14px) */
+
+  /* ---- Space ---- */
+  --gutter: clamp(20px, 5vw, 64px);
+  --section-space: clamp(72px, 10vw, 144px);
+  --header-h: 76px;
+
+  /* ---- Shape ---- */
+  --radius-sm: 8px;         /* form fields */
+  --radius-photo: 10px;     /* photos */
+  --radius-md: 12px;        /* cards and banners */
+  --radius-lg: 14px;        /* large fields */
+  --radius-pill: 999px;     /* buttons and small controls */
+
+  /* ---- Depth: one soft shadow or none ---- */
+  --shadow-banner: 0 24px 60px -34px rgb(14 32 22 / 0.6);   /* banners over the 3D */
+  --shadow-card: 0 22px 40px -26px rgb(14 32 22 / 0.5);     /* raised blocks, on hover */
+  --shadow-pop: 0 18px 40px -18px rgb(20 40 30 / 0.45);     /* menus, drawers, dialogs */
+  --shadow-button: 0 10px 24px -12px rgb(122 82 18 / 0.7);  /* gold buttons, on hover */
+  --shadow-header: 0 1px 0 rgb(var(--forest-rgb) / 0.12), 0 8px 24px -18px rgb(var(--forest-rgb) / 0.4);
+
+  /* ---- Buttons ---- */
+  --btn-height: 52px;
+  --btn-height-small: 44px;
+  --btn-pad: 28px;
+  --btn-pad-small: 20px;
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);      /* page-level moments */
+  --dur-quick: 0.3s;
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);   /* hover and press: answers at once, then settles */
+  --dur-hover: 0.2s;
+  --dur-press: 0.12s;
+
+  accent-color: var(--forest);   /* checkboxes, radios and range sliders in the brand green */
+  caret-color: var(--forest);
+}
+@media (max-width: 1199px) {
+  :root { --header-h: 66px; }
+}
+::selection { background: rgb(var(--ochre-rgb) / 0.45); color: var(--forest-deep); }
+/* Playfair Display's default numbers are "old-style" (they dip below the line, so "0" reads as
+   the letter o and "(3)" looks like a small letter). Staff count things all day: full-height
+   numbers everywhere, on all three sites. Set on every element, and !important, because every
+   "font:" shorthand (body, buttons, many headings) silently resets it back to old-style. Nothing
+   else sets font-feature-settings, and tabular-nums (a different property) still works with it. */
+*, ::before, ::after { font-feature-settings: "lnum" 1 !important; }

@@ -18,8 +18,14 @@
   var ui = SRCA.ui, html = ui.html, icon = ui.icon;
   var A = SRCA.admin;
 
-  var ISLAND = "M0.18,0.06 C0.34,-0.02 0.58,0.03 0.74,0.02 C0.9,0.01 1,0.14 0.99,0.32 C0.98,0.48 0.93,0.56 0.96,0.7 C0.99,0.86 0.88,0.99 0.68,0.98 C0.5,0.97 0.4,0.93 0.25,0.96 C0.09,0.99 -0.01,0.86 0.01,0.68 C0.03,0.54 0.08,0.47 0.05,0.33 C0.02,0.18 0.06,0.11 0.18,0.06 Z";
-  var RING = "M18,6 C34,-2 58,3 74,2 C90,1 100,14 99,32 C98,48 93,56 96,70 C99,86 88,99 68,98 C50,97 40,93 25,96 C9,99 -1,86 1,68 C3,54 8,47 5,33 C2,18 6,11 18,6 Z";
+  // A short strand of shell-money discs under the tagline, the same mark as the public site's
+  // results (gold and beige discs on a string, dark green clasps at the ends).
+  var STRAND = '<svg class="auth__strand" viewBox="0 0 232 16" width="232" height="16">' +
+    '<line x1="0" y1="8" x2="232" y2="8"/>' +
+    [8, 32, 56, 80, 104, 128, 152, 176, 200, 224].map(function (x, i) {
+      var kind = i === 0 || i === 9 ? "clasp" : i % 3 === 0 ? "white" : "gold";
+      return '<circle class="auth__disc auth__disc--' + kind + '" cx="' + x + '" cy="8" r="7"/>';
+    }).join("") + "</svg>";
 
   // Message shown above the form (e.g. "Your sign-in timed out") after a redirect back to step 1.
   var carryMessage = "";
@@ -77,12 +83,11 @@
       return html`
         <div class="auth">
           <div class="auth__art" aria-hidden="true">
-            <svg width="0" height="0" class="defs"><defs><clipPath id="login-island" clipPathUnits="objectBoundingBox"><path d="${ISLAND}"/></clipPath></defs></svg>
-            <div class="auth__visual">
-              <svg class="hero__ring" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${RING}" vector-effect="non-scaling-stroke"/></svg>
-              <div class="hero__island" style="clip-path:url(#login-island)"><img src="../assets/img/island-aerial.webp" alt="" width="1600" height="1200"></div>
+            <img class="auth__photo" src="../assets/img/island-aerial.webp" alt="" width="1600" height="1200" fetchpriority="high">
+            <div class="auth__words">
+              <p class="auth__line">Rising together, one island at a time.</p>
+              ${ui.raw(STRAND)}
             </div>
-            <p class="auth__line">Rising together, one island at a time.</p>
           </div>
           <div class="auth__panel">
             <div class="auth__brand">${ui.raw(SRCA.MARK_COLOUR)}<span>Solomon Rise &amp; Care Association</span></div>

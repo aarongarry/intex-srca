@@ -7,13 +7,38 @@
 
   A.invalidateDashboard = () => { state = null; };
 
+  // The header greets the person by first name, like the field app's home screen.
+  function greeting() {
+    const h = new Date().getHours();
+    const first = (A.me()?.name || "").split(" ")[0];
+    return (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (first ? ", " + first : "");
+  }
+  const today = () => new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
+
+  // One number in the header strand: a big figure and what it counts, linking to that list.
+  // "Needs attention" counts are gold and say so in words, so colour is never the only cue.
+  function work(count, label, href, alert = false) {
+    return html`<li><a class="dash-strand__item${alert ? " is-alert" : ""}" href="${href}">
+      <span class="dash-strand__num">${number(count)}</span>
+      <span class="dash-strand__label">${label}</span></a></li>`;
+  }
+
   A.register("dashboard", {
     title: "Dashboard",
     render() {
       const current = state?.userId === A.me()?.id ? state : null;
       const d = current?.data;
       return html`
-        <div class="page-head"><h1 class="page-title">Dashboard</h1></div>
+        <section class="dash-hero" aria-labelledby="dash-title">
+          <h1 class="page-title dash-hero__title" id="dash-title" tabindex="-1">${greeting()}</h1>
+          <p class="dash-hero__date">${today()}</p>
+          ${d ? html`<ul class="dash-strand">
+            ${work(d.kpis.openInquiries, "inquiries need a reply", "#/crm?view=needs-reply")}
+            ${work(d.kpis.overdue, "overdue for a reply", "#/crm?view=overdue", d.kpis.overdue > 0)}
+            ${work(d.kpis.entriesPending, "field reports to review", "#/field-review")}
+            ${d.kpis.conflicts ? work(d.kpis.conflicts, "sync conflicts to resolve", "#/field-review?tab=conflict", true) : ""}
+          </ul>` : ""}
+        </section>
         ${current?.error ? html`<p role="alert">Could not load the dashboard.
           <button type="button" class="btn btn--compact btn--outline" data-retry>Try again</button></p>` : ""}
         ${!d && !current?.error ? html`<p role="status">Loading dashboard…</p>` : ""}
@@ -21,7 +46,7 @@
         <div class="dash-grid">
           <section class="card" aria-labelledby="waiting-title">
             <div class="card__head">
-              <h2 class="card__title" id="waiting-title">Inquiries needing a reply (${number(d.kpis.openInquiries)})</h2>
+              <h2 class="card__title" id="waiting-title">Inquiries needing a reply</h2>
               <a class="card__link" href="#/crm?view=needs-reply">View inquiries</a>
             </div>
             ${d.kpis.overdue ? html`<p class="small"><a href="#/crm?view=overdue">${number(d.kpis.overdue)} overdue</a> · 5 business days without a reply</p>` : ""}
@@ -34,7 +59,7 @@
           </section>
           <section class="card" aria-labelledby="review-title">
             <div class="card__head">
-              <h2 class="card__title" id="review-title">Field reports to review (${number(d.kpis.entriesPending)})</h2>
+              <h2 class="card__title" id="review-title">Field reports to review</h2>
               <a class="card__link" href="#/field-review">View field review</a>
             </div>
             ${d.kpis.conflicts ? html`<p class="small"><a href="#/field-review?tab=conflict">${plural(d.kpis.conflicts, "sync conflict")}</a> to resolve</p>` : ""}

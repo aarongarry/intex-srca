@@ -10,17 +10,19 @@
   <link rel="icon" href="../assets/logo/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
 
-  <!-- Same fonts as the public site (Draft 1): Young Serif for headings, Figtree for text. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Young+Serif&display=swap" rel="stylesheet">
+  <!-- Same fonts as the public site: Playfair Display for headings, Lato for text, from our own
+       server (shared/css/tokens.css). Preloaded so screens don't redraw in a fallback font. -->
+  <link rel="preload" href="/shared/fonts/playfair-display-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/shared/fonts/lato-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 
   <!--
-    Styles stack in three layers so the admin can't drift from the public brand:
-    1. Draft 1's own stylesheet, linked as-is (tokens, type, buttons, focus ring).
-    2. Shared app components (tables, badges, fields…) used by admin + field app.
-    3. Admin layout and screens.
+    Styles stack in four layers so the admin can't drift from the public brand:
+    1. The brand itself: colours, fonts, radii, shadows (shared/css/tokens.css).
+    2. The public site's stylesheet, linked as-is (base, buttons, focus ring).
+    3. Shared app components (tables, badges, fields…) used by admin + field app.
+    4. Admin layout and screens.
   -->
+  <link rel="stylesheet" href="../shared/css/tokens.css">
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="../shared/css/app.css">
   <link rel="stylesheet" href="css/admin.css">
