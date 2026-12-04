@@ -616,6 +616,21 @@
 .inquiry-draft[hidden], [data-draft-status]:empty { display: none; }
 .inquiry-draft textarea { resize: vertical; }
 .website-inquiry__message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.website-inquiry__message-card {
+  margin: 0 0 16px;
+  padding: clamp(14px, 2.5vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+.website-inquiry__message-card .website-inquiry__message {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.website-inquiry__message-meta { margin: 10px 0 0; }
 .inbox-overdue { font-weight: 700; }
 .inbox-pillars { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }
 .dashboard-results { margin-top: 16px; }
@@ -878,7 +893,8 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 
 /* ---------- Donor updates ---------- */
 .du-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px; margin-bottom: 20px; }
-.du-controls .field { min-width: 220px; }
+.du-controls [hidden], .newsletter [hidden] { display: none; }
+.newsletter [data-newsletter-fields] .field { margin-block: 12px; }
 .newsletter { max-width: 760px; padding: clamp(24px, 3vw, 40px); }
 .newsletter__meta { display: grid; gap: 4px; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
 .newsletter__title { font-family: var(--font-display); font-weight: 700; font-size: 1.8rem; line-height: 1.15; color: var(--forest); margin-bottom: 16px; }
@@ -955,6 +971,8 @@ input[type="file"]:focus-visible + .upload-list, .upload:focus-within .dropzone 
 .live-crm__directory .card__title { margin-bottom: 12px; }
 .live-crm__add { margin-bottom: 12px; }
 .live-crm__add > summary { width: fit-content; cursor: pointer; list-style: none; }
+.live-crm__add:not([open]) > summary > :last-child,
+.live-crm__add[open] > summary > :first-child { display: none; }
 .live-crm__add > summary::-webkit-details-marker { display: none; }
 .live-crm__record > summary > span {
   display: block;
@@ -1052,3 +1070,18 @@ a.me:hover { background: var(--sand); }
 .mfa-key code { font-size: 1rem; letter-spacing: 0.08em; word-spacing: 0.4em; overflow-wrap: anywhere; }
 .mfa-confirm { display: grid; gap: 8px; max-width: 320px; }
 .mfa-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* Field Review: a report that would make a big change to a public running total. */
+.entry__warn { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 0.875rem; font-weight: 700; color: var(--ink); background: var(--warning-tint); border-radius: var(--radius-sm); padding: 4px 8px; }
+.entry__warn .icon { flex: none; margin-top: 2px; }
+
+/* Field Review: withdraw a photo or a person's consent (reason box opens under the row). */
+.withdraw-box { flex-basis: 100%; display: grid; gap: 6px; margin-top: 4px; }
+.withdraw-box[hidden] { display: none; }
+.withdraw-box .btn-row { justify-content: flex-end; }
+.photo-grid li > .btn, .photo-grid li > .tip-wrap { justify-self: start; }
+
+/* Newsletter: the field reports behind each figure. */
+.du-sources { margin: 4px 0 10px 18px; display: grid; gap: 2px; font-size: .9rem; }
+/* .btn sets display, which beats the hidden attribute: hide the Withdraw button while its reason box is open. */
+[data-withdraw-start][hidden] { display: none; }

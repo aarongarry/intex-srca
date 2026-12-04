@@ -19,6 +19,8 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 const { db } = require("../lib/db");
 const { requireLogin, requireRole } = require("../middleware/auth");
+const { draftEmail } = require("../lib/gemini-email");
+const { loadImpact, loadImpactSources } = require("../lib/public-impact");
 const { logAudit } = require("../lib/audit");
 const { toCsv, sendCsv } = require("../lib/csv");
 
@@ -52,36 +54,44 @@ async function listInquiries(req, res, exportCsv = false) {
   const validText = (value, max) => value === undefined || (typeof value === "string" && value.length <= max && !value.includes("\0"));
   if ([before, id, pillar].some(value => value !== undefined && !validId(value)) ||
       !validText(status, 40) || !validText(type, 50) || !validText(q, 255) ||
-      (view !== undefined && !["needs-reply", "overdue", "all"].includes(view)) ||
+      (view !== undefined && !["needs-reply", "overdue", "all", "spam"].includes(view)) ||
       (owner !== undefined && !["me", "unassigned"].includes(owner) && !validId(owner)) ||
       (mine !== undefined && mine !== "1")) {
     return res.status(400).json({ error: "Invalid inquiry filters." });
   }
 
-  const oldestFirst = view === "needs-reply" || view === "overdue";
-  const direction = oldestFirst ? "asc" : "desc";
   const pageSize = 25;
+  const effectiveType = "coalesce(triage.staff_review ->> 'type', v.inquiry_type)";
   const query = db("vw_inquiry_overview as v")
     .join("inquiries as i", "i.inquiry_id", "v.inquiry_id")
     .join("accounts as a", "a.account_id", "v.account_id")
     .leftJoin("users as owner", "owner.user_id", "v.owner_user_id")
-    .where("v.is_spam", false)
-    .orderBy("v.submitted_at", direction).orderBy("v.inquiry_id", direction)
-    .select("v.inquiry_id as id", "v.contact_name as name", "v.email", "v.inquiry_type as type",
+    .joinRaw(`left join lateral (
+      select staff_review, spam_flag from ai_suggestions
+      where inquiry_id = v.inquiry_id order by suggestion_id desc limit 1
+    ) as triage on true`)
+    .orderBy("v.submitted_at", "desc").orderBy("v.inquiry_id", "desc")
+    .select("v.inquiry_id as id", "v.contact_name as name", "v.email", db.raw(effectiveType + " as type"),
+      "v.is_spam as confirmedSpam",
+      db.raw("coalesce(triage.spam_flag and triage.staff_review is null, false) as \"suspectedSpam\""),
       "v.inquiry_status as status", "v.is_overdue as overdue", "i.message",
       db.raw("case when a.account_type <> 'Individual' then v.account_name end as organization"),
       db.raw("concat_ws(' ', owner.first_name, owner.last_name) as \"ownerName\""),
       ts("v.submitted_at").wrap("(", ") as received"));
   if (id !== undefined) query.where("v.inquiry_id", id);
+  else if (view === "spam") query.whereRaw("(v.is_spam or (triage.spam_flag and triage.staff_review is null))");
+  else query.where("v.is_spam", false);
   if (view === "needs-reply") query.where("v.inquiry_status", "New");
   if (view === "overdue") query.where("v.is_overdue", true);
   if (status) query.where("v.inquiry_status", status);
-  if (type) query.where("v.inquiry_type", type);
+  if (type) query.whereRaw(effectiveType + " = ?", [type]);
   if (owner === "me" || mine === "1") query.where("v.owner_user_id", req.user.id);
   else if (owner === "unassigned") query.whereNull("v.owner_user_id");
   else if (owner !== undefined) query.where("v.owner_user_id", owner);
-  if (pillar !== undefined) query.whereExists(db("inquiry_pillars as ip")
-    .whereColumn("ip.inquiry_id", "v.inquiry_id").where("ip.pillar_id", pillar));
+  if (pillar !== undefined) query.where(function () {
+    this.whereRaw("triage.staff_review ->> 'pillar' = ?", [pillar])
+      .orWhereExists(db("inquiry_pillars as ip").whereColumn("ip.inquiry_id", "v.inquiry_id").where("ip.pillar_id", pillar));
+  });
   if (q?.trim()) {
     const term = q.trim();
     // Treat search as literal text, including percent signs and underscores.
@@ -110,8 +120,7 @@ async function listInquiries(req, res, exportCsv = false) {
 
   query.limit(pageSize + 1);
   if (before !== undefined) {
-    const comparison = oldestFirst ? ">" : "<";
-    query.whereRaw(`(v.submitted_at, v.inquiry_id) ${comparison}
+    query.whereRaw(`(v.submitted_at, v.inquiry_id) <
       (select submitted_at, inquiry_id from inquiries where inquiry_id = ?)`, [before]);
   }
 
@@ -154,35 +163,70 @@ Do not invent projects, deadlines, donation instructions, or commitments.
 Provide a subject and an email body without a greeting. Sign as the SR&C team.`;
 
   try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      signal: AbortSignal.timeout(15_000),
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, ...(message?.trim() ? [{ text: `Inquiry message (quoted): ${JSON.stringify(message)}` }] : [])] }],
-        generationConfig: {
-          maxOutputTokens: 512,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: { subject: { type: "STRING" }, body: { type: "STRING" } },
-            required: ["subject", "body"],
-          },
-        },
-      }),
-    });
-    if (response.status === 429) return res.status(429).json({ error: "Gemini's free quota is temporarily unavailable. Try again later." });
-    if (!response.ok) throw new Error("Gemini request failed");
-    const data = await response.json();
-    const candidate = data.candidates?.[0];
-    if (candidate?.finishReason !== "STOP") throw new Error("Gemini returned an incomplete draft");
-    const draft = JSON.parse(candidate.content.parts.map(part => part.text).join(""));
-    const subject = typeof draft.subject === "string" ? draft.subject.trim().replace(/[\r\n]+/g, " ") : "";
-    const body = typeof draft.body === "string" ? draft.body.trim() : "";
-    if (!subject || !body || subject.length > 200 || body.length > 3000) throw new Error("Gemini returned an invalid draft");
-    return res.json({ subject, body });
+    const parts = [{ text: prompt }];
+    if (message?.trim()) parts.push({ text: `Inquiry message (quoted): ${JSON.stringify(message)}` });
+    const draft = await draftEmail(key, parts);
+    if (!draft) return res.status(429).json({ error: "Gemini's free quota is temporarily unavailable. Try again later." });
+    return res.json(draft);
   } catch {
     return res.status(502).json({ error: "Could not generate a draft. Check the Gemini configuration or try again." });
+  }
+});
+
+// The inquiry records explicit opt-ins even for repeat contacts. The current
+// form paths exclude the sample opt-ins from the seed script.
+function newsletterSubscribers() {
+  return db("contacts as c").whereExists(db("inquiries as i").whereColumn("i.contact_id", "c.contact_id")
+      .where({ "i.newsletter_opt_in": true, "i.is_spam": false }).whereIn("i.source_page", ["/contact", "/get-involved"]));
+}
+
+router.get("/newsletter", requireRole("admin", "editor"), async (req, res) => {
+  const [audience, impact, sources] = await Promise.all([
+    newsletterSubscribers().count("* as total").first(), loadImpact(), loadImpactSources()]);
+  res.set("Cache-Control", "no-store").json({
+    subscribers: Number(audience.total),
+    // Each figure carries the approved field entries it was added up from, so staff can click
+    // through to the report behind any number before the update goes out.
+    facts: impact.items.map(fact => ({ ...fact, sources: sources[fact.metric] || [] })),
+    draftEnabled: Boolean(process.env.GEMINI_API_KEY) && impact.items.length > 0,
+  });
+});
+
+router.get("/newsletter/recipients", requireRole("admin"), async (req, res) => {
+  const rows = await newsletterSubscribers().select("c.email").orderBy("c.email");
+  await logAudit(db, { userId: req.user.id, action: "export", table: "contacts",
+    record: "Newsletter email recipients", details: { rows: rows.length } });
+  res.set("Cache-Control", "no-store").json({ recipients: rows.map(row => row.email) });
+});
+
+router.get("/newsletter/subscribers.csv", requireRole("admin"), async (req, res) => {
+  const rows = await newsletterSubscribers().select("c.email").orderBy("c.email");
+  await logAudit(db, { userId: req.user.id, action: "export", table: "contacts",
+    record: "Newsletter subscriber CSV", details: { rows: rows.length } });
+  sendCsv(res, "srca-newsletter-subscribers.csv", toCsv([{ header: "Email", value: row => row.email }], rows));
+});
+
+router.post("/newsletter/draft", requireRole("admin", "editor"), draftLimiter, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(503).json({ error: "Gemini is unavailable." });
+  const { items } = await loadImpact();
+  if (!items.length) return res.status(503).json({ error: "No public impact figures are available for a draft." });
+
+  // Subscriber information and underlying staff reports never enter the prompt.
+  const facts = items.map(({ label, value, asOf }) => ({ label, value, asOf }));
+  const prompt = `Draft a plain-text email newsletter on behalf of Solomon Rise & Care Association for subscribers.
+SR&C works in education, basic human needs and job creation in the Solomon Islands.
+Use only the supplied cumulative and as-of public figures. Keep dates and figures accurate and distinguish them from this month's activity.
+Do not invent stories, people, locations, events, donation instructions, commitments, links or metrics.
+Thank readers for their interest and sign as the SR&C team.
+Public impact figures: ${JSON.stringify(facts)}`;
+  try {
+    const draft = await draftEmail(key, [{ text: prompt }]);
+    if (!draft) return res.status(429).json({ error: "Gemini's quota is temporarily unavailable. Try again later." });
+    return res.json(draft);
+  } catch {
+    return res.status(502).json({ error: "Could not generate a newsletter draft. Try again." });
   }
 });
 

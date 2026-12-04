@@ -22,16 +22,85 @@
       Email
       <input name="email" type="email" autocomplete="email" spellcheck="false" autocapitalize="off" maxlength="255" required>
     </label>
+    <%# The rest are the brief's inquiry fields. Organization is required for funders,
+        universities and businesses (public-page.js); giving range shows only for donors and
+        funders, university program only for universities. Pillars and support types feed the
+        CRM's filters (inquiry_pillars / inquiry_support_types). %>
+    <label>
+      Phone <span class="optional">(optional)</span>
+      <input name="phone" type="tel" autocomplete="tel" maxlength="30">
+    </label>
+    <label>
+      Country
+      <select name="country" required autocomplete="country-name">
+        <option value="">Choose a country</option>
+        <option>United States</option>
+        <option>Solomon Islands</option>
+        <option>Australia</option>
+        <option>New Zealand</option>
+        <option>Canada</option>
+        <option>United Kingdom</option>
+        <option>Other</option>
+      </select>
+    </label>
+    <label data-org-field>
+      Organization <span class="optional" data-org-optional>(if you represent one)</span>
+      <input name="organization" autocomplete="organization" maxlength="150">
+    </label>
+    <label>
+      Your role <span class="optional">(optional)</span>
+      <input name="role" autocomplete="organization-title" maxlength="100">
+    </label>
+    <label data-only-for="Donor Funder" hidden>
+      Giving range <span class="optional">(optional)</span>
+      <select name="givingRange">
+        <option value="">Choose a range</option>
+        <option>Under $1,000</option>
+        <option>$1,000 to $9,999</option>
+        <option>$10,000 to $49,999</option>
+        <option>$50,000 or more</option>
+        <option>Prefer not to say</option>
+      </select>
+    </label>
+    <label data-only-for="University" hidden>
+      University and program
+      <input name="universityProgram" maxlength="150" placeholder="e.g. BYU, Information Systems">
+    </label>
+    <fieldset class="inquiry__wide inquiry__choices" data-group="pillars">
+      <legend>Which areas interest you? <span class="optional">(choose at least one)</span></legend>
+      <label><input type="checkbox" name="pillars" value="education"> Education</label>
+      <label><input type="checkbox" name="pillars" value="basic-human-needs"> Basic needs</label>
+      <label><input type="checkbox" name="pillars" value="job-creation"> Job creation</label>
+    </fieldset>
+    <fieldset class="inquiry__wide inquiry__choices" data-group="support">
+      <legend>How would you like to help? <span class="optional">(choose at least one)</span></legend>
+      <label><input type="checkbox" name="support" value="Funding"> Funding</label>
+      <label><input type="checkbox" name="support" value="Student Projects"> Student projects</label>
+      <label><input type="checkbox" name="support" value="Mentoring"> Mentoring</label>
+      <label><input type="checkbox" name="support" value="Expertise"> Expertise</label>
+      <label><input type="checkbox" name="support" value="In-kind"> In-kind donations</label>
+    </fieldset>
     <label class="inquiry__wide">
       Message
       <textarea name="message" rows="5" maxlength="1000" required></textarea>
+    </label>
+    <label class="inquiry__consent inquiry__wide">
+      <input name="newsletter" type="checkbox">
+      Send me SR&amp;C's occasional newsletter. <span class="optional">(optional)</span>
     </label>
     <label class="inquiry__consent inquiry__wide">
       <input name="consent" type="checkbox" required>
       I agree that SR&amp;C can contact me about this inquiry.
     </label>
     <div class="inquiry__wide">
+      <p>Google Gemini may review your message to help staff route it and spot spam. We remove obvious contact details first. Please leave sensitive information out of your message.</p>
       <a href="/privacy"><%= data.privacyLink %></a>
+    </div>
+    <%# Spam trap (honeypot): people never see or reach this field (off screen, skipped by Tab and
+        hidden from screen readers), but form-filling bots do and fill it in. The server quietly
+        drops any inquiry where it isn't empty. Its label is only read by bots, so it isn't in data.js. %>
+    <div class="inquiry__trap" aria-hidden="true">
+      <label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
     </div>
     <button class="btn btn--primary" type="submit">Send Inquiry</button>
   </form>

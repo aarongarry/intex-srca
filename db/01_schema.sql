@@ -550,6 +550,9 @@ CREATE TABLE ai_suggestions (
     suggested_pillar_id  INTEGER REFERENCES pillars(pillar_id),
     likely_value         VARCHAR(20)  NOT NULL,
     spam_flag            BOOLEAN      NOT NULL DEFAULT FALSE,
+    staff_review         JSONB,
+    reviewed_by          INTEGER REFERENCES users(user_id),
+    reviewed_at          TIMESTAMPTZ,
     created_at           TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (suggested_type IN ('Donor', 'Funder', 'University', 'Business', 'Volunteer/mentor', 'Other')),
     CHECK (likely_value IN ('Low', 'Medium', 'High'))
@@ -862,11 +865,12 @@ INSERT INTO support_types (support_name, description) VALUES
 
 -- Metric definitions (not results). See aggregation notes on metric_types.
 INSERT INTO metric_types (metric_name, unit, aggregation_method, description) VALUES
-    ('Students supported',       'students', 'Latest', 'Children and youth whose school fees SRCA currently covers'),
+    -- Students and food support ADD UP: each approved report adds its new people (see db/07_students_food_add_up.sql).
+    ('Students supported',       'students', 'Sum',    'Children and youth whose school fees SRCA covers. Each approved report adds the NEW students since the last report.'),
     ('WASH stations completed',  'stations', 'Sum',    'Water tank, toilet, shower and sink installations completed'),
     ('People with clean water',  'people',   'Sum',    'People newly served by completed WASH stations'),
     ('Homes repaired',           'homes',    'Sum',    'Homes repaired or reinforced'),
-    ('Food support recipients',  'people',   'Latest', 'Widows and single mothers currently receiving food support'),
+    ('Food support recipients',  'people',   'Sum',    'Widows and single mothers receiving food support. Each approved report adds the NEW people since the last report.'),
     ('People served',            'people',   'Sum',    'People reached during a visit (general)'),
     ('Employees',                'people',   'Latest', 'People currently employed by an SRCA business'),
     ('Hours worked',             'hours',    'Sum',    'Hours worked by business employees in the period'),

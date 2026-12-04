@@ -70,7 +70,9 @@ router.get("/", async (req, res) => {
       db.raw("to_char(m.uploaded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS') as uploaded_at"),
       db.raw("u.first_name || ' ' || u.last_name as uploaded_by"),
       "c.consent_method", "c.is_minor", "c.withdrawn_at",
-      db.raw("(c.document_key IS NOT NULL) as has_form"),
+      // Older databases may not have the optional signed-form column yet.
+      // Read it through the consent row so listing photos works either way.
+      db.raw("(to_jsonb(c) ->> 'document_key') IS NOT NULL as has_form"),
       db.raw("EXISTS (SELECT 1 FROM vw_public_media p WHERE p.media_id = m.media_id) as is_public"));
 
   const uploaded = rows.map((r) => ({
@@ -178,7 +180,9 @@ router.put("/:id/file", edit, express.raw({ type: "image/jpeg", limit: MAX_BYTES
 router.get("/:id/consent-form", edit, async (req, res) => {
   if (!UUID.test(req.params.id)) return res.sendStatus(404);
   const c = await db("media_consent as mc").join("consents as c", "c.consent_id", "mc.consent_id")
-    .where("mc.media_id", req.params.id).whereNotNull("c.document_key").first("c.document_key");
+    .where("mc.media_id", req.params.id)
+    .whereRaw("(to_jsonb(c) ->> 'document_key') IS NOT NULL")
+    .first(db.raw("to_jsonb(c) ->> 'document_key' as document_key"));
   const stream = c && (await storage.open(c.document_key));
   if (!stream) return res.status(404).json({ error: "No consent form was attached to this photo." });
   res.type("image/jpeg");

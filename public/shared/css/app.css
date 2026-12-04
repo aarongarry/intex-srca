@@ -40,6 +40,8 @@
 }
 .muted { color: var(--ink-soft); }
 .small { font-size: 0.875rem; }
+/* <small> would otherwise shrink to the browser's "smaller" (13px under 16px text): never under 14px. */
+small { font-size: var(--text-small); }
 
 /* ---------- Badges: status always = icon + words, colour only reinforces ---------- */
 .badge {

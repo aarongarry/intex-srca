@@ -107,6 +107,7 @@
   var NAV = [
     { key: "dashboard", label: "Dashboard", icon: "grid" },
     { key: "crm", label: "CRM", icon: "users", count: function () { return { n: shell.overdue.length, warn: true, label: "overdue" }; } },
+    { key: "donor-updates", label: "Newsletter", icon: "file" },
     { key: "field-review", label: "Field Review", icon: "clipboard", count: function () { return { n: shell.awaitingReview, label: "awaiting review" }; } },
     { key: "projects", label: "Projects & Businesses", icon: "briefcase" },
     { key: "content", label: "Website Content", icon: "file" },
@@ -121,6 +122,7 @@
     { path: "login/mfa", screen: "login", auth: true },
     { path: "dashboard", screen: "dashboard", nav: "dashboard" },
     { path: "crm", screen: "crm", nav: "crm" },
+    { path: "donor-updates", screen: "donor-updates", nav: "donor-updates" },
     { path: "field-review", screen: "field-review", nav: "field-review" },
     { path: "field-review/:id", screen: "field-review", nav: "field-review" },
     { path: "field-review/:id/conflict", screen: "field-conflict", nav: "field-review" },

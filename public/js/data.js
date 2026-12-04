@@ -197,6 +197,14 @@ const siteData = {
     ],
     address: "Unit F, ACE Compound, Kukum Highway, Honiara, Solomon Islands",
     postalAddress: "PO Box 739, Honiara, Solomon Islands",
+    // "Contact a named person" (the brief): the founders are the only people SR&C has named
+    // publicly so far, so the Contact page lists them (names from founders.names, edited on
+    // the About page) and routes them through the shared email and phone above. No personal
+    // address is invented. When SR&C wants a staff member listed instead, the database
+    // already supports it: users.is_public_contact + public_title.
+    peopleHeading: "Who to Contact",
+    peopleRole: "Founders",
+    peopleNote: "Reach Corey, Janis and the Honiara team at the email or phone numbers below.",
   },
 
   privacyLink: "Privacy Policy",
@@ -410,6 +418,22 @@ siteData.pages = {
       // The founders section is added by finishSiteData() from siteData.founders.
     ],
     link: { href: "/our-work", label: "Explore Our Work" },
+    // Legal status, leadership and partners (the brief's About list), drawn by
+    // views/partials/about.ejs. Wording from docs/company-profile.md; partners come from the
+    // CRM (accounts marked public) and fall back to siteData.partners.
+    partial: "about",
+    extra: {
+      legalHeading: "Legal Status",
+      legalText: "Solomon Rise and Care Association is a charitable association registered under the Charitable Trust Act in the Solomon Islands (CT 134 of 2026), with its office in Honiara.",
+      accountabilityLink: "Registration, spending and reports",
+      leadershipHeading: "Leadership",
+      foundersRole: "Founders and primary funders",
+      leadershipParagraphs: [
+        "A committee guides decisions in consultation with donors and partners.",
+        "A local team based in Honiara runs the work day to day. Local Church leaders, Relief Society sisters and ministering visits help identify the families most in need.",
+      ],
+      partnersHeading: "Current Partners",
+    },
   },
 
   // The hub's content (pillar rows, how we work) comes from siteData.ourWork above,
@@ -432,6 +456,9 @@ siteData.pages = {
     mapEmpty: "Project locations will appear here once projects are published.",
     mapUnavailable: "The project list can't be shown right now. Please try again later.",
     populationLabel: "Solomon Islands population:", // followed by the World Bank figure
+    // Why the map is only town-level: field reports record GPS where the visit happened, which
+    // can be someone's home. The map only ever shows each project's approximate town pin.
+    privacyNote: "To protect the families we serve, the map shows each project's town only, never homes or where a visit took place, and never photos of people.",
     partial: "impact-map",
   },
 
@@ -455,6 +482,20 @@ siteData.pages = {
       statusHeading: "Pilot Status",
       statusText: "The pilot is in planning. Employment and operating results will become available after it launches.",
       supportLink: "Ask About Supporting This Pilot",
+      // Facts from the database (views/partials/business-profile.ejs).
+      factsHeading: "At a Glance",
+      startsLabel: "Planned start",
+      startedLabel: "Started",
+      employedLabel: "People employed",
+      targetLabel: "Revenue goal",
+      perMonth: "a month",
+      revenueLabel: "Latest monthly revenue",
+      notReported: "Not reported yet",
+      notSet: "To be confirmed",
+      progressHeading: "Progress Toward Self-Sustaining",
+      ofTarget: "of the monthly revenue goal",
+      asOf: "figures for",
+      noProgress: "Progress will show here once the pilot launches and its first monthly figures are approved.",
     },
   },
 
@@ -475,6 +516,18 @@ siteData.pages = {
       },
     ],
     link: { href: "/contact", label: "Ask About SR&C’s Reporting" },
+    // Spending and reports from the database (views/partials/accountability.ejs).
+    partial: "accountability",
+    moneyHeading: "Where the Money Goes",
+    moneyLead: "Spending reported for",
+    inTotal: "in total.",
+    programsWord: "programs",
+    sampleNote: "Sample figures for this demonstration. SR&C's own monthly reports replace them once entered.",
+    moneyEmpty: "Spending figures will appear here once SR&C publishes its first monthly report.",
+    unavailable: "Spending figures can't be shown right now. Please try again later.",
+    docsHeading: "Reports and Documents",
+    docsEmpty: "Annual reports and governance documents will be listed here once published.",
+    docsRequest: "To request a copy of any report or document, email",
   },
 
   contact: {
@@ -490,7 +543,7 @@ siteData.pages = {
       {
         title: "Information you submit",
         paragraphs: [
-          "When you send an inquiry, we collect your name, email address, inquiry topic, message, and permission to contact you. We also record which page you used to send the inquiry.",
+          "When you send an inquiry, we collect your name, email address, inquiry topic, country, the areas of our work and ways of helping you choose, your message, and permission to contact you. You can also give your phone number, organization and role, a giving range (donors and funders), your university and program (universities), and whether you'd like our newsletter. We also record which page you used to send the inquiry.",
           "If you apply for a university project, we collect your team name, university, contact email, and proposal.",
         ],
       },
@@ -498,6 +551,7 @@ siteData.pages = {
         title: "How we use your information",
         paragraphs: [
           "SR&C staff use inquiry details to respond to your message and follow up. Staff who review university applications use the information to assess proposals and contact applicants. The website stores these submissions for staff to review in the staff portal.",
+          "When automatic inquiry triage is available, Google Gemini receives your inquiry category, selected pillars and message after we remove obvious contact details. It suggests a category, pillar, follow-up priority and spam flag for staff to review.",
           "When AI-assisted replies are available, the inquiry category is sent to Google Gemini if staff request a draft. Staff can also choose to include the message you submitted. The message is excluded by default, and staff review drafts before sending their replies.",
         ],
       },
@@ -586,6 +640,9 @@ function finishSiteData(siteData) {
         status: business.status,
         paragraphs: [directory.profile.statusText],
       }],
+      // Facts from the database, matched by the project's slug (same as the page id).
+      partial: "business-profile",
+      businessSlug: business.id,
       link: { href: siteData.pageLinks.businesses, label: directory.profile.supportLink },
     };
     business.link = { href, label: directory.profile.directoryLink };

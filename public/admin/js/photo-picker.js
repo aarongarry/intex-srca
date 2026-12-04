@@ -79,7 +79,7 @@ SRCA.photoPicker = (function () {
       title: "Choose a Photo",
       body: html`<p class="muted" aria-busy="true">${icon("clock", { size: 18 })} Loading photos…</p>`,
       mount: function (d) {
-        load().then(function () { draw(); }, function (err) { body().innerHTML = String(html`<p class="notice notice--danger" role="alert">${icon("warning")}<span>${err.message}</span></p>`); });
+        loadPhotos();
         d.addEventListener("click", onClick);
         d.addEventListener("input", function (e) {
           if (e.target.matches("[data-picker-search]")) { state.q = e.target.value; drawGrid(); }
@@ -87,6 +87,15 @@ SRCA.photoPicker = (function () {
       },
     });
     function body() { return dlg.querySelector(".dlg__body"); }
+
+    function loadPhotos(force) {
+      load(force).then(function () { if (dlg.open) draw(); }, function (err) {
+        if (!dlg.open) return;
+        body().innerHTML = String(html`
+          <p class="notice notice--danger" role="alert">${icon("warning")}<span>${err.message}</span></p>
+          <button type="button" class="btn btn--compact btn--outline" data-picker-retry>Retry loading photos</button>`);
+      });
+    }
 
     function list() {
       var src = state.tab === "uploaded" ? cache.uploaded : cache.library;
@@ -121,6 +130,8 @@ SRCA.photoPicker = (function () {
     }
 
     function onClick(e) {
+      var retry = e.target.closest("[data-picker-retry]");
+      if (retry) { retry.disabled = true; loadPhotos(true); return; }
       var pick = e.target.closest("[data-pick]");
       if (pick) {
         if (pick.getAttribute("aria-disabled") === "true") { SRCA.admin.toast(find(pick.dataset.pick).blocked, "lock"); return; }
@@ -285,8 +296,10 @@ SRCA.photoPicker = (function () {
           return load(true);
         }).then(function () {
           var p = find("media:" + id);
+          if (!p || p.blocked) throw new Error(p?.blocked || "The upload finished, but the photo isn’t available in the library yet. Try again.");
+          if (!dlg.open) return;
           dlg.close();
-          if (p && opts.onPick) opts.onPick(p); // the editor confirms the choice ("Photo chosen…")
+          if (opts.onPick) opts.onPick(p);
         }).catch(function (err) { fail(err.message); });
       });
     }

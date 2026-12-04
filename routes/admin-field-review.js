@@ -8,6 +8,10 @@
   POST /:id/reject      { reason }        reject it; the reason goes back to the field officer
   POST /:id/revisions/:revisionId/resolve { keep: "current" | "proposed" }
                                           choose between two versions after a sync conflict
+  POST /:id/photos/:mediaId/withdraw     { reason }   take one photo off the public site
+  POST /:id/consents/:consentId/withdraw { reason }   record that a person withdrew consent;
+                                          everything it covered (their photos, the story)
+                                          comes off the public site
 
   Why approval matters: only APPROVED entries feed the public results (vw_approved_metrics),
   so every number SR&C publishes has been checked by a person.
@@ -43,6 +47,16 @@ for (const param of ["id", "revisionId"]) {
     next();
   });
 }
+
+// Photo IDs are UUIDs too; consent IDs are database integers.
+router.param("mediaId", (req, res, next, value) => {
+  if (!UUID.test(value)) return res.status(400).json({ error: "That photo address isn't valid." });
+  next();
+});
+router.param("consentId", (req, res, next, value) => {
+  if (!/^\d{1,9}$/.test(value)) return res.status(400).json({ error: "That consent address isn't valid." });
+  next();
+});
 
 function problem(status, message) {
   return Object.assign(new Error(message), { status, expose: true });
@@ -84,21 +98,29 @@ async function loadEntries() {
       .join("metric_types as mt", "mt.metric_type_id", "fm.metric_type_id")
       .whereIn("fm.entry_id", ids)
       .orderBy("mt.metric_type_id")
-      .select("fm.entry_id", "mt.metric_name as name", "mt.unit", db.raw("fm.metric_value::float as value")),
+      .select("fm.entry_id", "fm.metric_type_id", "mt.metric_name as name", "mt.unit",
+        "mt.aggregation_method as aggregation", db.raw("fm.metric_value::float as value")),
 
     db("media as m")
       .whereIn("m.entry_id", ids)
       .orderBy("m.uploaded_at")
       .select("m.media_id as id", "m.entry_id", "m.caption", "m.alt_text as alt", "m.shows_people as showsPeople",
-        "m.file_bytes as bytes", "m.is_withdrawn as withdrawn",
-        db.raw("exists (select 1 from media_consent mc where mc.media_id = m.media_id) as \"hasConsent\"")),
+        "m.file_bytes as bytes", "m.is_withdrawn as withdrawn", "m.withdrawal_reason as withdrawnReason",
+        ts("m.withdrawn_at").wrap("(", ') as "withdrawnAt"'),
+        db.raw("exists (select 1 from media_consent mc where mc.media_id = m.media_id) as \"hasConsent\""),
+        // A person in the photo withdrew consent: vw_public_media already hides it, so the
+        // drawer says so instead of offering a second, pointless withdraw.
+        db.raw(`exists (select 1 from media_consent mc join consents c on c.consent_id = mc.consent_id
+                        where mc.media_id = m.media_id and c.withdrawn_at is not null) as "consentWithdrawn"`)),
 
     // Everyone named in the entry: consent attached to the story itself or to any of its photos.
     // Staff-only: these are beneficiaries' names, so this route never feeds an AI service.
     db.raw(`
       select distinct x.entry_id, k.consent_id as id, k.subject_reference as name, k.is_minor as "isMinor",
              k.guardian_name as guardian, k.consent_method as method, k.consent_scope as scope,
-             k.withdrawn_at is not null as withdrawn
+             k.withdrawn_at is not null as withdrawn,
+             to_char(k.granted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') as "grantedAt",
+             to_char(k.withdrawn_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') as "withdrawnAt"
       from (select ec.entry_id, ec.consent_id from entry_consent ec where ec.entry_id = any(?::uuid[])
             union
             select m.entry_id, mc.consent_id from media m join media_consent mc on mc.media_id = m.media_id
@@ -140,6 +162,35 @@ async function loadEntries() {
     }
     return map;
   };
+  /*
+    Running totals ("Latest" metrics like students supported): the newest approved value IS the
+    public total. So before someone approves a pending report, show what it would do to the
+    public number, and flag big jumps: a visit count typed as a total ("1" against 977) or an
+    extra zero ("9770"). Each pending value is compared with the project's newest approved
+    value from OTHER reports.
+  */
+  const current = new Map(); // "projectId:metricId" → { value, entryId }
+  const latestRows = await db.raw(`
+    select distinct on (fe.project_id, m.metric_type_id)
+           fe.project_id, m.metric_type_id, m.metric_value::float as value, fe.entry_id
+    from field_entry_metrics m
+    join field_entries fe on fe.entry_id = m.entry_id and fe.review_status = 'Approved'
+    join metric_types mt on mt.metric_type_id = m.metric_type_id and mt.aggregation_method = 'Latest'
+    where fe.project_id = any(?::int[])
+    order by fe.project_id, m.metric_type_id, m.period_end desc, fe.entry_date desc`,
+    [[...new Set(entries.map((e) => e.projectId))]]);
+  for (const r of latestRows.rows) current.set(r.project_id + ":" + r.metric_type_id, { value: r.value, entryId: r.entry_id });
+
+  function totalChanges(e, rows) {
+    if (e.status !== "Pending") return [];
+    return rows.filter((r) => r.aggregation === "Latest").map((r) => {
+      const now = current.get(e.projectId + ":" + r.metric_type_id);
+      if (!now || now.entryId === e.id) return null;
+      const big = now.value > 0 && (r.value < now.value * 0.5 || r.value > now.value * 2);
+      return now.value === r.value ? null : { name: r.name, unit: r.unit, from: now.value, to: r.value, big };
+    }).filter(Boolean);
+  }
+
   const m = byEntry(metrics), p = byEntry(photos), k = byEntry(consents), v = byEntry(revisions), a = byEntry(voice);
   return entries.map((e) => ({
     ...e,
@@ -149,6 +200,7 @@ async function loadEntries() {
     people: k.get(e.id) || [],
     revisions: v.get(e.id) || [],
     voice: a.get(e.id) || [],
+    totalChanges: totalChanges(e, m.get(e.id) || []),
   }));
 }
 
@@ -306,6 +358,72 @@ router.post("/:id/revisions/:revisionId/resolve", edit, async (req, res) => {
   res.json({ ok: true });
 });
 
+/* ---------- Withdrawing consent and photos ----------
+  Brief: "each story and photo records who gave consent and when. Staff can withdraw an item
+  and it comes off the public site." The public site already reads photos only through
+  vw_public_media and stories only through vw_published_content, and both views skip anything
+  withdrawn or covered by a withdrawn consent. So withdrawing is just marking the row: there is
+  no second copy to clean up, and it takes effect on the next page load.
+
+  Nothing is deleted. The consent record, the photo and who withdrew it (with the reason) stay
+  for the audit trail, which is what SR&C needs if a family later asks "did you take it down?".
+  Withdrawal works whatever the entry's review status: a family can change their mind before
+  the report is even approved.
+
+  Admin and Editor only (same as approving), and both actions are audit-logged.
+*/
+function withdrawReason(req) {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!reason || reason.length > 1000 || reason.includes("\0")) {
+    throw problem(400, "Add a short reason (up to 1,000 characters), for example \"Family asked for it to be removed\".");
+  }
+  return reason;
+}
+
+router.post("/:id/photos/:mediaId/withdraw", edit, async (req, res) => {
+  const reason = withdrawReason(req);
+  await db.transaction(async (trx) => {
+    // The photo must belong to this entry, so a crafted URL can't reach another entry's photo.
+    const photo = await trx("media").where({ media_id: req.params.mediaId, entry_id: req.params.id })
+      .forUpdate().first("media_id", "is_withdrawn");
+    if (!photo) throw problem(404, "That photo isn't part of this entry.");
+    if (photo.is_withdrawn) throw problem(409, "This photo was already withdrawn.");
+    await trx("media").where("media_id", photo.media_id).update({
+      is_withdrawn: true, withdrawn_at: trx.fn.now(), withdrawn_by: req.user.id, withdrawal_reason: reason,
+    });
+    await logAudit(trx, { userId: req.user.id, action: "withdraw", table: "media", record: photo.media_id,
+      details: { entry_id: req.params.id, reason }, ip: clientIp(req) });
+  });
+  res.json({ ok: true });
+});
+
+router.post("/:id/consents/:consentId/withdraw", edit, async (req, res) => {
+  const reason = withdrawReason(req);
+  await db.transaction(async (trx) => {
+    // The consent must be linked to this entry: to the story itself or to one of its photos.
+    const linked = await trx.raw(`
+      select 1 from entry_consent where entry_id = ? and consent_id = ?
+      union
+      select 1 from media m join media_consent mc on mc.media_id = m.media_id
+      where m.entry_id = ? and mc.consent_id = ?`,
+      [req.params.id, req.params.consentId, req.params.id, req.params.consentId]);
+    if (!linked.rows.length) throw problem(404, "That person isn't part of this entry.");
+    const consent = await trx("consents").where("consent_id", req.params.consentId).forUpdate()
+      .first("consent_id", "withdrawn_at");
+    if (consent.withdrawn_at) throw problem(409, "This consent was already withdrawn.");
+    // greatest(): the table requires withdrawn_at >= granted_at, and granted_at comes from the
+    // phone's clock, which can run a few minutes fast.
+    await trx("consents").where("consent_id", consent.consent_id)
+      .update({ withdrawn_at: trx.raw("greatest(now(), granted_at)") });
+    // The reason lives in the audit log (consents has no reason column). The person's name is
+    // deliberately left out of the log details: the ID is enough to trace it.
+    await logAudit(trx, { userId: req.user.id, action: "withdraw", table: "consents", record: String(consent.consent_id),
+      details: { entry_id: req.params.id, reason }, ip: clientIp(req) });
+  });
+  res.json({ ok: true });
+});
+
+// Last, so it catches errors from every route above.
 // Errors thrown with problem(): send the plain message. Anything else goes to the app's handler.
 router.use((err, req, res, next) => {
   if (err.expose) return res.status(err.status).json({ error: err.message });
