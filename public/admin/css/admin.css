@@ -999,3 +999,14 @@ a.me:hover { background: var(--sand); }
 /* Field Review: a report that would make a big change to a public running total. */
 .entry__warn { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 0.875rem; font-weight: 600; color: var(--ink); background: var(--warning-tint); border-radius: 6px; padding: 4px 8px; }
 .entry__warn .icon { flex: none; margin-top: 2px; }
+
+/* Field Review: withdraw a photo or a person's consent (reason box opens under the row). */
+.withdraw-box { flex-basis: 100%; display: grid; gap: 6px; margin-top: 4px; }
+.withdraw-box[hidden] { display: none; }
+.withdraw-box .btn-row { justify-content: flex-end; }
+.photo-grid li > .btn, .photo-grid li > .tip-wrap { justify-self: start; }
+
+/* Newsletter: the field reports behind each figure. */
+.du-sources { margin: 4px 0 10px 18px; display: grid; gap: 2px; font-size: .9rem; }
+/* .btn sets display, which beats the hidden attribute: hide the Withdraw button while its reason box is open. */
+[data-withdraw-start][hidden] { display: none; }

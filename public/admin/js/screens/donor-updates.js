@@ -23,7 +23,8 @@
           <section class="card newsletter">
             <h2>Draft newsletter</h2>
             <details data-newsletter-sources hidden>
-              <summary>Public figures used for the draft</summary>
+              <summary>Figures in the draft and the field reports behind them</summary>
+              <p class="small muted">Each figure is added up from approved field reports. Open a report to check it before this update goes out.</p>
               <ul></ul>
             </details>
             <p class="small muted" data-newsletter-status role="status"></p>
@@ -53,8 +54,20 @@
         if (exportLink) exportLink.hidden = data.subscribers === 0;
         const sources = page.querySelector("[data-newsletter-sources]");
         sources.hidden = data.facts.length === 0;
-        sources.querySelector("ul").innerHTML = data.facts.map(fact =>
-          html`<li>${fact.value.toLocaleString()} ${fact.label} as of ${fact.dateLabel}</li>`).join("");
+        // Brief: "Every figure in the draft links back to its source entry." Each figure lists
+        // the approved reports it was added up from (newest first), linked to Field Review.
+        // A long list is cut at 25 with a link to the rest, so the page stays light.
+        const SHOW = 25;
+        sources.querySelector("ul").innerHTML = data.facts.map(fact => {
+          const list = fact.sources || [];
+          const links = list.slice(0, SHOW).map(src =>
+            html`<li><a href="#/field-review/${src.entryId}?tab=approved">${src.project}, ${SRCA.ui.date(src.date)}</a>: ${src.value.toLocaleString()}</li>`).join("");
+          const more = list.length > SHOW
+            ? html`<li><a href="#/field-review?tab=approved">and ${list.length - SHOW} more approved reports</a></li>` : "";
+          return html`<li><b>${fact.value.toLocaleString()} ${fact.label}</b> as of ${fact.dateLabel}
+            <span class="small muted">(${list.length} source report${list.length === 1 ? "" : "s"})</span>
+            ${list.length ? SRCA.ui.raw(`<ul class="du-sources">${links}${more}</ul>`) : ""}</li>`;
+        }).join("");
         generate.disabled = !data.draftEnabled;
         if (!data.draftEnabled) status.textContent = "Drafting requires Gemini and public impact figures.";
       } catch (error) {
@@ -71,6 +84,8 @@
           body.value = draft.body;
           fields.hidden = false;
           status.textContent = "Review the subject, message and figures before sending.";
+          // Open the source list so every figure in the draft can be checked against its reports.
+          page.querySelector("[data-newsletter-sources]").open = true;
           generate.hidden = true;
           subject.focus();
         } catch (error) {
