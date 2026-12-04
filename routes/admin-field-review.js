@@ -341,7 +341,13 @@ router.post("/:id/revisions/:revisionId/resolve", edit, async (req, res) => {
     return res.status(400).json({ error: "Choose which version to keep." });
   }
   await db.transaction(async (trx) => {
-    await lockPending(trx, req.params.id);
+    /* Any review status, not just Pending. A fix sent from a phone AFTER the office approved or
+       rejected the report is also stored as a second version (routes/field.js), and it has to be
+       resolvable too, or it sits forever where nobody can see it (Dec 4: the dashboard counted 4
+       such versions that Field Review couldn't show). Keeping the phone's version on an approved
+       report changes the published numbers at once, which is what the reviewer is choosing. */
+    const entry = await trx("field_entries").where("entry_id", req.params.id).forUpdate().first("entry_id");
+    if (!entry) throw problem(404, "That entry no longer exists.");
     const revision = await trx("field_entry_revisions")
       .where({ revision_id: req.params.revisionId, entry_id: req.params.id })
       .forUpdate().first("revision_id", "resolution_status", "proposed_payload");

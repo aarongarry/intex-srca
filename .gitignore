@@ -26,3 +26,6 @@ uploads/
 
 # Elevation tiles for the 3D previews: third-party data, re-downloaded by previews/islands3d/get-tiles.sh.
 previews/**/tiles/
+
+# Personal editor settings (each developer has their own)
+.vscode/
