@@ -6,6 +6,7 @@
   GET  /export.csv                        the same entries as a spreadsheet (Admins only)
   POST /:id/approve                       approve a pending entry
   POST /:id/reject      { reason }        reject it; the reason goes back to the field officer
+  POST /:id/unapprove   { reason }        undo a mistaken approval: the entry becomes Rejected
   POST /:id/revisions/:revisionId/resolve { keep: "current" | "proposed" }
                                           choose between two versions after a sync conflict
   POST /:id/photos/:mediaId/withdraw     { reason }   take one photo off the public site
@@ -275,6 +276,37 @@ router.post("/:id/reject", edit, async (req, res) => {
     });
     await logAudit(trx, { userId: req.user.id, action: "reject", table: "field_entries", record: req.params.id,
       details: { review_status: "Rejected", reason }, ip: clientIp(req) });
+  });
+  res.json({ ok: true });
+});
+
+/*
+  Undo an approval. A report approved by mistake (a typo, a test entry, the wrong project)
+  needs to come back off the public site without someone running SQL. The public results,
+  photos and map counts all read only Approved entries (vw_approved_metrics, vw_public_media),
+  so switching it to Rejected removes it everywhere on the next page load.
+
+  Why Rejected and not back to Pending: the report was checked and found wrong, and the field
+  officer should see why (the reason goes back to them, like any rejection). Nothing is deleted,
+  and the audit log keeps both decisions: who approved it, then who undid it and why.
+*/
+router.post("/:id/unapprove", edit, async (req, res) => {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!reason || reason.length > 2000 || reason.includes("\0")) {
+    return res.status(400).json({ error: "Add a reason (up to 2,000 characters) so everyone knows why it came off the site." });
+  }
+  await db.transaction(async (trx) => {
+    const entry = await trx("field_entries").where("entry_id", req.params.id).forUpdate().first("entry_id", "review_status");
+    if (!entry) throw problem(404, "That entry no longer exists.");
+    if (entry.review_status !== "Approved") {
+      throw problem(409, `This entry is ${entry.review_status.toLowerCase()}, not approved. Refresh to see the latest.`);
+    }
+    await trx("field_entries").where("entry_id", entry.entry_id).update({
+      review_status: "Rejected", reviewed_by: req.user.id, reviewed_at: trx.fn.now(),
+      review_notes: reason, updated_at: trx.fn.now(),
+    });
+    await logAudit(trx, { userId: req.user.id, action: "unapprove", table: "field_entries", record: entry.entry_id,
+      details: { review_status: "Rejected", was: "Approved", reason }, ip: clientIp(req) });
   });
   res.json({ ok: true });
 });
