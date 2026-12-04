@@ -1470,9 +1470,22 @@ html:not(.home3d-live) .page-home:not(.menu-open) .site-header.is-scrolled::afte
   .home3d-live .j-help { scroll-margin-top: calc(-0.6 * (var(--stop-h) - 100vh) - var(--header-h) - 16px); }
 }
 
-/* Information cards hold their own height: stretched to a taller neighbour they showed a block of
-   empty sand (About). */
-.site .info-grid { align-items: start; }
+/* Information cards (About, Accountability, Our Businesses). Cards side by side are the same height,
+   so a row reads as one even block instead of a jagged edge, and each card's closing link sits on the
+   bottom line so the links line up across the row. */
+.site .info-grid { align-items: stretch; }
+.site .info-card { display: flex; flex-direction: column; }
+.site .info-card > a:last-child { margin-top: auto; padding-top: 18px; align-self: flex-start; }
+/* The one exception: a short featured card next to a much longer one (About: the mission beside the
+   founders' bio). Stretched, the short one became a block of empty green. So when a grid holds just a
+   featured card and one other, the featured card runs full width as a banner and the long card
+   flows underneath in two balanced columns (one on phones). */
+.site .info-grid:has(> .info-card--featured):has(> :nth-child(2):last-child) { grid-template-columns: 1fr; }
+.site .info-grid:has(> .info-card--featured):has(> :nth-child(2):last-child) > .info-card--featured p { max-width: 90ch; }
+.site .info-grid:has(> .info-card--featured):has(> :nth-child(2):last-child) > .info-card:not(.info-card--featured) {
+  display: block; columns: 2 320px; column-gap: 40px;
+}
+.site .info-grid:has(> .info-card--featured):has(> :nth-child(2):last-child) > .info-card:not(.info-card--featured) > h2 { column-span: all; }
 /* A page's featured card (data.js: featured), such as About's mission or Get Involved's donors: green
    with beige text, the one strong block among the sand ones. */
 .site .info-card--featured { background: var(--forest); color: var(--paper); --focus: var(--paper); }

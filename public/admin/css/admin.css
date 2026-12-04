@@ -607,7 +607,7 @@
 .website-inquiry__sender { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .website-inquiry__detail { padding: 14px 12px 18px; overflow-wrap: anywhere; }
 .inquiry-reply-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.inquiry-reply-actions .btn { min-height: 36px; margin: 0; }
+.inquiry-reply-actions .btn { margin: 0; }   /* same 40px height as every other compact button (app.css) */
 .inquiry-draft-option { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .inquiry-draft {
   display: grid; gap: 12px; max-width: 680px; margin-top: 12px;
@@ -1085,3 +1085,13 @@ a.me:hover { background: var(--sand); }
 .du-sources { margin: 4px 0 10px 18px; display: grid; gap: 2px; font-size: .9rem; }
 /* .btn sets display, which beats the hidden attribute: hide the Withdraw button while its reason box is open. */
 [data-withdraw-start][hidden] { display: none; }
+
+/* CRM buttons: one row style everywhere. .btn-row is defined in the public site's styles.css,
+   which the admin site doesn't load, so here it had no gap and Save/Delete sat touching. Every
+   compact button in these rows is the same 40px tall, and a button stays as wide as its label
+   instead of stretching to fill a grid cell. */
+.btn-row, .live-crm__actions, .inquiry-reply-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+:is(.btn-row, .live-crm__actions, .inquiry-reply-actions) > :is(.btn, .tip-wrap) { flex: none; margin: 0; }
+.live-crm__add > summary.btn { min-height: 40px; display: inline-flex; align-items: center; }
