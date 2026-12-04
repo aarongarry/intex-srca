@@ -1,30 +1,18 @@
 /* =====================================================================
    SR&C Field: the phone app for field staff in the Solomon Islands.
-   Stack: Draft 1's css/styles.css (tokens, buttons) → shared/css/app.css → this file.
+   Stack: shared/css/tokens.css (the brand) → css/styles.css (base, buttons) →
+   shared/css/app.css (data components) → this file.
 
    Design rules (from the brief), and how this file meets them:
-   - Same brand, stripped down: Draft 1 colours and fonts, no hero or decorative photos.
+   - Same brand, stripped down: the shared colours and fonts, no hero or decorative photos.
    - Built for 360 × 800 first; on wider screens the app stays a phone-width column.
-   - Tap targets ≥ 48px (--tap), body text ≥ 16px (17px here), strong contrast for sunlight:
-     ink on paper is 13.7:1, paper on forest 9:1.
+   - Tap targets ≥ 48px (--tap), body text ≥ 16px (17px here), nothing under 14px, strong
+     contrast for sunlight: green on beige is 9.0:1, beige on green 9.0:1.
    - Feels installed: fixed app bar with the connection pill, fixed bottom tab bar,
      safe-area padding for notches and gesture bars, no page-style header or footer.
    ===================================================================== */
 
-/* Self-hosted fonts (see shared/fonts/README.md). font-display: swap shows text at once in
-   the fallback font, then swaps, so a slow connection never hides the words. */
-@font-face {
-  font-family: "Figtree";
-  src: url("../../shared/fonts/figtree-variable.woff2") format("woff2");
-  font-weight: 300 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Young Serif";
-  src: url("../../shared/fonts/young-serif-400.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
+/* Fonts come from shared/css/tokens.css (self-hosted, in the offline copy: see sw.js). */
 
 :root {
   --tap: 48px;
@@ -113,7 +101,7 @@
   min-height: var(--tap);
   height: 100%;
   color: var(--ink-soft);
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   font-weight: 700;
   text-decoration: none;
 }
@@ -150,26 +138,26 @@
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--danger);
-  color: #fff;
-  font-size: 0.75rem;
+  color: var(--paper);   /* 5.1:1 on the danger red */
+  font-size: var(--text-small);
   line-height: 20px;
   text-align: center;
 }
 
 /* ---------- Shared field pieces ---------- */
-.f-title { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; color: var(--forest); }
+.f-title { font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; color: var(--forest); }
 .f-sub { color: var(--ink-soft); margin-top: 4px; }
 .f-section { margin-top: 24px; }
-.f-h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; color: var(--forest); margin-bottom: 10px; }
+.f-h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; color: var(--forest); margin-bottom: 10px; }
 .f-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 16px; }
 .f-btn { min-height: var(--tap); width: 100%; font-size: 1.0625rem; }
 .f-btn--big { min-height: 64px; font-size: 1.15rem; border-radius: var(--radius-md); }
 .f-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); font-weight: 700; color: var(--forest); }
 
 /* Field entry status: icon + words, same idea as the admin badges but larger. */
-.fstatus { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 700; padding: 3px 10px 3px 8px; border-radius: 999px; }
+.fstatus { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 700; padding: 3px 10px 3px 8px; border-radius: var(--radius-pill); }
 .fstatus--saved { background: var(--warning-tint); color: var(--ink); }
 .fstatus--uploading { background: var(--moss-tint); color: var(--forest); }
 .fstatus--synced { background: var(--sand); color: var(--ink); }
@@ -263,7 +251,7 @@
 .tile:active { background: rgb(233 220 196 / 0.6); }
 .tile--current { border-color: var(--forest); }
 .tile__icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--sand); color: var(--forest); }
-.tile__label { font-weight: 800; font-size: 1.1rem; line-height: 1.2; }
+.tile__label { font-weight: 700; font-size: 1.1rem; line-height: 1.2; }
 .tile__hint { font-size: 0.9rem; color: var(--ink-soft); line-height: 1.3; }
 
 /* Big radio/checkbox choices (Today / Yesterday, Yes / No, months, people) */
@@ -323,7 +311,7 @@
 .gps--ok { color: var(--forest); font-weight: 700; }
 
 /* Inline status pill (Saved screen, Sync screen) */
-.pill-inline { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 0.9375rem; }
+.pill-inline { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius-pill); font-weight: 700; font-size: 0.9375rem; }
 
 /* Saved! */
 .saved { display: grid; justify-items: center; text-align: center; gap: 10px; padding-top: 20px; }

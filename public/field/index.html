@@ -13,32 +13,35 @@
   <link rel="icon" href="../assets/logo/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
 
-  <!-- Fonts are self-hosted (~39 KB total, see shared/fonts/README.md): no extra connection
-       to Google on slow field data. Preload the body font so text doesn't reflow late. -->
-  <link rel="preload" href="../shared/fonts/figtree-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Fonts (Lato for text, Playfair Display for titles) are self-hosted and in the offline copy
+       (~52 KB for the three faces the app uses; see shared/fonts/README.md): no extra connection to
+       Google on slow field data. Preload the body font so text doesn't reflow late. -->
+  <link rel="preload" href="../shared/fonts/lato-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 
   <!--
     Critical styles, inlined (under 1 KB): enough for the built-in sign-in screen to be
     readable and on-brand the moment the page arrives, without waiting another round trip
     for the stylesheets below (each round trip is ~2 s on slow 3G). The full styles then
-    take over. Colours and sizes match css/styles.css and css/field.css.
+    take over. Colours, fonts and sizes match shared/css/tokens.css and css/field.css.
   -->
   <style>
-    body{margin:0;background:#E9DCC4;color:#1F2622;font:17px/1.5 Figtree,"Helvetica Neue",Arial,sans-serif}
+    body{margin:0;background:#E9DCC4;color:#1E4A34;font:17px/1.5 Lato,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
     .app{max-width:480px;min-height:100vh;margin:0 auto;background:#F7F1E5}
     .appbar{min-height:56px;background:#1E4A34}
     .app-main{display:block;padding:20px 16px 32px}
     .boot .signin__brand{display:flex;align-items:center;gap:10px;margin-bottom:20px;color:#1E4A34;font-size:1.3rem}
-    .boot .f-title{margin:0;font:400 1.9rem/1.1 "Young Serif",Georgia,serif;color:#1E4A34}
-    .boot .f-sub,.boot .small{color:rgb(31 38 34/.72)}
+    .boot .f-title{margin:0;font:700 1.9rem/1.1 "Playfair Display",Georgia,serif;color:#1E4A34}
+    .boot .f-sub,.boot .small{color:rgb(30 74 52/.82)}
     .boot .field{display:grid;gap:6px;margin-top:16px}
     .boot .field__label{font-weight:700}
-    .boot .input{min-height:48px;padding:0 14px;border:1.5px solid rgb(30 74 52/.3);border-radius:12px;font:inherit;background:#fff}
-    .boot .f-btn{width:100%;min-height:64px;margin-top:18px;border:0;border-radius:22px;background:#1E4A34;color:#F7F1E5;font:700 1.15rem Figtree,Arial,sans-serif}
+    .boot .input{min-height:48px;padding:0 14px;border:1.5px solid rgb(30 74 52/.3);border-radius:8px;font:inherit;background:#fff}
+    .boot .f-btn{width:100%;min-height:64px;margin-top:18px;border:0;border-radius:12px;background:#1E4A34;color:#F7F1E5;font:700 1.15rem Lato,system-ui,Arial,sans-serif}
     .app.is-bare .tabbar,.skip-link{position:absolute;left:-9999px}
   </style>
 
-  <!-- Same three style layers as the admin site: Draft 1 tokens → shared components → field app. -->
+  <!-- Same four style layers as the admin site: the brand (tokens) → the public base styles →
+       shared components → the field app. -->
+  <link rel="stylesheet" href="../shared/css/tokens.css">
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="../shared/css/app.css">
   <link rel="stylesheet" href="css/field.css">

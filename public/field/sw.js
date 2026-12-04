@@ -16,7 +16,7 @@
   Releasing a change: bump VERSION below. Phones pick up the new files the next time the
   app is opened with signal, and the old copy is deleted.
 */
-const VERSION = "srca-field-v11";
+const VERSION = "srca-field-v12";
 
 // Everything the app needs to open and work offline (paths relative to /field/).
 const SHELL = [
@@ -35,13 +35,20 @@ const SHELL = [
   "./js/screens/sync.js",
   "./js/screens/account.js",
   "./icons/icon-192.png",
+  "../shared/css/tokens.css",
   "../css/styles.css",
   "../shared/css/app.css",
   "../shared/js/icons.js",
   "../shared/js/ui.js",
   "../shared/js/api.js",
-  "../shared/fonts/figtree-variable.woff2",
-  "../shared/fonts/young-serif-400.woff2",
+  // The fonts the app uses (no italics), Latin and Latin Extended, so names with accents
+  // still show in the brand fonts offline.
+  "../shared/fonts/lato-400-latin.woff2",
+  "../shared/fonts/lato-400-latin-ext.woff2",
+  "../shared/fonts/lato-700-latin.woff2",
+  "../shared/fonts/lato-700-latin-ext.woff2",
+  "../shared/fonts/playfair-display-700-latin.woff2",
+  "../shared/fonts/playfair-display-700-latin-ext.woff2",
   "../assets/logo/favicon-32.png",
 ];
 

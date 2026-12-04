@@ -6,13 +6,15 @@
   <% if (locals.preview) { %><base href="/"><% } %>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F7F1E5">
-  <%# Fonts: preloaded so the page doesn't redraw in a fallback font a moment later. %>
-  <link rel="preload" href="/shared/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/shared/fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <%# Fonts (Playfair Display + Lato, shared/css/tokens.css): preloaded so the page doesn't redraw in a fallback font a moment later. %>
+  <link rel="preload" href="/shared/fonts/playfair-display-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/shared/fonts/lato-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="description" content="<%= page.intro %>">
   <title><%= page.title %> | <%= data.org.shortName %></title>
   <link rel="icon" href="/assets/logo/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/assets/logo/apple-touch-icon.png">
+  <%# The brand (colours, fonts, shapes) first, then the page styles that use it. %>
+  <link rel="stylesheet" href="/shared/css/tokens.css">
   <link rel="stylesheet" href="/css/styles.css">
   <%# Default text + published edits from the admin Content page (lib/site-content.js). %>
   <script src="<%= locals.siteDataSrc || "/js/site-data.js" %>" defer></script>
