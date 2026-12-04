@@ -312,13 +312,23 @@
       <p class="small" role="alert" data-error hidden></p>
 
       <div class="reject-box" data-reject-box hidden>
-        <label class="field__label" for="reject-reason">Reason for rejecting (sent to ${e.recordedBy})</label>
+        <label class="field__label" for="reject-reason">${e.status === "approved" ? "Why is this approval being undone? (sent to " + e.recordedBy + ")" : "Reason for rejecting (sent to " + e.recordedBy + ")"}</label>
         <textarea class="textarea" id="reject-reason" rows="3" maxlength="2000" placeholder="What needs fixing, and how…" aria-describedby="reject-hint"></textarea>
         <span class="field__hint" id="reject-hint">Required. Be specific so the entry can be fixed in the field.</span>
       </div>`;
   }
 
   function drawerFoot(e) {
+    /* Approved by mistake: "Undo Approval" reuses the reject reason box below and sends it to
+       /unapprove, which marks the entry Rejected. Public totals, photos and map counts only read
+       approved entries, so it comes off the site at once. Same roles as approving. */
+    if (e.status === "approved") return html`
+      <button type="button" class="btn btn--compact btn--outline" data-dlg-close>Close</button>
+      <span data-reject-start>${A.gatedButton("approve", { label: "Undo Approval", icon: "xCircle", cls: "btn--compact btn--outline btn--danger-outline", attrs: "data-reject" })}</span>
+      <span data-reject-confirm hidden>
+        <button type="button" class="btn btn--compact btn--ghost" data-reject-cancel>Cancel</button>
+        <span class="tip-wrap"><button type="button" class="btn btn--compact btn--danger" data-reject-send aria-disabled="true" aria-describedby="tip-reason">${icon("xCircle", { size: 18 })}Confirm: Reject Report</button><span class="tip tip--end" role="tooltip" id="tip-reason">Add a reason first.</span></span>
+      </span>`;
     if (e.status !== "pending") return html`<button type="button" class="btn btn--compact btn--outline" data-dlg-close>Close</button>`;
     if (hasConflict(e)) return html`<a class="btn btn--compact btn--forest" href="#/field-review/${e.id}/conflict">${icon("conflict", { size: 16 })}Choose a Version First</a>`;
     return html`
@@ -430,7 +440,11 @@
             send.setAttribute("aria-disabled", "true");
             dlg.querySelector("[data-reject]").focus();
           } else if (t.hasAttribute("data-reject-send")) {
-            decide(dlg, t, e.id + "/reject", { reason: reason.value.trim() }, "Rejected. Your reason was saved for " + e.recordedBy + ".");
+            if (e.status === "approved") {
+              decide(dlg, t, e.id + "/unapprove", { reason: reason.value.trim() }, "Approval undone. The report is rejected and off the public results.");
+            } else {
+              decide(dlg, t, e.id + "/reject", { reason: reason.value.trim() }, "Rejected. Your reason was saved for " + e.recordedBy + ".");
+            }
           }
         });
         // "Confirm Reject" only becomes active once a reason is typed.
